@@ -472,4 +472,6 @@ def test_f06_tropfende_antwort_endet_in_gesamtfrist(phase):
     finally:
         stop.set()
         own.close()
-    assert _time.monotonic() - t0 < 2.0  # <= Gesamtfrist + Timeout je Operation (+ Reserve)
+    # Ohne Gesamtfrist dauert der Header-Fall ~4,5 s (45 Bytes x 0,1 s), der Body-Fall ~100 s.
+    # 3,5 s trennt das sicher und laesst Reserve fuer eine ausgelastete Gesamtsuite.
+    assert _time.monotonic() - t0 < 3.5  # <= Gesamtfrist + Timeout je Operation (+ Reserve)
