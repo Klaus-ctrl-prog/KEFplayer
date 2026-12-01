@@ -12,7 +12,7 @@ Wer eine **KEF LS50 Wireless (Gen1)** besitzt, kann in etwa 15 Minuten helfen. U
 
     pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.3.0
 
-Dann der Anleitung [docs/TESTEN.md](docs/TESTEN.md) folgen (finden, abfragen, eine FLAC-Datei neutral abspielen, Bericht als Issue). Die Lautstärke wird dabei nie verändert.
+Dann der Anleitung [docs/TESTEN.md](docs/TESTEN.md) folgen (finden, abfragen, eine FLAC-Datei neutral abspielen, Bericht als Issue). Die Lautstärke wird dabei nie verändert. English guide: [docs/TESTING.md](docs/TESTING.md).
 
 ## Einordnung
 
