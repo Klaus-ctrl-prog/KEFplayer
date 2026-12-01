@@ -1,5 +1,7 @@
 # KEFplayer an einer echten KEF testen
 
+(English version: [TESTING.md](TESTING.md))
+
 KEFplayer wurde bisher nur gegen einen simulierten Renderer getestet. Gesucht werden Besitzer einer **KEF LS50 Wireless (Gen1)**, die etwa 15 Minuten investieren. Andere UPnP/DLNA-Renderer (auch LS50 Wireless II, LSX) sind als Zusatzbericht ebenfalls willkommen, bitte das Modell angeben.
 
 Der Test ist harmlos: KEFplayer sendet nur Audiodateien per UPnP/DLNA, **verändert nie die Lautstärke** und schreibt keine Einstellungen in den Lautsprecher. Mit neutralem Profil wird die Datei unverändert gesendet. Lautstärke vor dem Test bitte selbst auf ein leises Niveau stellen.
