@@ -8,7 +8,7 @@ Version 0.4.0 (noch nicht veröffentlicht; Fehlerklassifikation, Gesundheitsübe
 
 ## Tester gesucht
 
-Wer eine **KEF LS50 Wireless (Gen1)** besitzt, kann in etwa 15 Minuten helfen. Unter Windows ohne Python: [portable Version herunterladen](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.3.0/KEFplayer-0.3.0-windows-portable.zip) (ZIP entpacken, nichts installieren). Mit Python ab 3.10:
+Wer eine **KEF LS50 Wireless (Gen1)** besitzt, kann in etwa 15 Minuten helfen. **LS50 Wireless II, LSX und andere UPnP/DLNA-Renderer:** KEFplayer nutzt nur Standard-UPnP/DLNA, sollte also grundsätzlich funktionieren, ist dort aber ebenso ungetestet; Berichte sind willkommen (bitte Modell angeben). Unter Windows ohne Python: [portable Version herunterladen](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.3.0/KEFplayer-0.3.0-windows-portable.zip) (ZIP entpacken, nichts installieren). Mit Python ab 3.10:
 
     pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.3.0
 
