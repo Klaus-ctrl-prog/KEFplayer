@@ -6,11 +6,17 @@ Der Test ist harmlos: KEFplayer sendet nur Audiodateien per UPnP/DLNA, **veränd
 
 ## Voraussetzungen
 
-- Windows, macOS oder Linux mit **Python ab 3.10** (Windows: python.org-Installer, Haken bei „Add python.exe to PATH“).
 - PC und KEF im selben Netz.
 - Eine FLAC-Datei (16 oder 24 Bit, 44,1 oder 48 kHz), am besten auch eine mit 96 kHz.
 
-## 1. Installieren (eine Zeile)
+## 1. Installieren
+
+**Weg A – Windows, ohne Python (empfohlen):** [KEFplayer-0.3.0-windows-portable.zip](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.3.0/KEFplayer-0.3.0-windows-portable.zip) herunterladen und entpacken. Im entpackten Ordner eine Eingabeaufforderung öffnen (in die Adresszeile des Explorers `cmd` tippen, Enter) und in allen folgenden Befehlen `kefplayer.exe` statt `kefplayer` schreiben. Doppelklick auf `kefplayer.exe` öffnet die Oberfläche.
+
+- Die EXE ist nicht signiert. Windows SmartScreen warnt deshalb eventuell: „Weitere Informationen“, dann „Trotzdem ausführen“.
+- Beim ersten Abspielen fragt die Windows-Firewall eventuell nach Netzwerkzugriff: „Private Netzwerke“ erlauben, sonst kann die KEF die Datei nicht vom PC abrufen.
+
+**Weg B – mit Python ab 3.10 (Windows, macOS, Linux):**
 
     pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.3.0
     kefplayer --version
@@ -44,7 +50,7 @@ Notieren:
 
     python -m kefplayer.gui
 
-Lautsprecher suchen, eine Datei in die Warteschlange, abspielen, stoppen. Funktioniert das?
+(Weg A: Doppelklick auf `kefplayer.exe`.) Lautsprecher suchen, eine Datei in die Warteschlange, abspielen, stoppen. Funktioniert das?
 
 ## 6. Bericht
 
