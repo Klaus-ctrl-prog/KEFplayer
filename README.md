@@ -2,6 +2,14 @@
 
 KEFplayer spielt Audiodateien (FLAC/WAV) per UPnP/DLNA auf einem Renderer ab (Ziel: KEF LS50 Wireless Gen1) und kann die Dateien vorher mit einem Filterprofil bearbeiten (PEQ, Preamp mit automatischem Headroom, Pegel/Delay je Kanal). Pro Titel wird protokolliert, was tatsächlich gesendet wurde und wie sich der Renderer verhielt.
 
+## Wozu?
+
+Im Bass prägt der Raum den Klang oft stärker als Lautsprecher oder Quelle: Raummoden erzeugen einzelne dröhnende Frequenzen, typischerweise zwischen 30 und 150 Hz. Die KEF-App bietet dafür nur grobe Klangregler, keinen parametrischen EQ und keine getrennte Einstellung für links und rechts. KEFplayer soll diese Lücke schließen: gezielte PEQ-Korrektur, Pegel und Delay je Kanal (z. B. bei außermittigem Hörplatz), ohne Zusatzgerät wie einen externen DSP.
+
+**Gegenüber direktem Streaming (Tidal Connect, Spotify Connect, KEF-App):** Der einzige Vorteil ist diese Korrektur. Streaming direkt ist bequemer, braucht keinen laufenden PC und bietet den ganzen Katalog; KEFplayer spielt nur eigene FLAC/WAV-Dateien und kann Streams von Diensten nicht bearbeiten. Wer im Raum keine hörbaren Bassprobleme hat, ist mit direktem Streaming besser bedient. Ob es solche Probleme gibt, zeigt eine Messung am Hörplatz (z. B. mit REW).
+
+Ein Klanggewinn durch KEFplayer ist noch **nicht nachgewiesen** (siehe „Stand der Prüfung“).
+
 Version 0.4.0 (noch nicht veröffentlicht; Fehlerklassifikation, Gesundheitsüberwachung, D0/D1-Diagnose und optionale Reparatur R5, siehe CHANGELOG). Letzte veröffentlichte Fassung: 0.3.0 (grafische Oberfläche; Status-API seit 0.2.0). Python-Paket und Befehl heißen `kefplayer`. Lizenz: MIT. Änderungen: siehe [CHANGELOG.md](CHANGELOG.md).
 
 > **Stand der Prüfung:** Getestet wurde bisher nur gegen einen **simulierten Renderer**. **Ein echter KEF-Lautsprecher wurde noch nicht getestet.** Die Validierung mit echter Hardware steht aus und ist frühestens ab März 2027 vorgesehen. Es gibt keine Aussage über einen nachgewiesenen Klanggewinn oder eine validierte Kompatibilität mit KEF-Hardware.
