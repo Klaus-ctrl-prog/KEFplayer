@@ -1,0 +1,55 @@
+name: Testbericht echte Hardware
+description: Ergebnis eines Tests mit einem echten Lautsprecher (Anleitung docs/TESTEN.md)
+title: "Testbericht: <Modell>"
+labels: ["hardware-test"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Testen! Anleitung: [docs/TESTEN.md](https://github.com/Klaus-ctrl-prog/KEFplayer/blob/main/docs/TESTEN.md).
+        Auch ein Bericht "funktioniert nicht" hilft.
+  - type: input
+    id: modell
+    attributes:
+      label: Lautsprecher / Renderer
+      description: Modell und Firmware-Version (aus der KEF-App)
+      placeholder: "KEF LS50 Wireless Gen1, Firmware 4.x"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Betriebssystem und Python-Version
+      placeholder: "Windows 11, Python 3.12.7"
+    validations:
+      required: true
+  - type: input
+    id: netz
+    attributes:
+      label: Netzwerk
+      description: PC per LAN oder WLAN? KEF per LAN oder WLAN?
+      placeholder: "PC WLAN, KEF LAN"
+  - type: dropdown
+    id: discover
+    attributes:
+      label: Wurde die KEF mit "kefplayer discover" gefunden?
+      options: ["ja", "nein, aber mit --renderer IP", "nein"]
+    validations:
+      required: true
+  - type: dropdown
+    id: play
+    attributes:
+      label: Hat die Wiedergabe mit neutralem Profil funktioniert?
+      options: ["ja, ohne Probleme", "ja, mit Aussetzern/Störungen", "nein"]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Beobachtungen
+      description: Startverzögerung, Aussetzer, Pause/Weiter, nächster Titel, Abtastraten (44,1/48/96 kHz), Oberfläche
+  - type: textarea
+    id: dateien
+    attributes:
+      label: Dateien
+      description: probe.txt, test1.jsonl, diag1.json hier per Drag and Drop anhängen
