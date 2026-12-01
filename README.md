@@ -1,6 +1,6 @@
 # KEFplayer
 
-KEFplayer spielt Audiodateien (FLAC/WAV) per UPnP/DLNA auf einem Renderer ab (Ziel: KEF LS50 Wireless Gen1) und kann die Dateien vorher mit einem Filterprofil bearbeiten (PEQ, Preamp mit automatischem Headroom, Pegel/Delay je Kanal). Pro Titel wird protokolliert, was tatsächlich gesendet wurde und wie sich der Renderer verhielt.
+KEFplayer spielt Audiodateien (FLAC, WAV, AIFF, Ogg, MP3; siehe „Dateiformate“) per UPnP/DLNA auf einem Renderer ab (Ziel: KEF LS50 Wireless Gen1) und kann die Dateien vorher mit einem Filterprofil bearbeiten (PEQ, Preamp mit automatischem Headroom, Pegel/Delay je Kanal). Pro Titel wird protokolliert, was tatsächlich gesendet wurde und wie sich der Renderer verhielt.
 
 ## Wozu?
 
@@ -9,6 +9,14 @@ Im Bass prägt der Raum den Klang oft stärker als Lautsprecher oder Quelle: Rau
 **Gegenüber direktem Streaming (Tidal Connect, Spotify Connect, KEF-App):** Der einzige Vorteil ist diese Korrektur. Streaming direkt ist bequemer, braucht keinen laufenden PC und bietet den ganzen Katalog; KEFplayer spielt nur eigene FLAC/WAV-Dateien und kann Streams von Diensten nicht bearbeiten. Wer im Raum keine hörbaren Bassprobleme hat, ist mit direktem Streaming besser bedient. Ob es solche Probleme gibt, zeigt eine Messung am Hörplatz (z. B. mit REW).
 
 Ein Klanggewinn durch KEFplayer ist noch **nicht nachgewiesen** (siehe „Stand der Prüfung“).
+
+## Dateiformate
+
+- **Eingelesen:** FLAC, WAV, AIFF (`.aif`, `.aiff`), Ogg, MP3 (Dekodierung über libsndfile).
+- **Ohne Filterprofil:** Die Originaldatei wird unverändert gesendet; der Renderer muss das Format selbst abspielen können.
+- **Mit Filterprofil:** Die Datei wird dekodiert, bearbeitet und als FLAC (Standard) oder WAV (`--format`) neu geschrieben. Bei MP3 bleibt die Qualität der MP3-Quelle die Grenze.
+- **Nicht unterstützt:** ALAC, AAC/M4A, DSD (DSF/DFF), WMA, APE. Solche Dateien vorher z. B. nach FLAC umwandeln.
+- Internetradio hat eigene Regeln (kein MP3), siehe [docs/radio.md](docs/radio.md).
 
 Version 0.4.0 (noch nicht veröffentlicht; Fehlerklassifikation, Gesundheitsüberwachung, D0/D1-Diagnose und optionale Reparatur R5, siehe CHANGELOG). Letzte veröffentlichte Fassung: 0.3.0 (grafische Oberfläche; Status-API seit 0.2.0). Python-Paket und Befehl heißen `kefplayer`. Lizenz: MIT. Änderungen: siehe [CHANGELOG.md](CHANGELOG.md).
 
