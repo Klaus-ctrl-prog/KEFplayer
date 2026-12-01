@@ -6,6 +6,14 @@ Version 0.4.0 (noch nicht veröffentlicht; Fehlerklassifikation, Gesundheitsübe
 
 > **Stand der Prüfung:** Getestet wurde bisher nur gegen einen **simulierten Renderer**. **Ein echter KEF-Lautsprecher wurde noch nicht getestet.** Die Validierung mit echter Hardware steht aus und ist frühestens ab März 2027 vorgesehen. Es gibt keine Aussage über einen nachgewiesenen Klanggewinn oder eine validierte Kompatibilität mit KEF-Hardware.
 
+## Tester gesucht
+
+Wer eine **KEF LS50 Wireless (Gen1)** besitzt, kann in etwa 15 Minuten helfen: installieren mit
+
+    pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.3.0
+
+und dann der Anleitung [docs/TESTEN.md](docs/TESTEN.md) folgen (finden, abfragen, eine FLAC-Datei neutral abspielen, Bericht als Issue). Die Lautstärke wird dabei nie verändert.
+
 ## Einordnung
 
 - Entwickelt und getestet ausschließlich gegen einen simulierten Renderer (`tests/mock_renderer.py`). Das Verhalten der echten KEF ist damit **nicht belegt**.
