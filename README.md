@@ -8,7 +8,7 @@ Im Bass prägt der Raum den Klang oft stärker als Lautsprecher oder Quelle: Rau
 
 **Gegenüber direktem Streaming (Tidal Connect, Spotify Connect, KEF-App):** Der einzige Vorteil ist diese Korrektur. Streaming direkt ist bequemer, braucht keinen laufenden PC und bietet den ganzen Katalog; KEFplayer spielt nur eigene Dateien (siehe „Dateiformate“) und kann Streams von Diensten nicht bearbeiten. Wer im Raum keine hörbaren Bassprobleme hat, ist mit direktem Streaming besser bedient. Ob es solche Probleme gibt, zeigt eine Messung am Hörplatz (z. B. mit REW).
 
-**Messung nötig:** Für eine sinnvolle Korrektur braucht man eine Messung am Hörplatz, z. B. mit REW und einem Messmikrofon. KEFplayer liest EQ-Exporte von REW und Equalizer APO direkt ein (siehe „Profile“). Zum reinen Abspielen, auch für den Hardware-Test, ist keine Messung nötig.
+**Messung nötig:** Für eine sinnvolle Korrektur braucht man eine Messung am Hörplatz, z. B. mit REW und einem Messmikrofon. KEFplayer liest EQ-Exporte von REW und Equalizer APO direkt ein (siehe „Filterprofil (JSON)“). Zum reinen Abspielen, auch für den Hardware-Test, ist keine Messung nötig.
 
 Ein Klanggewinn durch KEFplayer ist noch **nicht nachgewiesen** (siehe „Stand der Prüfung“).
 
