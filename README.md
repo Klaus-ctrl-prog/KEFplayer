@@ -18,7 +18,7 @@ Dann der Anleitung [docs/TESTEN.md](docs/TESTEN.md) folgen (finden, abfragen, ei
 
 - Entwickelt und getestet ausschließlich gegen einen simulierten Renderer (`tests/mock_renderer.py`). Das Verhalten der echten KEF ist damit **nicht belegt**.
 - Das Standardprofil ist **neutral**: ohne Profil und ohne `--format`/`--bits` werden Dateien unverändert gesendet. Es gibt keine Bass-Voreinstellung. Beispielwerte in dieser Datei sind Syntaxbeispiele, keine Empfehlungen und keine Messwerte.
-- Nicht enthalten: Musikbibliothek, Internetradio, FIR/Faltung, Lautstärkeregelung (die Lautstärke des Renderers wird nie verändert). Die Oberfläche (tkinter, einfach gehalten, siehe „Oberfläche (GUI, 0.3.0)“) ist ein zusätzlicher Einstieg neben der Kommandozeile.
+- Nicht enthalten: Musikbibliothek, Streamingdienste (Spotify, Tidal, Qobuz u. a.), FIR/Faltung, Lautstärkeregelung (die Lautstärke des Renderers wird nie verändert). Internetradio gibt es erst im Entwicklungsstand nach 0.3.0, ohne DSP (siehe [docs/radio.md](docs/radio.md)). Die Oberfläche (tkinter, einfach gehalten, siehe „Oberfläche (GUI, 0.3.0)“) ist ein zusätzlicher Einstieg neben der Kommandozeile.
 
 ## Installation
 
