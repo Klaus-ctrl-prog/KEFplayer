@@ -283,3 +283,5 @@ Aufbau: `kefplayer/dsp.py` (Filter, Profile), `audio.py` (Dateien), `upnp.py` (S
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE). Copyright (c) 2026 Klaus.
+
+KEF, LS50 Wireless und LSX sind Marken der KEF / GP Acoustics; REW (Room EQ Wizard) und Equalizer APO sind Produkte ihrer jeweiligen Autoren. KEFplayer ist ein unabhängiges Projekt und steht mit keinem dieser Hersteller oder Autoren in Verbindung. Die Namen dienen nur der Beschreibung von Kompatibilität und Dateiformaten.
