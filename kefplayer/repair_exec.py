@@ -5,6 +5,7 @@ damit die Logik ohne Netzwerk und ohne echte Threads testbar ist.
 """
 from __future__ import annotations
 
+import contextlib
 import threading
 from typing import Any, Callable
 
@@ -31,7 +32,11 @@ def restart_monitor(
     sleep: Callable[[float], None],
     verify_timeout_s: float = 3.0,
 ) -> tuple[Any, str]:
-    """Gibt (aktiver_monitor, ergebnis) zurueck. Ergebnis: success | failed | blocked | not_triggered."""
+    """Gibt (aktiver_monitor, ergebnis) zurueck. Ergebnis: success | failed | blocked | not_triggered.
+
+    Nach dem Stoppen des alten Monitors ist dieser unbrauchbar: scheitert der Neustart, ist der aktive
+    Monitor None (der Aufrufer legt einen frischen an), nie der gestoppte alte.
+    """
     trigger_ok, trigger = should_restart_monitor(old.snapshot() if old is not None else None)
     if not trigger_ok:
         return old, "not_triggered"
@@ -53,7 +58,7 @@ def restart_monitor(
     except Exception as exc:  # noqa: BLE001
         budget.record_attempt(ACTION_R5, succeeded=False)
         emit("repair_result", action=ACTION_R5, result="failed", reason="start_error", error=str(exc))
-        return old, "failed"
+        return None, "failed"
 
     deadline = clock() + verify_timeout_s
     verified = False
@@ -79,7 +84,7 @@ def restart_monitor(
     except Exception:  # noqa: BLE001
         pass
     emit("repair_result", action=ACTION_R5, result="failed", reason="not_verified")
-    return old, "failed"
+    return None, "failed"
 
 
 # --------------------------------------------------------------------------
@@ -110,11 +115,25 @@ def _stop_with_timeout(server: Any, timeout_s: float) -> bool:
 
     t = threading.Thread(target=run, daemon=True)
     t.start()
+    try:
+        server._repair_stop_thread = t  # damit ein spaeterer Versuch einen noch haengenden Stop erkennt
+    except AttributeError:
+        pass
     t.join(timeout_s)
     return not t.is_alive()
 
 
-def restart_media_server(
+def restart_media_server(server: Any, statuses: Any, *, guard: Any = None, **kwargs: Any) -> str:
+    """Wie _restart_media_server, aber Busy-Pruefung, Stop und Start laufen unter `guard`.
+
+    `guard` ist ein Kontextmanager (im Player `upnp.RENDERER_LOCK`): Ein Titel kann so nicht zwischen
+    der Busy-Pruefung und dem Stoppen des Servers beginnen. Ohne guard keine Atomaritaet (nur Tests).
+    """
+    with guard if guard is not None else contextlib.nullcontext():
+        return _restart_media_server(server, statuses, **kwargs)
+
+
+def _restart_media_server(
     server: Any,
     statuses: Any,
     *,
@@ -142,6 +161,11 @@ def restart_media_server(
         return "blocked"
     if not getattr(server, "requested_port", 0):
         emit("repair_blocked", action=ACTION_R1, reason="dynamic_port")
+        return "blocked"
+    prev_stop = getattr(server, "_repair_stop_thread", None)
+    if prev_stop is not None and prev_stop.is_alive():
+        # Ein frueherer Stop haengt noch: kein neuer Versuch, bis er zurueckgekehrt ist.
+        emit("repair_blocked", action=ACTION_R1, reason="stop_hung")
         return "blocked"
     allowed, reason = budget.check(ACTION_R1)
     if not allowed:

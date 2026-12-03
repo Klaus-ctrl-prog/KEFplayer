@@ -81,13 +81,13 @@ def test_running_monitor_is_not_touched():
     assert events == []
 
 
-def test_start_error_keeps_old_and_records_failure():
+def test_start_error_returns_no_monitor_and_records_failure():
     c, budget, events, emit = _env()
     old = FakeMon("stalled")
     def boom():
         return FakeMon(start_error=RuntimeError("port belegt"))
     active, result = X.restart_monitor(old, boom, budget=budget, emit=emit, clock=c, sleep=c.sleep)
-    assert result == "failed" and active is old
+    assert result == "failed" and active is None
     assert events[-1][1]["reason"] == "start_error"
     assert len(budget.attempts[X.ACTION_R5]) == 1
 
@@ -99,7 +99,7 @@ def test_unverified_new_monitor_is_stopped_again_and_marked_failed():
     new._auto_ticks = 0  # startet, macht aber nie einen Takt
     active, result = X.restart_monitor(old, lambda: new, budget=budget, emit=emit,
                                        clock=c, sleep=c.sleep, verify_timeout_s=1.0)
-    assert result == "failed" and active is old
+    assert result == "failed" and active is None
     assert new.stopped == 1
     assert events[-1][1]["reason"] == "not_verified"
 
@@ -157,3 +157,13 @@ def test_snapshot_error_in_verify_stops_new_monitor_and_counts_attempt():
     assert result == "failed"
     assert new.stopped == 1
     assert len(budget.attempts[X.ACTION_R5]) == 1
+
+
+def test_failed_restart_does_not_leave_dead_trigger_state():
+    c, budget, events, emit = _env()
+    old = FakeMon("stalled")
+    active, result = X.restart_monitor(old, lambda: FakeMon(start_error=RuntimeError("x")),
+                                       budget=budget, emit=emit, clock=c, sleep=c.sleep)
+    assert active is None
+    # kein aktiver Monitor: kein Ausloeser, kein Absturz (Aufrufer legt frischen Monitor an)
+    assert X.should_restart_monitor(None) == (False, "snapshot_unknown")

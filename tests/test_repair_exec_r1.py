@@ -152,3 +152,36 @@ def test_real_server_url_stays_valid_after_restart(tmp_path):
         assert health.check_media_server(server)["status"] == "ok"
     finally:
         server.stop()
+
+
+def test_still_hanging_previous_stop_blocks_next_attempt():
+    gate = threading.Event()
+    s = FakeServer(block_stop=gate)
+    try:
+        res1, ev1, _ = _run(s, stop_timeout_s=0.1)
+        assert res1 == "failed" and ev1[-1][1]["reason"] == "stop_timeout"
+        env = _env()
+        env[0].t += 1000  # Cooldown laengst vorbei
+        res2, ev2, _ = _run(s, env=env, stop_timeout_s=0.1)
+        assert res2 == "blocked" and ev2[-1][1]["reason"] == "stop_hung"
+        assert s.stops == 1 and s.starts == 0
+    finally:
+        gate.set()
+
+
+def test_guard_is_held_during_busy_check_and_restart():
+    held = []
+
+    class Guard:
+        def __enter__(self):
+            held.append("in")
+
+        def __exit__(self, *a):
+            held.append("out")
+
+    c, b, events, emit = _env()
+    s = FakeServer()
+    res = X.restart_media_server(s, ERR2, guard=Guard(), busy=lambda: held.append("busy") or False,
+                                 budget=b, emit=emit, clock=c, sleep=c.sleep, verify=OK)
+    assert res == "success"
+    assert held == ["in", "busy", "out"]
