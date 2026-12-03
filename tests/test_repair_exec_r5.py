@@ -137,3 +137,23 @@ def test_one_attempt_per_call_no_retry_loop():
         return m
     X.restart_monitor(old, make, budget=budget, emit=emit, clock=c, sleep=c.sleep, verify_timeout_s=0.5)
     assert len(calls) == 1
+
+
+def test_snapshot_error_in_verify_stops_new_monitor_and_counts_attempt():
+    class BrokenSnapshot(FakeMon):
+        def snapshot(self):
+            if self.started:
+                raise RuntimeError("snapshot kaputt")
+            return super().snapshot()
+
+    clock = Clock()
+    budget = B.RepairBudget(clock=clock)
+    old, new = FakeMon("stalled"), BrokenSnapshot()
+    events = []
+    active, result = X.restart_monitor(
+        old, lambda: new, budget=budget, emit=lambda *a, **k: events.append((a, k)),
+        clock=clock, sleep=clock.sleep,
+    )
+    assert result == "failed"
+    assert new.stopped == 1
+    assert len(budget.attempts[X.ACTION_R5]) == 1

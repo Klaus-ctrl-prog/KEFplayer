@@ -1,10 +1,11 @@
-"""D2 Reparaturausfuehrung. R5: Diagnose-Monitor neu starten.
+"""D2 Reparaturausfuehrung: R5 (Diagnose-Monitor), R1 (Medienserver), R3 (Renderer-Objekt).
 
 Ein Versuch pro Aufruf, keine Schleife. Alle Abhaengigkeiten werden injiziert,
 damit die Logik ohne Netzwerk und ohne echte Threads testbar ist.
 """
 from __future__ import annotations
 
+import threading
 from typing import Any, Callable
 
 ACTION_R5 = "R5_restart_monitor"
@@ -56,14 +57,17 @@ def restart_monitor(
 
     deadline = clock() + verify_timeout_s
     verified = False
-    while True:
-        snap = new.snapshot()
-        if snap.get("ticks", 0) >= 1 and snap.get("state") == "running":
-            verified = True
-            break
-        if clock() >= deadline:
-            break
-        sleep(0.05)
+    try:
+        while True:
+            snap = new.snapshot()
+            if snap.get("ticks", 0) >= 1 and snap.get("state") == "running":
+                verified = True
+                break
+            if clock() >= deadline:
+                break
+            sleep(0.05)
+    except Exception:  # noqa: BLE001 - kaputter neuer Monitor gilt als nicht verifiziert, wird unten gestoppt
+        verified = False
 
     budget.record_attempt(ACTION_R5, succeeded=verified, trigger=trigger)
     if verified:
@@ -81,8 +85,6 @@ def restart_monitor(
 # --------------------------------------------------------------------------
 # R1: Medienserver am selben Port neu starten
 # --------------------------------------------------------------------------
-import threading  # noqa: E402
-
 ACTION_R1 = "R1_restart_media_server"
 TRIGGER_R1 = "media_server_error"
 

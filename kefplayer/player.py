@@ -281,7 +281,10 @@ class Player:
         finally:
             with upnp.RENDERER_LOCK:
                 self.track_active.clear()
-            self._apply_pending_renderer()
+            try:
+                self._apply_pending_renderer()
+            except Exception:  # noqa: BLE001 - queue_end und Aufraeumen muessen immer laufen
+                pass
             try:
                 self._emit("queue_end", played=len(results), reasons=[r.get("end_reason") for r in results])
             finally:
