@@ -1,5 +1,6 @@
 import http.client
 import threading
+import time
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -202,18 +203,21 @@ def test_server_only_registered_tokens(served, tmp_path):
 def test_server_request_log(served):
     srv, url, token, payload = served
     path = url.split(f":{srv.port}", 1)[1]
-    logged = threading.Semaphore(0)  # wird vom Handler-Thread NACH dem Anhaengen des Log-Eintrags freigegeben
-    real_log = srv._log_request
+    def wait_done(n):
+        # Eintrag wird bei Anfragebeginn angelegt und erst im finally des Handlers abgeschlossen,
+        # also ggf. nachdem der Client die Antwort schon gelesen hat -> auf Abschluss warten.
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            log = srv.requests_for(token)
+            if len(log) == n and not any(x["active"] for x in log):
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"Log nicht abgeschlossen: {srv.requests_for(token)}")
 
-    def log_and_signal(rec):
-        real_log(rec)
-        logged.release()
-
-    srv._log_request = log_and_signal
     _req(srv, path, method="HEAD")
-    assert logged.acquire(timeout=5)  # HEAD ist eingetragen, bevor der GET startet (Reihenfolge); Timeout nur als Fehlergrenze
+    wait_done(1)  # HEAD abgeschlossen, bevor der GET startet (Reihenfolge)
     _req(srv, path, headers={"Range": "bytes=0-9"})
-    assert logged.acquire(timeout=5)  # GET ist eingetragen
+    wait_done(2)
     log = srv.requests_for(token)
     assert [(x["method"], x["status"], x["bytes_sent"]) for x in log] == [("HEAD", 200, 0), ("GET", 206, 10)]
     assert log[1]["range"] == "bytes=0-9" and log[0]["client"] == "127.0.0.1"
