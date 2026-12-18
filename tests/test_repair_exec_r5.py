@@ -312,3 +312,33 @@ def test_f11_alter_monitor_haengt_wird_gemeldet_nicht_verschwiegen():
                                        clock=c, sleep=c.sleep)
     assert result == "success" and active is new
     assert events[-1][1].get("old_monitor_stopped") is False
+
+
+def test_snapshot_error_of_new_monitor_is_failed_not_raised():
+    """Wirft snapshot() des neuen Monitors, entweicht keine Ausnahme: neuer Monitor wird gestoppt,
+    Versuch im Budget verbucht, alter Monitor bleibt aktiv."""
+    c, budget, events, emit = _env()
+    old = FakeMon("stalled")
+    new = FakeMon()
+
+    def kaputt():
+        raise RuntimeError("snapshot defekt")
+    new.snapshot = kaputt
+    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
+                                       clock=c, sleep=c.sleep, verify_timeout_s=1.0)
+    assert result == "failed" and active is old
+    assert new.stopped == 1 and old.stopped == 0
+    assert events[-1][1]["reason"] == "snapshot_error"
+    assert events[-1][1]["error"] == "snapshot defekt"
+    assert len(budget.attempts[X.ACTION_R5]) == 1
+
+
+def test_non_dict_snapshot_counts_as_unverified():
+    c, budget, events, emit = _env()
+    old = FakeMon("stalled")
+    new = FakeMon()
+    new.snapshot = lambda: None
+    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
+                                       clock=c, sleep=c.sleep, verify_timeout_s=1.0)
+    assert result == "failed" and active is old
+    assert events[-1][1]["reason"] == "not_verified"
