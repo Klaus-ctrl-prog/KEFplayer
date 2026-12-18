@@ -331,7 +331,10 @@ class MediaServer:
             httpd.shutdown()
             httpd.server_close()
             httpd.join_handlers(HANDLER_JOIN_S)  # Handler enden, sobald Token abgemeldet bzw. Verbindung zu ist; haengende bleiben Daemon
-            self._httpd = None
+            # Nur den eigenen Server austragen: Kehrt ein verspaeteter Stop zurueck, nachdem inzwischen neu
+            # gestartet wurde, darf er den Verweis auf den neuen Server nicht loeschen.
+            if self._httpd is httpd:
+                self._httpd = None
 
     def __enter__(self):
         self.start()
