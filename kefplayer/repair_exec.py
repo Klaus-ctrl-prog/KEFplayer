@@ -72,17 +72,19 @@ def restart_monitor(
 
     deadline = clock() + verify_timeout_s
     verified = False
-    try:
-        while True:
+    snapshot_error: str | None = None
+    while True:
+        try:
             snap = new.snapshot()
-            if snap.get("ticks", 0) >= 1 and snap.get("state") == "running":
-                verified = True
-                break
-            if clock() >= deadline:
-                break
-            sleep(0.05)
-    except Exception:  # noqa: BLE001 - kaputter neuer Monitor gilt als nicht verifiziert und wird unten gestoppt
-        verified = False
+        except Exception as exc:  # noqa: BLE001 - defekter neuer Monitor gilt als nicht verifiziert
+            snapshot_error = str(exc)
+            break
+        if isinstance(snap, dict) and snap.get("ticks", 0) >= 1 and snap.get("state") == "running":
+            verified = True
+            break
+        if clock() >= deadline:
+            break
+        sleep(0.05)
 
     budget.record_attempt(ACTION_R5, succeeded=verified, trigger=trigger)
     if verified:
@@ -94,7 +96,9 @@ def restart_monitor(
         return new, "success"
 
     new_stopped = _stop_confirmed(new)
-    emit("repair_result", action=ACTION_R5, result="failed", reason="not_verified",
+    emit("repair_result", action=ACTION_R5, result="failed",
+         reason="snapshot_error" if snapshot_error is not None else "not_verified",
+         **({} if snapshot_error is None else {"error": snapshot_error}),
          **({} if new_stopped else {"new_monitor_stopped": False}))
     return old, "failed"
 

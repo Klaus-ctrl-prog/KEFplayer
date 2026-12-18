@@ -24,13 +24,13 @@ Version 0.4.0 (noch nicht veröffentlicht; Fehlerklassifikation, Gesundheitsübe
 
 > **Stand der Prüfung:** Getestet wurde bisher nur gegen einen **simulierten Renderer**. **Ein echter KEF-Lautsprecher wurde noch nicht getestet.** Die Validierung mit echter Hardware steht aus und ist frühestens ab März 2027 vorgesehen. Es gibt keine Aussage über einen nachgewiesenen Klanggewinn oder eine validierte Kompatibilität mit KEF-Hardware.
 
-## Tester gesucht
+## Herunterladen
 
-Wer eine **KEF LS50 Wireless (Gen1)** besitzt, kann in etwa 15 Minuten helfen. **LS50 Wireless II, LSX und andere UPnP/DLNA-Renderer:** KEFplayer nutzt nur Standard-UPnP/DLNA, sollte also grundsätzlich funktionieren, ist dort aber ebenso ungetestet; Berichte sind willkommen (bitte Modell angeben). Unter Windows ohne Python: [portable Version herunterladen](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.3.0/KEFplayer-0.3.0-windows-portable.zip) (ZIP entpacken, nichts installieren). Mit Python ab 3.10:
+Für **KEF LS50 Wireless (Gen1)**; LS50 Wireless II, LSX und andere UPnP/DLNA-Renderer sollten ebenfalls funktionieren (nur Standard-UPnP/DLNA). Unter Windows ohne Python: [portable Version herunterladen](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.3.0/KEFplayer-0.3.0-windows-portable.zip) (ZIP entpacken, nichts installieren). Mit Python ab 3.10:
 
     pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.3.0
 
-Dann der Anleitung [docs/TESTEN.md](docs/TESTEN.md) folgen (finden, abfragen, eine FLAC-Datei neutral abspielen, Bericht als Issue). Die Lautstärke wird dabei nie verändert. English guide: [docs/TESTING.md](docs/TESTING.md).
+Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Issue](https://github.com/Klaus-ctrl-prog/KEFplayer/issues) reicht. Wer genauer prüfen möchte: [docs/TESTEN.md](docs/TESTEN.md) (English: [docs/TESTING.md](docs/TESTING.md)). Die Lautstärke wird nie verändert.
 
 ## Einordnung
 
