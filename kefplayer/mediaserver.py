@@ -24,6 +24,10 @@ REQUEST_TOTAL_S = 30.0  # Gesamtfrist bis die Anfrage (Zeile + Header) vollstaen
 MAX_LOG_PER_TOKEN = 100  # F-16: Anfrageprotokoll je Token begrenzt (aelteste Eintraege fallen heraus); Arbeitswert
 MAX_LOG_TOKENS = 128     # F-16: hoechstens so viele Tokens im Protokoll (aelteste unregistrierte fallen heraus); Arbeitswert
 MAX_HANDLERS = 64  # gleichzeitig laufende Handler; darueber wird mit 503 abgewiesen (Arbeitswert, nicht aus Messungen)
+# Wie bei der Status-API, hier ohne Hilfs-Threads in der Annahmeschleife.
+MAX_LINGERING = 8
+REJECT_LINGER_S = 2.0
+REJECT_DRAIN_MAX = 65536
 
 
 class RangeNotSatisfiable(Exception):
@@ -103,6 +107,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         timer.start()
         try:
             super().handle_one_request()
+        except (ConnectionAbortedError, ConnectionResetError):
+            if self._req_done:
+                raise  # Fehler nach dem Einlesen nicht verdecken
+            self.close_connection = True  # Client hat die unvollstaendige Anfrage abgebrochen
         finally:
             self._finish_request_window()
             timer.cancel()
@@ -269,6 +277,8 @@ class _Server(http.server.ThreadingHTTPServer):
     """Merkt sich die Handler-Threads, damit stop() sie kurz abwarten kann (daemon_threads trackt sie nicht)."""
 
     def __init__(self, *a, **k):
+        # Bei einem Bindefehler ruft schon die Basisklasse server_close() auf.
+        self._lingering: dict[socket.socket, tuple[float, int]] = {}
         super().__init__(*a, **k)
         self._handlers: set[threading.Thread] = set()
         self._handlers_lock = threading.Lock()
@@ -279,15 +289,50 @@ class _Server(http.server.ThreadingHTTPServer):
             full = len(self._handlers) >= MAX_HANDLERS
             if not full:
                 self._handlers.add(t)
-        if full:  # kontrolliert abweisen statt weitere Threads zu starten
-            try:
-                request.settimeout(1.0)
-                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
-            except OSError:
-                pass
-            self.shutdown_request(request)
+        if full:
+            self._reject(request)
             return
         t.start()
+
+    def _reject(self, request):
+        # Sofortiges close bei noch eintreffender Anfrage kann die 503 unter Windows
+        # durch einen TCP-Reset ersetzen. Erst FIN senden, dann begrenzt weiterlesen.
+        try:
+            request.setblocking(False)
+            request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+            request.shutdown(socket.SHUT_WR)
+        except OSError:
+            self.close_request(request)
+            return
+        if len(self._lingering) >= MAX_LINGERING:
+            self.close_request(request)  # keine weiteren Sockets festhalten
+            return
+        self._lingering[request] = (time.monotonic() + REJECT_LINGER_S, REJECT_DRAIN_MAX)
+
+    def service_actions(self):
+        # serve_forever ruft dies nach jeder Annahme und bei Leerlauf alle 0,1 s
+        # im selben Thread auf. Pro Verbindung nur ein nicht blockierendes recv.
+        now = time.monotonic()
+        for conn, (deadline, remaining) in list(self._lingering.items()):
+            if now < deadline:
+                try:
+                    data = conn.recv(min(4096, remaining))
+                except BlockingIOError:
+                    continue
+                except OSError:
+                    data = b""
+                if data and len(data) < remaining:
+                    self._lingering[conn] = (deadline, remaining - len(data))
+                    continue
+            del self._lingering[conn]
+            self.close_request(conn)
+
+    def server_close(self):
+        # Nach shutdown() gibt es keinen weiteren Aufruf von service_actions.
+        for conn in self._lingering:
+            self.close_request(conn)
+        self._lingering.clear()
+        super().server_close()
 
     def _run_handler(self, request, client_address):
         try:

@@ -35,6 +35,80 @@ def _status(port, path="/gibtsnicht"):
     return r.status
 
 
+def test_server_close_verdeckt_keinen_bindefehler(monkeypatch):
+    def fail_bind(server):
+        raise OSError("Port belegt")
+
+    monkeypatch.setattr(M._Server, "server_bind", fail_bind)
+    with pytest.raises(OSError, match="Port belegt"):
+        M._Server(("127.0.0.1", 0), M._Handler)
+
+
+def test_503_laesst_verspaetete_anfrage_bis_zum_client_ende_zu(monkeypatch):
+    # Die Annahmeschleife schrittweise ausfuehren. Der Client sendet erst nach dem FIN.
+    monkeypatch.setattr(M, "MAX_HANDLERS", 0)
+    conn, client = socket.socketpair()
+    with conn, client, M._Server(("127.0.0.1", 0), M._Handler) as httpd:
+        client.settimeout(2)
+        httpd.process_request(conn, ("127.0.0.1", 0))
+        with client.makefile("rb") as reply:
+            assert reply.read() == b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+        httpd.service_actions()
+        assert conn.fileno() != -1, "zu frueh geschlossen, bevor der Client senden konnte"
+        client.sendall(b"GET / HTTP/1.1\r\nHost: a\r\n\r\n")
+        client.shutdown(socket.SHUT_WR)
+        assert until(lambda: _closed_after_poll(httpd, conn), 1)
+
+
+def _closed_after_poll(httpd, conn):
+    httpd.service_actions()
+    return conn.fileno() == -1
+
+
+def test_503_begrenzt_anzahl_dauer_bytes_und_raeumt_bei_stop_auf(monkeypatch):
+    monkeypatch.setattr(M, "MAX_HANDLERS", 0)
+    monkeypatch.setattr(M, "MAX_LINGERING", 1)
+    monkeypatch.setattr(M, "REJECT_DRAIN_MAX", 5)
+    monkeypatch.setattr(M, "REJECT_LINGER_S", 10)
+    addr = ("127.0.0.1", 0)
+    a, peer_a = socket.socketpair()
+    b, peer_b = socket.socketpair()
+    c, peer_c = socket.socketpair()
+    d, peer_d = socket.socketpair()
+    with a, peer_a, b, peer_b, c, peer_c, d, peer_d, M._Server(addr, M._Handler) as httpd:
+        httpd.process_request(a, addr)
+        httpd.process_request(b, addr)
+        assert a.fileno() != -1 and b.fileno() == -1
+        peer_a.sendall(b"12345")
+        assert until(lambda: _closed_after_poll(httpd, a), 1)
+        monkeypatch.setattr(M, "REJECT_LINGER_S", 0.05)
+        httpd.process_request(c, addr)
+        assert c.fileno() != -1
+        assert until(lambda: _closed_after_poll(httpd, c), 1)
+        httpd.process_request(d, addr)
+        assert d.fileno() != -1
+        httpd.server_close()
+        assert d.fileno() == -1
+
+
+@pytest.mark.parametrize("error", [ConnectionAbortedError, ConnectionResetError])
+def test_clientabbruch_nur_beim_einlesen_abfangen(monkeypatch, error):
+    def abort(handler):
+        if after_headers:
+            handler._finish_request_window()
+        raise error()
+
+    monkeypatch.setattr(M.http.server.BaseHTTPRequestHandler, "handle_one_request", abort)
+    after_headers = False
+    conn, client = socket.socketpair()
+    with conn, client:
+        M._Handler(conn, ("127.0.0.1", 0), None)
+    after_headers = True
+    conn, client = socket.socketpair()
+    with conn, client, pytest.raises(error):
+        M._Handler(conn, ("127.0.0.1", 0), None)
+
+
 def test_unvollstaendige_anfrage_wird_nach_frist_beendet(server, monkeypatch):
     monkeypatch.setattr(M, "REQUEST_TIMEOUT_S", 0.5)
     socks = _partial(server.port, 6)
