@@ -164,7 +164,9 @@ def _print_event(rec: dict) -> None:
     elif ev == "sink_unavailable":
         print(f"Hinweis: Sink-Formate nicht lesbar ({rec['error']}), Standard-MIME wird verwendet")
     elif ev == "track_processed":
-        print(f"  verarbeitet: Preamp {rec['preamp_db']:+.2f} dB, {rec['elapsed_s']} s Rechenzeit")
+        guard = rec.get("guard_gain_db", 0.0)
+        note = f", Clipping-Schutz {guard:+.3f} dB" if guard else ""
+        print(f"  verarbeitet: Preamp {rec['preamp_db']:+.2f} dB{note}, {rec['elapsed_s']} s Rechenzeit")
     elif ev == "track_start":
         f = rec.get("served_format") or {}
         fmt = f"{f.get('format', '?')} {f.get('samplerate', '?')} Hz {f.get('bits', '?')} Bit {f.get('channels', '?')} Kanal/Kanaele"
@@ -696,7 +698,7 @@ def main(argv=None) -> int:
         except OSError:
             pass
         return 0
-    except (ValueError, FileNotFoundError, sf.SoundFileError, upnp.UpnpError) as e:
+    except (ValueError, FileNotFoundError, sf.SoundFileError, audio.AudioProcessError, upnp.UpnpError) as e:
         _err(f"Fehler: {e}")
         return 2
     except OSError as e:

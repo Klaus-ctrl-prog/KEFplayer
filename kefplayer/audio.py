@@ -63,7 +63,23 @@ def read_audio(path: str | Path):
         data = raw.astype(np.float64) / 2147483648.0
     else:
         data, fs = sf.read(str(path), dtype="float64", always_2d=True)
+        _check_samples(data)
     return data, int(fs), info
+
+
+def _check_samples(data: np.ndarray) -> None:
+    if not np.isfinite(data).all():
+        raise AudioProcessError("source_format", "Audiodatei enthält nicht endliche Samples (NaN/Inf)")
+
+
+def check_float_original(path: Path) -> None:
+    """Auch beim direkten Ausliefern von Float-Dateien defekte Samples vorab erkennen."""
+    try:
+        with sf.SoundFile(path) as src:
+            for block in src.blocks(blocksize=65536, dtype="float64"):
+                _check_samples(block)
+    except (OSError, sf.LibsndfileError) as exc:
+        raise AudioProcessError("source_format", str(exc)) from exc
 
 
 def choose_output(info: AudioInfo, fmt: str, bits: int | None = None) -> str:
@@ -182,6 +198,8 @@ def process_file(
 
     try:
         data, fs, info = read_audio(src)
+    except AudioProcessError:
+        raise
     except sf.LibsndfileError as exc:
         if classify_errors:
             raise AudioProcessError("source_format", str(exc)) from exc
@@ -199,8 +217,17 @@ def process_file(
         subtype = choose_output(info, fmt, bits)
         obits = _BITS[subtype]
         neutral = profile.is_neutral()
-        ceiling = None if (subtype == "FLOAT" or neutral) else 1.0 - 2.0 ** -(obits - 1)
+        ceiling = None if subtype == "FLOAT" else 1.0 - 2.0 ** -(obits - 1)
         out, pinfo = dsp.apply_profile(data, fs, profile, ceiling=ceiling)
+        if not np.isfinite(out).all():
+            raise ValueError("Nicht endliches Signal nach der Filterung")
+        if ceiling is None:
+            if pinfo["peak_out"] > float(np.finfo(np.float32).max):
+                raise ValueError("Signal außerhalb des darstellbaren FLOAT-Bereichs")
+        elif neutral and out.size and (np.max(out) > ceiling or np.min(out) < -1.0):
+            # Neutraler DSP bleibt identisch. Nur beim Wechsel auf ein zu kleines
+            # PCM-Raster gemeinsam skalieren. Der negative Anschlag -1 ist gültig.
+            dsp.limit_peak(out, pinfo, ceiling)
     except Exception as exc:  # noqa: BLE001 - Konfiguration oder Signalverarbeitung
         if classify_errors:
             raise AudioProcessError("processing_error", str(exc)) from exc
