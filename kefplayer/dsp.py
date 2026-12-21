@@ -356,16 +356,36 @@ def _filter_from_dict(x: dict) -> Filter:
 _FILTER_LINE = re.compile(r"^filter\s*\d*\s*:\s*(on|off)\s+(\w+)\s*(.*)$", re.I)
 
 
-def _num(text: str, lineno: int) -> float:
-    m = re.search(r"[-+]?\d+(?:[.,]\d+)?", text)
+_NUMBER = r"[-+]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)"
+_PARAMETER = re.compile(rf"(fc|gain|q)\s+({_NUMBER})(?:\s*(hz|db))?(?=\s|$)", re.I)
+
+
+def _apo_number(token: str, lineno: int) -> float:
+    if re.fullmatch(r"[-+]?[1-9][0-9]{0,2},[0-9]{3}", token):
+        raise ValueError(f"Zeile {lineno}: {token!r} mehrdeutig, Dezimalpunkt oder ganze Zahl verwenden")
+    return _finite(token.replace(",", "."), f"Zeile {lineno}: Zahl")
+
+
+def _num(text: str, unit: str, lineno: int) -> float:
+    m = re.fullmatch(rf"\s*({_NUMBER})\s*{unit}\s*", text, re.I)
     if not m:
         raise ValueError(f"Zeile {lineno}: Zahl erwartet in {text!r}")
-    return _finite(m.group(0).replace(",", "."), f"Zeile {lineno}: Zahl")  # "9"*400 -> inf: ablehnen
+    return _apo_number(m[1], lineno)
 
 
-def _param(rest: str, key: str, lineno: int) -> float | None:
-    m = re.search(rf"\b{key}\s+([-+]?\d+(?:[.,]\d+)?)", rest, re.I)
-    return _finite(m.group(1).replace(",", "."), f"Zeile {lineno}: {key}") if m else None
+def _filter_params(rest: str, lineno: int) -> dict[str, float]:
+    params = {}
+    units = {"fc": "hz", "gain": "db", "q": ""}
+    while rest:
+        m = _PARAMETER.match(rest)
+        if not m:
+            raise ValueError(f"Zeile {lineno}: Filterparameter nicht lesbar: {rest!r}")
+        key = m[1].lower()
+        if key in params or (m[3] or "").lower() != units[key]:
+            raise ValueError(f"Zeile {lineno}: {key} doppelt oder falsche Einheit")
+        params[key] = _apo_number(m[2], lineno)
+        rest = rest[m.end():].lstrip()
+    return params
 
 
 def parse_apo(text: str, name: str = "apo") -> Profile:
@@ -381,12 +401,16 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
             continue
         low = line.lower()
         if low.startswith("preamp:"):
-            prof.preamp_db = _num(line.split(":", 1)[1], lineno)
+            if scope is not None or prof.preamp_db is not None:
+                raise ValueError(f"Zeile {lineno}: nur ein gemeinsamer Preamp ist unterstützt")
+            prof.preamp_db = _num(line.split(":", 1)[1], "dB", lineno)
         elif low.startswith("channel:"):
             tokens = [t.upper() for t in line.split(":", 1)[1].split()]
-            if not tokens or "ALL" in tokens:
+            if tokens == ["ALL"]:
                 scope = None
             else:
+                if not tokens:
+                    raise ValueError(f"Zeile {lineno}: Kanal fehlt")
                 for t in tokens:
                     if t not in CHANNEL_INDEX:
                         raise ValueError(f"Zeile {lineno}: Kanal {t!r} nicht unterstuetzt (nur L, R, ALL)")
@@ -396,7 +420,7 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
             rest = line.split(":", 1)[1]
             if "sample" in rest.lower():
                 raise ValueError(f"Zeile {lineno}: Delay in Samples nicht unterstuetzt, bitte in ms angeben")
-            ms = _num(rest, lineno)
+            ms = _num(rest, "ms", lineno)
             if not 0 <= ms <= MAX_DELAY_MS:  # die Zuweisung unten umgeht ChannelSpec.__post_init__
                 raise ValueError(f"Zeile {lineno}: Delay muss in 0..{MAX_DELAY_MS:g} ms liegen (war {ms:g} ms)")
             for idx in scope if scope is not None else (0, 1):
@@ -410,23 +434,25 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
                 continue
             if re.search(r"\bbw\b", rest, re.I):
                 raise ValueError(f"Zeile {lineno}: 'BW Oct' nicht unterstuetzt, bitte Q angeben")
-            fc = _param(rest, "fc", lineno)
+            t = normalize_type(ftype)
+            if t in ("lowshelf", "highshelf") and re.match(rf"{_NUMBER}\s*db\b", rest, re.I):
+                raise ValueError(
+                    f"Zeile {lineno}: Shelf mit dB/Oktave-Angabe ({ftype.upper()} x dB) nicht unterstuetzt, "
+                    "bitte die Q-Form (Fc, Gain, Q) verwenden"
+                )
+            params = _filter_params(rest, lineno)
+            fc = params.get("fc")
             if fc is None:
                 raise ValueError(f"Zeile {lineno}: Fc fehlt")
-            gain = _param(rest, "gain", lineno)
-            q = _param(rest, "q", lineno)
-            t = normalize_type(ftype)
+            gain = params.get("gain")
+            q = params.get("q")
+            if t not in ("lowpass", "highpass") and gain is None:
+                raise ValueError(f"Zeile {lineno}: Gain fehlt bei {ftype.upper()}")
             if t == "peq" and q is None:
                 raise ValueError(f"Zeile {lineno}: Q fehlt bei PK")
             if t in ("lowshelf", "highshelf"):
                 # Equalizer APO kennt mehrere Shelf-Varianten (LS/HS, LSC/HSC, LS 6dB/12dB) mit unterschiedlicher
                 # Fc-Definition (Eck- oder Mittenfrequenz) und Steilheit. Nur die Q-Form wird gelesen.
-                stripped = re.sub(r"\bgain\s+[-+]?\d+(?:[.,]\d+)?\s*db\b", "", rest, flags=re.I)
-                if re.search(r"\d\s*db\b", stripped, re.I):
-                    raise ValueError(
-                        f"Zeile {lineno}: Shelf mit dB/Oktave-Angabe ({ftype.upper()} x dB) nicht unterstuetzt, "
-                        "bitte die Q-Form (Fc, Gain, Q) verwenden"
-                    )
                 prof.notes.append(
                     f"Zeile {lineno}: Shelf {ftype.upper()}: Fc- und Q-Definition gegen Equalizer APO/REW nicht "
                     "verifiziert, Frequenzgang vor Nutzung vergleichen"
@@ -503,14 +529,21 @@ def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float 
         y = x * (g * db_to_lin(profile.channel_gain_db(ch)))
         out[delays[ch]:delays[ch] + n, ch] = y
 
-    peak = float(np.max(np.abs(out))) if out.size else 0.0
-    if ceiling is not None and peak > ceiling:
-        scale = ceiling / peak
-        out *= scale
-        info["guard_gain_db"] = lin_to_db(scale)
-        info["warnings"].append(
-            f"Clipping-Schutz: Stueck um {-info['guard_gain_db']:.2f} dB abgesenkt (Spitze {lin_to_db(peak):+.2f} dBFS)"
-        )
-        peak = ceiling
-    info["peak_out"] = peak
+    info["peak_out"] = float(np.max(np.abs(out))) if out.size else 0.0
+    if ceiling is not None and info["peak_out"] > ceiling:
+        limit_peak(out, info, ceiling)
     return out, info
+
+
+def limit_peak(out: np.ndarray, info: dict, ceiling: float) -> None:
+    """Ein gemeinsamer Faktor für den ganzen Titel und alle Kanäle, in-place."""
+    peak = info["peak_out"]
+    if not math.isfinite(peak):
+        raise ValueError("Nicht endliche Spitze nach der Filterung")
+    scale = ceiling / peak
+    out *= scale
+    info["guard_gain_db"] = 20.0 * math.log10(scale)
+    info["warnings"].append(
+        f"Clipping-Schutz: Stueck um {-info['guard_gain_db']:.2f} dB abgesenkt (Spitze {lin_to_db(peak):+.2f} dBFS)"
+    )
+    info["peak_out"] = ceiling

@@ -300,6 +300,8 @@ class Player:
             info = audio.probe(path)
         except Exception:  # noqa: BLE001 - z. B. Format, das libsndfile nicht liest; wird dann unveraendert gereicht
             info = None
+        if report is None and info is not None and info.subtype in ("FLOAT", "DOUBLE"):
+            audio.check_float_original(path)
         if self.mime_override:
             mime, in_sink = self.mime_override, None
         else:
