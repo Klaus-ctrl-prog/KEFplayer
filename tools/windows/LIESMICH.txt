@@ -1,0 +1,44 @@
+KEFplayer 0.4.1 für Windows 10 und 11 (64 Bit)
+==============================================
+
+1. Entpacke die ZIP vollständig. Lass kefplayer.exe und den Ordner
+   _internal zusammen. Python und Tk sind im Paket enthalten.
+2. Öffne kefplayer.exe per Doppelklick. Das Fenster startet mit dem
+   neutralen Profil. Für den Start brauchst du keinen Lautsprecher.
+3. Unter „Verarbeitung (DSP-Profil)“ kannst du eine eigene Profildatei
+   laden. Mit „Neutral“ entfernst du die Filter wieder.
+
+Stiller Funktionstest
+---------------------
+Öffne im entpackten Ordner eine Eingabeaufforderung. Diese Befehle
+zeigen die Version, öffnen kurz das Fenster und listen die Befehle auf.
+
+    kefplayer.exe --version
+    kefplayer.exe --selftest
+    kefplayer.exe --help
+
+Um ein Profil ohne Wiedergabe zu prüfen, ersetze den Dateinamen durch
+den Pfad zu deiner Datei.
+
+    kefplayer.exe response --profile "mein-profil.json"
+
+Wiedergabe im lokalen Netzwerk
+------------------------------
+Stelle die Lautstärke am Lautsprecher vor dem Start leise ein.
+KEFplayer verändert die Lautstärkeeinstellung des Lautsprechers nicht.
+Die Geräte müssen sich im Netzwerk erreichen können. Für die optionale
+Radioverarbeitung mit FFmpeg brauchst du eine eigene FFmpeg-Installation.
+
+    kefplayer.exe discover
+    kefplayer.exe probe --renderer <IP-des-Lautsprechers>
+
+Die EXE ist nicht signiert. Vergleiche vor dem Start die SHA-256-Prüfsumme
+der ZIP mit der Angabe zur Veröffentlichung. Der Test dieser Fassung
+umfasst keine Wiedergabe an einem echten Lautsprecher.
+
+Quellcode und Anleitung
+https://github.com/Klaus-ctrl-prog/KEFplayer
+https://github.com/Klaus-ctrl-prog/KEFplayer/blob/main/docs/TESTEN.md
+
+Die Projektlizenz und weitere Lizenztexte liegen unter _internal\Lizenzen.
+Weitere Bibliotheken enthalten Lizenztexte in ihren Paketordnern.

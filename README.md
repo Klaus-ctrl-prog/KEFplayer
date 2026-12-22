@@ -20,13 +20,35 @@ Ein Klanggewinn durch KEFplayer ist noch **nicht nachgewiesen** (siehe „Stand 
 - **Nicht unterstützt:** ALAC, AAC/M4A, DSD (DSF/DFF), WMA, APE. Solche Dateien vorher z. B. nach FLAC umwandeln.
 - Internetradio hat eigene Regeln (kein MP3), siehe [docs/radio.md](docs/radio.md).
 
-Version 0.4.0 (noch nicht veröffentlicht; Fehlerklassifikation, Gesundheitsüberwachung, D0/D1-Diagnose und optionale Reparatur R5, siehe CHANGELOG). Letzte veröffentlichte Fassung: 0.3.0 (grafische Oberfläche; Status-API seit 0.2.0). Python-Paket und Befehl heißen `kefplayer`. Lizenz: MIT. Änderungen: siehe [CHANGELOG.md](CHANGELOG.md).
+Dieser Quellstand bereitet Version 0.4.1 vor. Das Python-Paket und der Befehl heißen `kefplayer`. Es gilt die MIT-Lizenz. Die [Änderungsübersicht](CHANGELOG.md) beschreibt die bisherigen Versionen.
 
 > **Stand der Prüfung:** Getestet wurde bisher nur gegen einen **simulierten Renderer**. **Ein echter KEF-Lautsprecher wurde noch nicht getestet.** Die Validierung mit echter Hardware steht aus und ist frühestens ab März 2027 vorgesehen. Es gibt keine Aussage über einen nachgewiesenen Klanggewinn oder eine validierte Kompatibilität mit KEF-Hardware.
 
 ## Herunterladen
 
-Für **KEF LS50 Wireless (Gen1)**; LS50 Wireless II, LSX und andere UPnP/DLNA-Renderer sollten ebenfalls funktionieren (nur Standard-UPnP/DLNA). Unter Windows ohne Python: [portable Version herunterladen](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.3.0/KEFplayer-0.3.0-windows-portable.zip) (ZIP entpacken, nichts installieren). Mit Python ab 3.10:
+KEFplayer ist für die **KEF LS50 Wireless (Gen1)** entwickelt. Andere UPnP/DLNA-Renderer sind noch nicht bestätigt.
+
+Die bisherige [portable Windows-ZIP 0.3.0](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.3.0/KEFplayer-0.3.0-windows-portable.zip) enthält eine eigene Python-Laufzeit. Entpacke die ZIP vollständig und lass `kefplayer.exe` und `_internal` zusammen.
+
+### Wenn Windows die EXE blockiert
+
+Windows kann die unsignierte EXE durch die Anwendungssteuerung sperren, etwa mit Fehler 4551. Lass den Schutz aktiviert. Du kannst KEFplayer kostenlos aus dem Python-Quellpaket starten.
+
+1. Lade unter [Releases](https://github.com/Klaus-ctrl-prog/KEFplayer/releases) den **Quellcode** der gewünschten Version als ZIP herunter und entpacke ihn.
+2. Öffne PowerShell im entpackten Ordner mit `pyproject.toml`. Für das Beispiel brauchst du Python 3.12 mit Tcl/Tk und dem Python-Launcher für Windows. Die Installation der Abhängigkeiten benötigt eine Internetverbindung.
+3. Führe diese Befehle aus. Der Selbsttest öffnet kurz das Fenster. Der letzte Befehl startet die Oberfläche ohne Wiedergabe.
+
+   ```powershell
+   py -3.12 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install .
+   .\.venv\Scripts\python.exe -m kefplayer --version
+   .\.venv\Scripts\python.exe -m kefplayer.gui --selftest
+   .\.venv\Scripts\python.exe -m kefplayer.gui
+   ```
+
+Zum erneuten Start genügt der letzte Befehl im selben Ordner. Die [Anleitung zum Bau der Windows-ZIP](tools/windows/README.md) richtet sich an Entwickler.
+
+Für die Installation von 0.3.0 mit Git und Python ab 3.10 gilt weiterhin
 
     pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.3.0
 
@@ -40,7 +62,7 @@ Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Is
 
 ## Installation
 
-Python ab 3.10 (Mindestangabe in `pyproject.toml`). Historischer Prüfstand von Version 0.2.1: Linux mit CPython 3.10, 3.11, 3.12 und 3.13; Windows 11 mit CPython 3.12.10 (Einzelheiten unter „Tests und Prüfstand“). Für Version 0.3.0 wurde unter Linux nur CPython 3.12.3 neu geprüft. Abhängigkeiten: numpy, scipy, soundfile (alle von PyPI). Reiner Python-Quelltext, keine EXE. Zum Bauen wird `setuptools>=77` benötigt; `pip` holt es bei der Installation selbst.
+Das Python-Paket benötigt Python ab 3.10, NumPy, SciPy und SoundFile. Zum Bauen installiert `pip` bei Bedarf `setuptools>=77`. Die Prüfergebnisse der früheren Versionen stehen unter „Tests und Prüfstand“.
 
 Im Projektordner (dort liegt `pyproject.toml`):
 
