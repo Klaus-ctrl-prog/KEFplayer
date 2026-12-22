@@ -13,7 +13,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-EPOCH = 1797893923  # Source revision 8a2e81b, fixed across machines.
+EPOCH = 1797893923  # Fixed archive timestamp for reproducible builds, independent of checkout date.
 PINS = HERE / "requirements-build.txt"
 LICENSES = {"cffi", "pycparser", "setuptools", "packaging", "typing_extensions", "pyinstaller"}
 SKIP_METADATA = {"REQUESTED", "INSTALLER", "RECORD", "DELVEWHEEL", "WHEEL"}

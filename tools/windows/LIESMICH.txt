@@ -8,6 +8,13 @@ KEFplayer 0.4.1 für Windows 10 und 11 (64 Bit)
 3. Unter „Verarbeitung (DSP-Profil)“ kannst du eine eigene Profildatei
    laden. Mit „Neutral“ entfernst du die Filter wieder.
 
+Wenn Windows die EXE blockiert (Fehler 4551 / Smart App Control)
+---------------------------------------------------------------
+Lass den Windows-Schutz eingeschaltet. Du kannst KEFplayer kostenlos
+mit Python aus dem Quellpaket starten. Die Schritt-für-Schritt-Anleitung
+steht im README unter „Wenn Windows die EXE blockiert“.
+https://github.com/Klaus-ctrl-prog/KEFplayer/blob/main/README.md#wenn-windows-die-exe-blockiert
+
 Stiller Funktionstest
 ---------------------
 Öffne im entpackten Ordner eine Eingabeaufforderung. Diese Befehle
