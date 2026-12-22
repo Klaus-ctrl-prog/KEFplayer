@@ -13,17 +13,17 @@ Der Test ist harmlos: KEFplayer sendet nur Audiodateien per UPnP/DLNA, **veränd
 
 ## 1. Installieren
 
-**Weg A – Windows, ohne Python (empfohlen):** [KEFplayer-0.3.0-windows-portable.zip](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.3.0/KEFplayer-0.3.0-windows-portable.zip) herunterladen und entpacken. Im entpackten Ordner eine Eingabeaufforderung öffnen (in die Adresszeile des Explorers `cmd` tippen, Enter) und in allen folgenden Befehlen `kefplayer.exe` statt `kefplayer` schreiben. Doppelklick auf `kefplayer.exe` öffnet die Oberfläche.
+**Weg A – Windows, ohne Python (empfohlen):** [KEFplayer-0.4.1-windows-portable.zip](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.4.1/KEFplayer-0.4.1-windows-portable.zip) herunterladen und entpacken. Sperrt Windows die EXE (Fehler 4551), den Schutz anlassen und Weg B oder die [Python-Anleitung im README](../README.md#wenn-windows-die-exe-blockiert) nutzen. Im entpackten Ordner eine Eingabeaufforderung öffnen (in die Adresszeile des Explorers `cmd` tippen, Enter) und in allen folgenden Befehlen `kefplayer.exe` statt `kefplayer` schreiben. Doppelklick auf `kefplayer.exe` öffnet die Oberfläche.
 
 - Die EXE ist nicht signiert. Windows SmartScreen warnt deshalb eventuell: „Weitere Informationen“, dann „Trotzdem ausführen“.
 - Beim ersten Abspielen fragt die Windows-Firewall eventuell nach Netzwerkzugriff: „Private Netzwerke“ erlauben, sonst kann die KEF die Datei nicht vom PC abrufen.
 
 **Weg B – mit Python ab 3.10 (Windows, macOS, Linux):**
 
-    pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.3.0
+    pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.4.1
     kefplayer --version
 
-Erwartet: `kefplayer 0.3.0`. Findet das System den Befehl nicht, überall `python -m kefplayer` statt `kefplayer` verwenden.
+Erwartet: `kefplayer 0.4.1`. Findet das System den Befehl nicht, überall `python -m kefplayer` statt `kefplayer` verwenden.
 
 ## 2. Lautsprecher finden
 

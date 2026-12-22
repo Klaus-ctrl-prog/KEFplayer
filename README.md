@@ -28,7 +28,7 @@ Dieser Quellstand bereitet Version 0.4.1 vor. Das Python-Paket und der Befehl he
 
 KEFplayer ist für die **KEF LS50 Wireless (Gen1)** entwickelt. Andere UPnP/DLNA-Renderer sind noch nicht bestätigt.
 
-Die bisherige [portable Windows-ZIP 0.3.0](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.3.0/KEFplayer-0.3.0-windows-portable.zip) enthält eine eigene Python-Laufzeit. Entpacke die ZIP vollständig und lass `kefplayer.exe` und `_internal` zusammen.
+Die [portable Windows-ZIP 0.4.1](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/download/v0.4.1/KEFplayer-0.4.1-windows-portable.zip) ([Release-Seite](https://github.com/Klaus-ctrl-prog/KEFplayer/releases/tag/v0.4.1), Vorabversion) enthält eine eigene Python-Laufzeit. Entpacke die ZIP vollständig und lass `kefplayer.exe` und `_internal` zusammen.
 
 ### Wenn Windows die EXE blockiert
 
@@ -48,9 +48,9 @@ Windows kann die unsignierte EXE durch die Anwendungssteuerung sperren, etwa mit
 
 Zum erneuten Start genügt der letzte Befehl im selben Ordner. Die [Anleitung zum Bau der Windows-ZIP](tools/windows/README.md) richtet sich an Entwickler.
 
-Für die Installation von 0.3.0 mit Git und Python ab 3.10 gilt weiterhin
+Für die Installation von 0.4.1 mit Git und Python ab 3.10 gilt
 
-    pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.3.0
+    pip install git+https://github.com/Klaus-ctrl-prog/KEFplayer@v0.4.1
 
 Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Issue](https://github.com/Klaus-ctrl-prog/KEFplayer/issues) reicht. Wer genauer prüfen möchte: [docs/TESTEN.md](docs/TESTEN.md) (English: [docs/TESTING.md](docs/TESTING.md)). Die Lautstärke wird nie verändert.
 
