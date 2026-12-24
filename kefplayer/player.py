@@ -12,7 +12,7 @@ import socket
 import tempfile
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -232,7 +232,7 @@ class Player:
             )
             self._load_sink()
             with ThreadPoolExecutor(max_workers=1) as pool:
-                futs: dict[int, object] = {}
+                futs: dict[int, Future[Prepared]] = {}
 
                 def submit(k: int) -> None:
                     if k < len(tracks) and k not in futs:
@@ -247,7 +247,7 @@ class Player:
                     try:
                         prep = futs[i].result()
                     except Exception as e:  # noqa: BLE001 - jede Ursache protokollieren, Warteschlange laeuft weiter
-                        res = {"index": i, "path": str(tr.path), "end_reason": "prepare_error", "error": str(e),
+                        res: dict = {"index": i, "path": str(tr.path), "end_reason": "prepare_error", "error": str(e),
                                "error_category": classify_prepare_error(e)}
                         self._emit("track_end", **res)
                         results.append(res)
@@ -289,6 +289,8 @@ class Player:
         if self.profile.is_neutral() and self.serve_original and not self.convert_requested:
             path, report = track.path, None
         else:
+            if self._cache is None:
+                raise RuntimeError("Kein Arbeitsordner für die Audiokonvertierung")
             report = audio.process_file(
                 track.path, self._cache, self.profile,
                 fmt=self.fmt, bits=self.bits, dither=self.dither, stem=f"{i:03d}_{_safe(track.path.stem)}",

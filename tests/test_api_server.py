@@ -8,7 +8,7 @@ import time
 import pytest
 
 from kefplayer import api
-from api_helpers import (all_endpoint_paths, call, ev, fake_renderer, feed, free_port, get_json, one_track_run, wait_for)
+from api_helpers import (all_endpoint_paths, call, ev, fake_renderer, feed, get_json, one_track_run, wait_for)
 
 
 @pytest.fixture
@@ -223,7 +223,7 @@ def test_concurrent_clients_and_concurrent_event_feed(srv):
 
     def client(n):
         try:
-            for k in range(12):
+            for _ in range(12):
                 for p in all_endpoint_paths():
                     st, _, data = call(srv.port, p)
                     assert st == 200

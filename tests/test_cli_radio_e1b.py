@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from kefplayer import cli, decoder, radio_supervisor
 from kefplayer.decoder import FfmpegInfo

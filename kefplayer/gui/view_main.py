@@ -76,11 +76,11 @@ class MainWindow:
         r.columnconfigure(0, weight=1)
         r.rowconfigure(1, weight=1, minsize=int(130 * self.ui_scale))  # nie auf null schrumpfen
         r.rowconfigure(3, weight=1, minsize=int(150 * self.ui_scale))
-        pad = {"padx": 8, "pady": 4}
+        padx, pady = 8, 4
 
         # Geraet
         dev = ttk.LabelFrame(r, text="Geraet")
-        dev.grid(row=0, column=0, sticky="ew", **pad)
+        dev.grid(row=0, column=0, sticky="ew", padx=padx, pady=pady)
         dev.columnconfigure(1, weight=1)
         self.btn_search = ttk.Button(dev, text="Suchen", command=self.on_search)
         self.btn_search.grid(row=0, column=0, padx=4, pady=4)
@@ -99,7 +99,7 @@ class MainWindow:
 
         # Warteschlange
         q = ttk.LabelFrame(r, text="Warteschlange")
-        q.grid(row=1, column=0, sticky="nsew", **pad)
+        q.grid(row=1, column=0, sticky="nsew", padx=padx, pady=pady)
         q.columnconfigure(0, weight=1)
         q.rowconfigure(0, weight=1)
         # Zeilenhoehe der Tabelle folgt der Schrift (Tk setzt sie fest in Pixeln, bei 200 % wuerden Zeilen abgeschnitten)
@@ -107,10 +107,10 @@ class MainWindow:
                                + int(6 * self.ui_scale))
         cols = ("nr", "file", "fmt", "status")
         self.tree = ttk.Treeview(q, columns=cols, show="headings", selectmode="browse", height=7)
-        for key, title, w, anchor in (("nr", "Nr.", 50, "e"), ("file", "Datei", 300, "w"),
+        for key, title, width, anchor in (("nr", "Nr.", 50, "e"), ("file", "Datei", 300, "w"),
                                        ("fmt", "Format", 170, "w"), ("status", "Status", 190, "w")):
             self.tree.heading(key, text=title)
-            self.tree.column(key, width=int(w * self.ui_scale), anchor=anchor, stretch=(key == "file"))
+            self.tree.column(key, width=int(width * self.ui_scale), anchor="e" if anchor == "e" else "w", stretch=(key == "file"))
         self.tree.grid(row=0, column=0, sticky="nsew", padx=(4, 0), pady=4)
         sb = ttk.Scrollbar(q, orient="vertical", command=self.tree.yview)
         sb.grid(row=0, column=1, sticky="ns", pady=4)
@@ -127,7 +127,7 @@ class MainWindow:
 
         # Profil
         p = ttk.LabelFrame(r, text="Verarbeitung (DSP-Profil)")
-        p.grid(row=2, column=0, sticky="ew", **pad)
+        p.grid(row=2, column=0, sticky="ew", padx=padx, pady=pady)
         p.columnconfigure(0, weight=1)
         self.profile_var = tk.StringVar()
         ttk.Label(p, textvariable=self.profile_var, wraplength=self._wrap, justify="left").grid(
@@ -149,7 +149,7 @@ class MainWindow:
 
         # Wiedergabe + Protokoll
         w = ttk.LabelFrame(r, text="Wiedergabe")
-        w.grid(row=3, column=0, sticky="nsew", **pad)
+        w.grid(row=3, column=0, sticky="nsew", padx=padx, pady=pady)
         w.columnconfigure(0, weight=1)
         w.rowconfigure(2, weight=1)
         tf = ttk.Frame(w)
@@ -213,8 +213,10 @@ class MainWindow:
         info = info or self.c.profile_info()
         self.profile_var.set(info["summary"] + (f"  Datei: {info['path']}" if info.get("path") else ""))
         n_f = len(info["filters"]) + sum(len(c["filters"]) for c in info["channels"].values())
+        preamp = info["preamp"]
+        preamp_text = "auto" if preamp == "auto" else f"{preamp:+g} dB"
         self.profile_detail_var.set(
-            f"Preamp: {info['preamp'] if info['preamp'] == 'auto' else format(info['preamp'], '+g') + ' dB'}"
+            f"Preamp: {preamp_text}"
             f" | Filter: {n_f} | Kanaele mit eigenen Werten: {', '.join(info['channels']) or 'keine'}")
         lines = ["Hinweis (Import): " + n for n in info["notes"]] + ["Warnung: " + w for w in info["warnings"]]
         w = self.warn_text
@@ -281,6 +283,8 @@ class MainWindow:
             self._row_status = {}
             self._started_ts = None
         elif ev == "track_start":
+            if self._now is None:
+                self._now = {"total": None}
             self._now.update(index=r["index"], name=os.path.basename(r["path"]))
             self._started_ts, self._pause_requested = r.get("ts"), False
             self._set_row(r["index"], "laeuft")

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import functools
 import http.client
+from email.message import Message
 import re
 import socket
 import time
@@ -62,6 +63,11 @@ class _Watchdog:
 
     def cancel(self) -> None:
         self._timer.cancel()
+
+    def response_timeout(self, error: BaseException) -> bool:
+        """Socket und Timer können die Antwortfrist in beliebiger Reihenfolge melden."""
+        with self._lock:
+            return self.fired or (self._sock is not None and isinstance(error, TimeoutError))
 
     def attach(self, sock) -> None:
         with self._lock:
@@ -131,7 +137,7 @@ def check_url(url: str, *, what: str = "URL", anchor: str | None = None) -> str:
         raise UpnpError(None, f"{what} ungueltig (leer oder mit Steuer-/Leerzeichen)")
     try:
         p = urllib.parse.urlsplit(url)
-        p.port  # wirft ValueError bei ungueltigem Port
+        _ = p.port  # wirft ValueError bei ungueltigem Port
     except ValueError:
         raise UpnpError(None, f"{what} ungueltig (Aufbau oder Port)") from None
     if p.scheme.lower() not in ALLOWED_SCHEMES:
@@ -167,7 +173,11 @@ def _read_limited(resp, limit: int) -> bytes:
         return data
 
 
-def _fetch(req: urllib.request.Request, timeout: float) -> tuple[int, bytes]:
+class _TrackedRequest(urllib.request.Request):
+    _kp_watchdog: _Watchdog
+
+
+def _fetch(req: _TrackedRequest, timeout: float) -> tuple[int, bytes]:
     """(HTTP-Status, Rumpf). 3xx/4xx/5xx kommen als Status zurueck (Rumpf ebenfalls begrenzt)."""
     wd = _Watchdog(timeout)
     req._kp_watchdog = wd
@@ -187,8 +197,8 @@ def _fetch(req: urllib.request.Request, timeout: float) -> tuple[int, bytes]:
             finally:
                 e.close()
             return e.code, body
-    except (OSError, http.client.HTTPException):
-        if wd.fired:  # wie ein Socket-Timeout melden (OSError), damit Aufrufer es als Zeitueberschreitung einordnen
+    except (OSError, http.client.HTTPException) as exc:
+        if wd.response_timeout(exc):
             raise TimeoutError(f"Zeitlimit {timeout:g} s ueberschritten (Antwort zu langsam)") from None
         raise
     finally:
@@ -287,11 +297,11 @@ class DeviceInfo:
 def http_get(url: str, timeout: float = 5.0) -> bytes:
     """GET ohne Weiterleitungen, Rumpf begrenzt, timeout gilt je Operation und als Gesamtfrist."""
     check_url(url)
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    req = _TrackedRequest(url, headers={"User-Agent": UA})
     status, data = _fetch(req, timeout)
     if not 200 <= status < 300:
         msg = "Weiterleitung nicht erlaubt" if 300 <= status < 400 else "HTTP-Fehler"
-        raise urllib.error.HTTPError(url, status, msg, None, None)
+        raise urllib.error.HTTPError(url, status, msg, Message(), None)
     return data
 
 
@@ -303,7 +313,7 @@ def parse_description(xml_bytes: bytes, location: str) -> DeviceInfo:
     check_url(location, what="LOCATION")
     base = location
     ub = root.find("{*}URLBase")
-    if ub is not None and (ub.text or "").strip():
+    if ub is not None and ub.text and ub.text.strip():
         base = check_url(ub.text.strip(), what="URLBase", anchor=location)
     dev = root.find(".//{*}device")
     if dev is None:
@@ -327,8 +337,8 @@ def parse_description(xml_bytes: bytes, location: str) -> DeviceInfo:
         d = {_local(c.tag): (c.text or "").strip() for c in s}
         if d.get("serviceType") and d.get("controlURL"):
 
-            def join(key):
-                return check_url(urllib.parse.urljoin(base, d[key]), what=key, anchor=location) if d.get(key) else None
+            def join(key, service=d):
+                return check_url(urllib.parse.urljoin(base, service[key]), what=key, anchor=location) if service.get(key) else None
 
             info.services[d["serviceType"]] = Service(
                 type=d["serviceType"],
@@ -467,6 +477,9 @@ def build_didl(
         extra += f"<upnp:artist>{escape(artist)}</upnp:artist><dc:creator>{escape(artist)}</dc:creator>"
     if album:
         extra += f"<upnp:album>{escape(album)}</upnp:album>"
+    item_class = (
+        "object.item.audioItem.audioBroadcast" if live else "object.item.audioItem.musicTrack"
+    )
     return (
         '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
         'xmlns:dc="http://purl.org/dc/elements/1.1/" '
@@ -474,7 +487,7 @@ def build_didl(
         '<item id="0" parentID="-1" restricted="1">'
         f"<dc:title>{escape(title)}</dc:title>"
         f"{extra}"
-        f"<upnp:class>{'object.item.audioItem.audioBroadcast' if live else 'object.item.audioItem.musicTrack'}</upnp:class>"
+        f"<upnp:class>{item_class}</upnp:class>"
         f'<res {" ".join(attrs)}>{escape(url)}</res>'
         "</item></DIDL-Lite>"
     )
@@ -503,7 +516,7 @@ class Renderer:
     def soap(self, service_type: str, action: str, args: dict[str, str] | None = None) -> dict[str, str]:
         svc = self._svc(service_type)
         check_url(svc.control_url, what="controlURL", anchor=self.info.location or None)
-        req = urllib.request.Request(
+        req = _TrackedRequest(
             svc.control_url,
             data=build_envelope(service_type, action, args or {}),
             method="POST",

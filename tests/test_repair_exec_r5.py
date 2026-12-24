@@ -1,6 +1,10 @@
 import pytest
 from kefplayer import repair_budget as B
 from kefplayer import repair_exec as X
+import threading
+from kefplayer import upnp
+import time
+from kefplayer.health import HealthMonitor
 
 
 class Clock:
@@ -141,8 +145,6 @@ def test_one_attempt_per_call_no_retry_loop():
 
 # ---- D2 opt-in: Busy-Guard, Sperrfreiheit, Supervisor ----------------------------------
 
-import threading
-from kefplayer import upnp
 
 
 def test_busy_playback_means_no_action_no_budget_no_event():
@@ -214,10 +216,7 @@ def test_supervisor_thread_starts_and_stops_and_respects_busy():
 
 # ---- F-11: echte HealthMonitor-Threads, nicht nur Objektidentitaet ----
 
-import threading
-import time
 
-from kefplayer.health import HealthMonitor
 
 
 class _StalledView(HealthMonitor):

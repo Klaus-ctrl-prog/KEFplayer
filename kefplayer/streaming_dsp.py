@@ -42,7 +42,7 @@ class StreamingProfile:
         g = db_to_lin(self.preamp_db)
         self._gain = [g * db_to_lin(profile.channel_gain_db(ch)) for ch in range(n_channels)]
         self.delay_samples = [int(round(profile.channel_delay_ms(ch) * fs / 1000.0)) for ch in range(n_channels)]
-        self._sos = []
+        self._sos: list[np.ndarray | None] = []
         self._zi = []
         for ch in range(n_channels):
             fl = profile.channel_filters(ch)

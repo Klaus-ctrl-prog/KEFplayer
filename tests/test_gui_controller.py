@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 
 import pytest
-import soundfile as sf
 
 from kefplayer import audio
 from kefplayer.gui import controller as ctl
@@ -253,7 +252,7 @@ def test_play_neutral_sends_original_and_returns_idle(env, tone_factory, tmp_pat
     states = [d["state"] for d in col.of("state")]
     assert states[states.index(ctl.STATE_PLAYING):] == [ctl.STATE_PLAYING, ctl.STATE_IDLE]
     # Protokolldatei der GUI-Einstellung
-    lines = [json.loads(l) for l in Path(c.settings.log_path).read_text(encoding="utf-8").splitlines()]
+    lines = [json.loads(line) for line in Path(c.settings.log_path).read_text(encoding="utf-8").splitlines()]
     assert [x["event"] for x in lines if x["event"] in ("queue_start", "queue_end")] == ["queue_start", "queue_end"]
     assert c.now["total"] == 2 and c.now["name"] == "b.flac"
 

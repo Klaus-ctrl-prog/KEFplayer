@@ -88,7 +88,7 @@ def _groups(findings: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]] | 
                 track_category = raw
         grouped[(code, track_category)].append(finding)
 
-    result: dict[str, list[dict[str, Any]]] = {}
+    result: dict[str, list[dict[str, Any]] | None] = {}
     for (code, track_category), items in grouped.items():
         components = {
             _CATEGORY_COMPONENTS.get(category, "process") if isinstance(category, str) else "process"
@@ -160,7 +160,7 @@ def _required_health_components(
             mapped = {_DELIVERY_ERROR_COMPONENT.get(category) for category in categories}
             if None in mapped:
                 return set(), "health_mapping_unresolved"
-            required.update(mapped)
+            required.update(component for component in mapped if component is not None)
     return required, None
 
 
@@ -216,7 +216,7 @@ def decide_repairs(
         diagnosis_id = diagnosis.get("diagnosis_id")
         hypotheses = diagnosis.get("cause_hypotheses")
         causes = [
-            h.get("cause") for h in hypotheses
+            h["cause"] for h in hypotheses
             if isinstance(h, dict) and isinstance(h.get("cause"), str) and h.get("cause")
         ] if isinstance(hypotheses, list) else []
         base = {"diagnosis_id": diagnosis_id, "simulated": True, "repair_executed": False}

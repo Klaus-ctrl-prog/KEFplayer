@@ -334,7 +334,7 @@ def test_queue_skips_a_title_whose_filter_exceeds_nyquist_and_continues(rig, tmp
     res = player.play_queue([lo, hi])
     assert res[0]["end_reason"] == "prepare_error" and "Nyquist" in res[0]["error"]
     assert res[1]["end_reason"] == "ended"
-    log = [json.loads(l) for l in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+    log = [json.loads(line) for line in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
     assert sum(e["event"] == "track_end" for e in log) == 2  # beide Titel sind protokolliert, auch der uebersprungene
 
 

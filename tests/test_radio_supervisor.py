@@ -3,7 +3,6 @@ import time
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from kefplayer import radio_supervisor, upnp
 from kefplayer.dsp import Profile
@@ -129,8 +128,6 @@ def test_luecke_reconnect_stille_und_kein_eof():
             break
     assert sup.stats().reconnects == 1 and len(gate_calls) == 2
     assert pipe.stats().gaps == 1 and saw_silence_in_gap
-    one = pack_s24le(np.array([[0.25, -0.25]]))[0]
-    neg = pack_s24le(np.array([[-0.25, 0.25]]))[0]  # zweiter Decoder: -0.25 auf beiden Kanaelen
     assert pack_s24le(np.full((1, 2), 0.25))[0] in bytes(got)
     assert pack_s24le(np.full((1, 2), -0.25))[0] in bytes(got)
     names = [e for e, _ in events]

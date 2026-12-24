@@ -16,7 +16,7 @@ from mock_renderer import MockRenderer
 
 
 def read_log(tmp_path):
-    return [json.loads(l) for l in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+    return [json.loads(line) for line in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
 # ---- Option --bits/--format bei neutralem Profil wurde frueher stillschweigend ignoriert ----

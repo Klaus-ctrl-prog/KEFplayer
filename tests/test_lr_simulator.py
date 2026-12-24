@@ -48,7 +48,7 @@ def level_db(y, x):
 
 
 def read_log(tmp_path):
-    return [json.loads(l) for l in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+    return [json.loads(line) for line in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
 L_CUT = Filter("peq", 1000, -6.0, 2.0)

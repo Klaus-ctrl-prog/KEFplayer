@@ -1,5 +1,4 @@
 import http.client
-import struct
 import sys
 import threading
 import time

@@ -20,6 +20,7 @@ Grundsaetze
 from __future__ import annotations
 
 import collections
+from typing import TypeGuard
 import http.server
 import json
 import math
@@ -29,7 +30,6 @@ import re
 import socket
 import socketserver
 import statistics
-import sys
 import threading
 import time
 import urllib.parse
@@ -93,7 +93,7 @@ def _round(v, n: int = 3):
     return round(f, n) if math.isfinite(f) else None
 
 
-def _is_index(v) -> bool:
+def _is_index(v) -> TypeGuard[int]:
     return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
 
@@ -291,12 +291,12 @@ class StatusCollector:
         self._results: collections.OrderedDict = collections.OrderedDict()
         self._proc: dict[int, dict] = {}
         self._sink: dict = {"state": "not_read"}
-        self._counters = collections.Counter()  # Prozessweite Summen, bestehendes API-Verhalten
-        self._queue_counters = collections.Counter()  # Fehlerzaehler der aktuellen Wiedergabesitzung
+        self._counters: collections.Counter[str] = collections.Counter()  # Prozessweite Summen, bestehendes API-Verhalten
+        self._queue_counters: collections.Counter[str] = collections.Counter()  # Fehlerzaehler der aktuellen Wiedergabesitzung
         self._last_hook_error: str | None = None
         self._source_cache: dict[str, dict] = {}
         self._source_lock = threading.Lock()
-        self.api_requests = collections.Counter()
+        self.api_requests: collections.Counter[str] = collections.Counter()
         self.api_errors = 0
         self.api_last_error: str | None = None
 
@@ -470,7 +470,7 @@ class StatusCollector:
             reqs = [r for r in (g("requests") or []) if isinstance(r, dict)]
             methods = collections.Counter(str(r.get("method")) for r in reqs)
             statuses = collections.Counter(str(r.get("status")) for r in reqs)
-            sent = [r.get("bytes_sent") for r in reqs if isinstance(r.get("bytes_sent"), (int, float))]
+            sent = [r["bytes_sent"] for r in reqs if isinstance(r.get("bytes_sent"), (int, float))]
             res = {
                 "index": idx, "path": g("path") or cur.get("path"), "processed": cur.get("processed"),
                 "mime": cur.get("mime"), "mime_in_sink": cur.get("mime_in_sink"),
@@ -578,8 +578,8 @@ def _category_of(e: dict) -> str:
             return _ERROR_CATEGORY.get(ec, "process")
         return "audio" if e.get("end_reason") in _OK_END else "renderer"
     if ev == "health_change":
-        return _COMPONENT_CATEGORY.get(e.get("component"), "process")
-    return _EVENT_CATEGORY.get(ev, "process")
+        return _COMPONENT_CATEGORY.get(e.get("component") or "", "process")
+    return _EVENT_CATEGORY.get(ev or "", "process")
 
 
 def _level_of(e: dict) -> str:
@@ -592,7 +592,7 @@ def _level_of(e: dict) -> str:
     if ev == "track_start":
         return "warn" if e.get("mime_in_sink") is False else "info"
     if ev == "health_change":
-        return {"error": "error", "warn": "warn"}.get(e.get("status"), "info")
+        return {"error": "error", "warn": "warn"}.get(e.get("status") or "", "info")
     if ev in ("sink_unavailable", "stop_failed", "cleanup_failed", "renderer_retry"):
         return "warn"
     return "info"
@@ -870,7 +870,7 @@ class StatusApp:
             out["source_format"] = {"value": None, "origin": None}
             u.add(f"source_format.{r.get('index')}", "unbekannt (Titel nicht gestartet oder Pfad fehlt)")
         if processed is None:
-            path = {"mode": None, "description": None}
+            path: dict[str, str | None] = {"mode": None, "description": None}
             u.add(f"processing_path.{r.get('index')}", "unbekannt")
         elif processed is False:
             path = {"mode": "original",
@@ -1392,6 +1392,7 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
+    server: _Server
     protocol_version = "HTTP/1.0"   # eine Antwort je Verbindung: kein Festhalten durch traege Clients
     server_version = "kefplayer-status-api"
     sys_version = ""

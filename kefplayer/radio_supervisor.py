@@ -9,9 +9,13 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 from .radio import RadioError, mask_url
+
+if TYPE_CHECKING:
+    from .decoder import Decoder
+    from .quality import Verdict
 
 BACKOFF_S = (2.0, 5.0, 10.0, 30.0, 60.0)   # Arbeitswert; danach bleibt es bei 60 s
 WINDOW_S = 600.0                            # gleitendes Fenster
@@ -65,7 +69,7 @@ class SupervisorStats:
 
 
 class RadioSupervisor:
-    def __init__(self, url: str, *, pipeline, gate: Callable[[str], object], make_decoder: Callable[[str], object],
+    def __init__(self, url: str, *, pipeline, gate: Callable[[str], Verdict], make_decoder: Callable[[str], Decoder],
                  budget: ReconnectBudget | None = None, emit: Callable[..., None] | None = None,
                  reconnect: bool = True, stall_s: float = STALL_S, retry_initial: bool = False,
                  poll_s: float = 0.1, clock: Callable[[], float] = time.monotonic):
@@ -166,8 +170,8 @@ class RadioSupervisor:
                 if self._stop.is_set():
                     return
                 if err and err.startswith("rejected:"):
-                    cat = err.split(":", 1)[1]
-                    self._fail(cat, self.stats().last_error or cat)
+                    rejection = err.split(":", 1)[1]
+                    self._fail(rejection, self.stats().last_error or rejection)
                     return
                 if err is None:
                     t_up = self.clock()

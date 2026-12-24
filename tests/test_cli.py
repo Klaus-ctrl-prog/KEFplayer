@@ -3,7 +3,7 @@ import json
 import pytest
 import soundfile as sf
 
-from kefplayer import audio, cli
+from kefplayer import cli
 from kefplayer.mediaserver import local_ip_for
 from kefplayer.player import collect_files
 from mock_renderer import MockRenderer
@@ -82,7 +82,7 @@ def test_response_command(tmp_path, capsys):
     import re
     m = re.search(r"Spitze alle: ([+-]\d+\.\d+) dB", out)
     assert m and -0.05 <= float(m.group(1)) <= 0.0  # Preamp bringt die Spitze auf hoechstens 0 dB
-    line = [l for l in out.splitlines() if l.strip().startswith("2000")][0]
+    line = [line for line in out.splitlines() if line.strip().startswith("2000")][0]
     assert float(line.split()[1]) == pytest.approx(0.0, abs=0.01)  # +4 dB Boost minus 4 dB Preamp
 
 
@@ -90,9 +90,9 @@ def test_response_shows_both_channels(tmp_path, capsys):
     prof = write_profile(tmp_path, {"channels": {"R": {"gain_db": -2.0}}})
     assert cli.main(["response", "--profile", str(prof)]) == 0
     out = capsys.readouterr().out
-    header = [l for l in out.splitlines() if "f/Hz" in l][0]
+    header = [line for line in out.splitlines() if "f/Hz" in line][0]
     assert header.split() == ["f/Hz", "L", "R"]
-    row = [l for l in out.splitlines() if l.strip().startswith("1000")][0].split()
+    row = [line for line in out.splitlines() if line.strip().startswith("1000")][0].split()
     assert float(row[1]) == pytest.approx(0.0, abs=0.01) and float(row[2]) == pytest.approx(-2.0, abs=0.01)
 
 
@@ -131,7 +131,7 @@ def test_play_command_end_to_end(tone_factory, tmp_path, capsys):
     assert "FLAC 44100 Hz 16 Bit" in out and "FLAC 48000 Hz 24 Bit" in out
     assert "unveraendert" in out and "Lautstaerke des Renderers wird nicht veraendert" in out
     assert "Fertig: 2 Titel, 0 mit Problemen" in out
-    events = [json.loads(l)["event"] for l in log.read_text(encoding="utf-8").splitlines()]
+    events = [json.loads(line)["event"] for line in log.read_text(encoding="utf-8").splitlines()]
     assert events.count("track_end") == 2
 
 

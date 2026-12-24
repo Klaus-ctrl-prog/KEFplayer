@@ -162,7 +162,8 @@ def test_wait_live_has_no_time_limit_but_non_live_has(rig, monkeypatch):
         return real() + offset["v"]
 
     # Renderer spielt lange; erst danach die Uhr springen lassen.
-    import tempfile, pathlib
+    import tempfile
+    import pathlib
     tmp = pathlib.Path(tempfile.mkdtemp())
     f = make_tone(tmp / "lang.flac", seconds=30.0, fs=8000)
     url, token = server.register(f, "audio/flac", name="lang.flac")

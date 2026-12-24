@@ -10,13 +10,12 @@ import time
 import pytest
 import soundfile as sf
 
-from kefplayer import api, upnp
-from mock_renderer import MockRenderer
+from kefplayer import api
 from api_helpers import all_endpoint_paths, call, ev, feed, get_json, wait_for
 
 
 def read_log(tmp_path):
-    return [json.loads(l) for l in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+    return [json.loads(line) for line in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
 def wire(player, server, collector):
@@ -35,7 +34,7 @@ def test_collector_mirrors_player_results_and_log_file(rig, tone_factory, tmp_pa
     log = read_log(tmp_path)
     d = api.respond(c, "/api/v1/diagnostics", "events=300")
     d = json.loads(d[1])["data"]
-    assert [e["event"] for e in d["events"]] == [l["event"] for l in log]  # Ereignis fuer Ereignis dasselbe
+    assert [e["event"] for e in d["events"]] == [line["event"] for line in log]  # Ereignis fuer Ereignis dasselbe
     assert [t["end_reason"] for t in d["tracks"]] == [r["end_reason"] for r in res] == ["ended"] * 3
     assert [t["gap_before_s"] for t in d["tracks"]] == [r.get("gap_before_s") for r in res]
     assert [t["startup_delay_s"] for t in d["tracks"]] == [r["startup_delay_s"] for r in res]

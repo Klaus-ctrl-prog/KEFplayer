@@ -5,7 +5,7 @@ import math
 import pytest
 
 from kefplayer import cli, dsp
-from kefplayer.dsp import ChannelSpec, Filter, Profile
+from kefplayer.dsp import ChannelSpec, Profile
 
 BAD_NUMBERS = [math.nan, math.inf, -math.inf]
 

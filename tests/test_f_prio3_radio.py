@@ -1,8 +1,25 @@
 """Konsolidierter Fehlerbehebungsauftrag, Prioritaet 3 (Radio, HLS, Speicher): F-03 ... F-16."""
 import pytest
 from test_radio_supervisor import until
-
 from kefplayer.ringbuffer import ByteRing
+import random
+import threading
+import time
+from kefplayer import quality as Q
+from radio_helpers import adts_stream
+import http.server
+import socketserver
+from kefplayer import hls
+from kefplayer.radio import RadioError
+import http.client
+import kefplayer.mediaserver as M
+import json
+from kefplayer import audio, radio
+from kefplayer.dsp import Filter, Profile
+import re
+import socket
+import urllib.parse
+
 
 FRAME = 6  # Stereo, PCM 24 Bit
 
@@ -76,13 +93,7 @@ def test_f03_pipeline_ring_ist_frame_ausgerichtet_bei_krummer_kapazitaet():
 
 # ---- F-04 / F-05: Qualitaetsmessung (quality.native_probe) ----
 
-import random
-import sys
-import threading
-import time
 
-from kefplayer import quality as Q
-from radio_helpers import adts_stream
 
 
 def test_f04_messung_exakt_bei_variierenden_blockgroessen_und_kurzem_fenster():
@@ -99,7 +110,7 @@ def test_f04_messung_exakt_bei_variierenden_blockgroessen_und_kurzem_fenster():
         class S:
             first = True
 
-            def read1(self, n):
+            def read1(self, n, clk=clk, bps=bps):
                 if self.first:
                     self.first = False
                     return head[:4096]
@@ -229,11 +240,7 @@ def test_f05_timeout_waehrend_der_messung_behaelt_gemessenes():
 
 # ---- F-12 / F-13: HLS ----
 
-import http.server
-import socketserver
 
-from kefplayer import hls
-from kefplayer.radio import RadioError
 
 BASE = "http://h.example/live/media.m3u8"
 
@@ -425,9 +432,7 @@ def test_f13_master_playlist_mit_ueberlaufwerten_wirft_nicht():
 
 # ---- F-16: MediaServer-Anfrageprotokoll ----
 
-import http.client
 
-import kefplayer.mediaserver as M
 
 
 def _get(port, path, headers=None):
@@ -468,7 +473,7 @@ def test_f16_viele_nacheinander_registrierte_und_entfernte_tokens(media, monkeyp
     for _ in range(60):
         url, token = s.register(f, "application/octet-stream")
         _get(s.port, url.split(str(s.port), 1)[1])
-        assert until(lambda: s.requests_for(token), 3), "Auswertung muss vor dem Entfernen moeglich sein"
+        assert until(lambda token=token: s.requests_for(token), 3), "Auswertung muss vor dem Entfernen moeglich sein"
         s.unregister(token)
     assert len(s._log) <= 10
     assert len(s.request_log) <= 10 * M.MAX_LOG_PER_TOKEN
@@ -480,7 +485,7 @@ def test_f16_erfundene_tokens_belegen_keinen_unbegrenzten_speicher_und_aktive_bl
     url, token = s.register(f, "application/octet-stream")
     path = url.split(str(s.port), 1)[1]
     _get(s.port, path)
-    assert until(lambda: s.requests_for(token), 3)
+    assert until(lambda token=token: s.requests_for(token), 3)
     for i in range(100):
         assert _get(s.port, f"/m/fake{i}/x.bin") == 404
     assert len(s._log) <= 8
@@ -498,10 +503,7 @@ def test_f16_player_wertet_head_get_und_range_weiterhin_aus(rig, tone_factory):
 
 # ---- Prioritaet 5: F-08, F-09, F-10 (reproduziert, dann klein behoben) ----
 
-import json
 
-from kefplayer import audio, radio
-from kefplayer.dsp import Filter, Profile
 
 
 def test_f08_stopp_waehrend_der_vorbereitung_startet_den_renderer_nicht(rig, tone_factory, monkeypatch):
@@ -592,9 +594,6 @@ def test_f10_quality_gate_mit_nicht_text_codec_wirft_keinen_attributeerror():
 
 # ---- F-1: laufender Abruf ist ab dem Beginn im Request-Log sichtbar ----
 
-import re
-import socket
-import urllib.parse
 
 
 def _stalled_get(url):
