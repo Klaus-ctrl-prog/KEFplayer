@@ -9,10 +9,7 @@ import soundfile as sf
 
 from kefplayer import audio, upnp
 from kefplayer.dsp import ChannelSpec, Filter, Profile
-from kefplayer.mediaserver import MediaServer
 from kefplayer.player import Player
-from kefplayer.runlog import RunLog
-from mock_renderer import MockRenderer
 
 
 def rms(x):
@@ -24,7 +21,7 @@ def decode(data):
 
 
 def read_log(tmp_path):
-    return [json.loads(l) for l in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+    return [json.loads(line) for line in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
 # ---- neutraler Weg: Original unveraendert ----

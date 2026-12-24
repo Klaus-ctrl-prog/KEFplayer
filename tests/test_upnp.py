@@ -2,12 +2,14 @@ import http.client
 import threading
 import time
 import xml.etree.ElementTree as ET
-
 import pytest
-
 from kefplayer import upnp
 from kefplayer.mediaserver import MediaServer, parse_range, RangeNotSatisfiable
 from mock_renderer import MockRenderer
+import socket as _socket
+import time as _time
+
+
 
 
 # ---- Hilfsfunktionen ----
@@ -242,8 +244,6 @@ def test_parse_range_unit():
 
 # ---- F-06: Vertrauensgrenze fuer UPnP-URLs ----
 
-import socket as _socket
-import time as _time
 
 
 class _RawServer:
@@ -479,3 +479,23 @@ def test_f06_tropfende_antwort_endet_in_gesamtfrist(phase):
     # Ohne Gesamtfrist dauert der Header-Fall ~4,5 s (45 Bytes x 0,1 s), der Body-Fall ~100 s.
     # 3,5 s trennt das sicher und laesst Reserve fuer eine ausgelastete Gesamtsuite.
     assert _time.monotonic() - t0 < 3.5  # <= Gesamtfrist + Timeout je Operation (+ Reserve)
+
+
+@pytest.mark.parametrize("connected", [False, True])
+def test_socket_timeout_before_watchdog(monkeypatch, connected):
+    """Auch wenn der Socket zuerst reagiert, ist nur der Antwort-Timeout zu übersetzen."""
+    original = TimeoutError("timed out")
+
+    def timeout_first(req, timeout):
+        if connected:
+            req._kp_watchdog.attach(object())
+        raise original
+
+    monkeypatch.setattr(upnp._Watchdog, "start", lambda self: None)
+    monkeypatch.setattr(upnp._OPENER, "open", timeout_first)
+    with pytest.raises(TimeoutError) as exc:
+        upnp.http_get("http://127.0.0.1/test", timeout=0.5)
+    if connected:
+        assert "Zeitlimit 0.5 s" in str(exc.value)
+    else:
+        assert exc.value is original

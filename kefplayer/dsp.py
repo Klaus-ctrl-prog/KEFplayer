@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import math
+from typing import Any
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -343,7 +344,7 @@ def _filter_from_dict(x: dict) -> Filter:
         raise ValueError(f"Filter braucht mindestens 'type' und 'fc': {x}")
     if not isinstance(x["type"], str):
         raise ValueError(f"Filtertyp muss ein Text sein (war {_typename(x['type'])})")
-    kwargs = {"type": x["type"], "fc": _finite(x["fc"], "fc")}
+    kwargs: dict[str, Any] = {"type": x["type"], "fc": _finite(x["fc"], "fc")}
     if "gain_db" in x:
         kwargs["gain_db"] = _finite(x["gain_db"], "gain_db")
     if "q" in x:
@@ -414,8 +415,8 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
                 for t in tokens:
                     if t not in CHANNEL_INDEX:
                         raise ValueError(f"Zeile {lineno}: Kanal {t!r} nicht unterstuetzt (nur L, R, ALL)")
-                idx = tuple(sorted({CHANNEL_INDEX[t] for t in tokens}))
-                scope = None if idx == (0, 1) else idx
+                selected = tuple(sorted({CHANNEL_INDEX[t] for t in tokens}))
+                scope = None if selected == (0, 1) else selected
         elif low.startswith("delay:"):
             rest = line.split(":", 1)[1]
             if "sample" in rest.lower():
@@ -461,7 +462,7 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
                 prof.notes.append(
                     f"Zeile {lineno}: Q fehlt bei {ftype.upper()}, {SQRT_HALF:.4f} angenommen (unverifiziert)"
                 )
-            kwargs = {"type": t, "fc": fc}
+            kwargs: dict[str, Any] = {"type": t, "fc": fc}
             if t not in ("lowpass", "highpass"):
                 kwargs["gain_db"] = gain if gain is not None else 0.0
             elif gain not in (None, 0.0):
@@ -491,7 +492,7 @@ def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float 
     if data.ndim != 2:
         raise ValueError("data muss die Form (frames, channels) haben")
     n, nch = data.shape
-    info = {
+    info: dict[str, Any] = {
         "preamp_db": 0.0,
         "peak_in": float(np.max(np.abs(data))) if data.size else 0.0,
         "guard_gain_db": 0.0,

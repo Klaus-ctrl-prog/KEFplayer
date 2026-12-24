@@ -84,8 +84,8 @@ def cmd_probe(args) -> int:
     try:
         infos = r.sink_protocol_infos()
         print(f"Vom Geraet gemeldete Sink-Formate ({len(infos)}), Eigenangabe, kein Wiedergabetest:")
-        for s in infos:
-            print(f"  {s}")
+        for protocol in infos:
+            print(f"  {protocol}")
     except (upnp.UpnpError, OSError) as e:
         print(f"Sink-Formate nicht lesbar: {e}")
     return 0
@@ -146,7 +146,7 @@ def cmd_process(args) -> int:
                  + "\nTipps: --number fuer eindeutige Namen, anderen --out-Ordner, oder --overwrite.")
     prof = load_profile(args.profile)
     log = RunLog(args.log)
-    for n, (f, dst) in enumerate(zip(files, targets)):
+    for f, dst in zip(files, targets, strict=False):
         rep = audio.process_file(f, args.out, prof, fmt=fmt, bits=args.bits, dither=not args.no_dither,
                                  stem=dst.stem, overwrite=args.overwrite)
         log.write("process", **rep)
@@ -187,8 +187,8 @@ def _print_event(rec: dict) -> None:
         how = "dekodiert, Raum-EQ, 24 Bit" if rec["mime"] == "audio/wav" else "unveraendert durchgeleitet"
         print(f"> Radio: {rec['title']}  [{rec['mime']}, {how}, Quelle {rec['source']}]")
     elif ev == "stream_end":
-        extra = f" ({rec['error']})" if rec.get("error") else ""
-        print(f"  Ende: {rec['end_reason']}{extra}")
+        error_info = f" ({rec['error']})" if rec.get("error") else ""
+        print(f"  Ende: {rec['end_reason']}{error_info}")
     elif ev == "health_change":
         bad = ("warn", "error")
         if rec["status"] in bad or rec.get("previous") in bad:  # nur Probleme und deren Behebung, kein "ok"-Rauschen
@@ -267,11 +267,13 @@ def cmd_play(args) -> int:
     print(f"Renderer: {renderer.info.friendly_name} ({renderer.info.host}); Medienserver {host_ip}:{server.port}; "
           f"Profil: {prof.name}{' (neutral, Dateien unveraendert)' if unchanged else ''}")
     print("Hinweis: die Lautstaerke des Renderers wird nicht veraendert.")
-    api_mod = collector = api_srv = None
+    api_mod = None
+    collector = api_srv = None
     on_event = _print_event
     if not args.no_api:
-        from . import api as api_mod  # nur wenn aktiv geladen: --no-api laedt das Modul nie
+        from . import api  # nur wenn aktiv geladen: --no-api laedt das Modul nie
 
+        api_mod = api
         collector = api_mod.StatusCollector(details=args.api_details)
         on_event = api_mod.compose_hooks(collector.on_event, _print_event)
     else:
@@ -294,7 +296,7 @@ def cmd_play(args) -> int:
     if collector is not None:
         try:
             collector.attach(player=player, renderer=renderer, server=server, profile=prof)
-            if args.api_live:
+            if args.api_live and api_mod is not None:
                 collector.set_live(api_mod.LiveProbe(renderer.info, interval_s=args.api_live_interval))
         except Exception as e:  # noqa: BLE001 - die API darf die Wiedergabe nie verhindern
             _err(f"Warnung: Status-API unvollstaendig eingerichtet ({type(e).__name__}: {e})")
@@ -474,6 +476,7 @@ def cmd_radio(args) -> int:
                     poll_s=args.poll, plain_protocolinfo=args.plain_protocolinfo)
     pipe = sup = None
     if e1b:
+        assert profile is not None
         rate = choose_rate(rep.sample_rate, args.radio_rate)
         pipe = RadioPipeline(None, profile, rate=rate, channels=2, supervised=True)
         for w in pipe.stats().warnings:
@@ -518,6 +521,7 @@ def cmd_radio(args) -> int:
         threading.Thread(target=reader, daemon=True).start()
     try:
         if e1b:
+            assert pipe is not None and sup is not None
             pipe.start()
             sup.start()
             if not sup.wait_ready(30.0):
@@ -548,6 +552,7 @@ def cmd_radio(args) -> int:
         server.stop()
     ok = res.get("end_reason") in ("ended", "stopped", "source_ended")
     if e1b:
+        assert pipe is not None and sup is not None
         ps, ss = pipe.stats(), sup.stats()
         print(f"Radio-Zaehler: Reconnects {ss.reconnects}, Luecken {ps.gaps}, Unterlaeufe {ps.underruns}, "
               f"Ueberlauf {ps.overrun_bytes} Byte, uebersteuerte Samples {ps.clipped_samples}")
@@ -688,6 +693,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(errors="replace")
     args = build_parser().parse_args(argv)
     try:

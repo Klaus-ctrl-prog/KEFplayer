@@ -9,7 +9,7 @@ import pytest
 
 from kefplayer import api, cli
 from mock_renderer import MockRenderer
-from api_helpers import call, free_port, get_json, wait_for
+from api_helpers import free_port, get_json, wait_for
 
 
 def play_args(tmp_path, mock, *files, extra=()):
@@ -203,7 +203,7 @@ def test_player_console_output_is_unchanged_by_the_api(tone_factory, tmp_path, c
         s = re.sub(r"Medienserver 127\.0\.0\.1:\d+", "Medienserver X", s)
         s = re.sub(r"Start nach [\d.]+ s", "Start", s)
         s = re.sub(r"Fertig: .*", "Fertig", s)
-        return "\n".join(l for l in s.splitlines() if not l.startswith("Status-API"))
+        return "\n".join(line for line in s.splitlines() if not line.startswith("Status-API"))
 
     assert norm(with_api) == norm(without)
 

@@ -130,8 +130,9 @@ def output_path(src: str | Path, dst_dir: str | Path, fmt: str = "FLAC", stem: s
 def process_target_problems(files, targets, *, overwrite: bool) -> list[str]:
     """Vorabpruefung (F-07): eindeutige Zielnamen (ohne Gross-/Kleinschreibung, wie unter Windows), Quelle != Ziel,
     vorhandene Zieldateien nur mit overwrite."""
-    problems, seen = [], {}
-    for f, t in zip(files, targets):
+    problems: list[str] = []
+    seen: dict[str, Path] = {}
+    for f, t in zip(files, targets, strict=False):
         key = os.path.normcase(str(t.resolve() if t.parent.exists() else t)).casefold()
         if key in seen:
             problems.append(f"gleicher Zielname {t.name}: {seen[key]} und {f}")

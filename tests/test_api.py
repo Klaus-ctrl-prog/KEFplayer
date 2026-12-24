@@ -412,7 +412,8 @@ def test_reading_does_not_mutate_state():
         api.respond(c, p)
     s = c.snapshot()
     after = json.dumps(s, sort_keys=True, default=str)
-    keep = lambda x: {k: v for k, v in json.loads(x).items() if k not in ("now_mono", "now_iso", "uptime_s", "api_requests")}
+    def keep(x):
+        return {k: v for k, v in json.loads(x).items() if k not in ("now_mono", "now_iso", "uptime_s", "api_requests")}
     assert keep(before) == keep(after)
 
 

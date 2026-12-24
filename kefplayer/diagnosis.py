@@ -64,7 +64,7 @@ def diagnose(findings: list[dict[str, Any]], *, mode: str = "shadow") -> list[di
             for category in (item.get("category") for item in items)
         }
         component = next(iter(components)) if len(components) == 1 else "playback"
-        all_evidence = []
+        all_evidence: list[dict[str, Any]] = []
         for item in items:
             all_evidence.append({
                 "code": code,
@@ -77,7 +77,7 @@ def diagnose(findings: list[dict[str, Any]], *, mode: str = "shadow") -> list[di
         evidence_omitted = len(all_evidence) - len(evidence)
 
         hypotheses: list[dict[str, str]] = []
-        suppression_reason = "no_supported_rule"
+        suppression_reason: str | None = "no_supported_rule"
 
         if code == "health_renderer_http":
             hypotheses = [_hypothesis(
@@ -186,7 +186,7 @@ def diagnose(findings: list[dict[str, Any]], *, mode: str = "shadow") -> list[di
             "cause_hypotheses": hypotheses,
             "confidence": max(
                 (h["confidence"] for h in hypotheses),
-                key={"low": 0, "medium": 1, "high": 2}.get,
+                key={"low": 0, "medium": 1, "high": 2}.__getitem__,
                 default="unknown",
             ),
             "evidence": evidence,

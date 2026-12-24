@@ -20,7 +20,7 @@ import threading
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Callable
 
 from .radio import RadioError, mask_url
 
@@ -112,7 +112,7 @@ class Decoder:
         if self._proc is not None:
             raise RuntimeError("Decoder laeuft bereits")
         kw: dict = {}
-        if os.name == "nt":
+        if sys.platform == "win32":
             kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
         else:
             kw["start_new_session"] = True
@@ -182,7 +182,7 @@ class Decoder:
     @staticmethod
     def _signal(proc: subprocess.Popen, *, hard: bool) -> None:
         try:
-            if os.name == "nt":
+            if sys.platform == "win32":
                 if hard:
                     proc.kill()
                 else:

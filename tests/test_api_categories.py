@@ -180,10 +180,11 @@ def test_diagnostics_exposes_shadow_diagnoses_without_changing_findings():
     assert data["diagnoses"]
     app = api.StatusApp(c)
     expected_findings = app.findings(c.snapshot(), app._live(True))
-    stable = lambda items: [
-        {key: value for key, value in item.items() if key not in ("ts", "ts_source")}
-        for item in items
-    ]
+    def stable(items):
+        return [
+            {key: value for key, value in item.items() if key not in ("ts", "ts_source")}
+            for item in items
+        ]
     assert stable(data["findings"]) == stable(expected_findings)
     track = [d for d in data["diagnoses"] if d["symptom"] == "track_problem"]
     assert len(track) == 3

@@ -639,7 +639,7 @@ def _run_play(tone_factory, tmp_path, extra):
         rc = cli.main(["play", str(a), "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1", "--port", "0",
                        "--poll", "0.02", "--log", str(log), "--no-api", "--cache-dir", str(tmp_path / "c"), *extra])
     assert rc == 0
-    return [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()]
+    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
 
 
 def test_cli_play_runs_monitor_by_default(tone_factory, tmp_path, capsys, monkeypatch):

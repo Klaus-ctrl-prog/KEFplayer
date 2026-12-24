@@ -1,12 +1,15 @@
 import json
-
 import numpy as np
 import pytest
 import soundfile as sf
-
 from kefplayer import audio, dsp
 from kefplayer.dsp import ChannelSpec, Filter, Profile
 from kefplayer.runlog import RunLog
+import shutil
+from pathlib import Path
+from kefplayer import cli
+
+
 
 
 @pytest.mark.parametrize("fs", [44100, 48000, 96000])
@@ -84,7 +87,8 @@ def test_channel_difference_applied_per_side(tone_factory, tmp_path):
     rep = audio.process_file(src, tmp_path / "o", prof)
     a, _ = audio.read_audio(src)[:2]
     b, _ = sf.read(rep["dst"], dtype="float64", always_2d=True)
-    r = lambda x: np.sqrt(np.mean(x ** 2))
+    def r(x):
+        return np.sqrt(np.mean(x ** 2))
     assert 20 * np.log10(r(b[:, 0]) / r(a[:, 0])) == pytest.approx(0.0, abs=0.01)
     assert 20 * np.log10(r(b[:, 1]) / r(a[:, 1])) == pytest.approx(-3.0, abs=0.01)
 
@@ -134,7 +138,7 @@ def test_runlog_writes_jsonl(tmp_path):
     log.write("a", x=1)
     log.write("b", path=tmp_path)
     lines = (tmp_path / "sub" / "run.jsonl").read_text(encoding="utf-8").splitlines()
-    recs = [json.loads(l) for l in lines]
+    recs = [json.loads(line) for line in lines]
     assert [r["event"] for r in recs] == ["a", "b"]
     assert recs[0]["x"] == 1 and "ts" in recs[0]
     RunLog(None).write("ignored")  # ohne Datei kein Fehler
@@ -142,10 +146,7 @@ def test_runlog_writes_jsonl(tmp_path):
 
 # ---- F-07: keine stillen Ueberschreibungen, atomisches Schreiben ----
 
-import shutil
-from pathlib import Path
 
-from kefplayer import cli
 
 
 def _two_same_names(tone_factory, tmp_path):

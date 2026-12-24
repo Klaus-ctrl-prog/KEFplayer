@@ -231,7 +231,7 @@ class HealthMonitor:
                 self._state[comp] = {**prev, "pending_failures": streak}  # Zustand bleibt, Ausreisser nur vermerkt
                 return
             changed = prev is None or prev["status"] != r["status"]
-            self._state[comp] = {**r, "since": r["ts"] if changed else prev["since"]}
+            self._state[comp] = {**r, "since": r["ts"] if prev is None or changed else prev["since"]}
         if changed:
             try:
                 self._emit("health_change", component=comp, status=r["status"], previous=prev["status"] if prev else None,

@@ -13,7 +13,7 @@ import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 
-from typing import Callable
+from typing import BinaryIO, Callable
 
 from .upnp import DLNA_FEATURES, DLNA_FEATURES_LIVE
 
@@ -70,7 +70,7 @@ class _Entry:
 
 @dataclass
 class _StreamEntry:
-    opener: Callable[[], object]  # liefert ein Objekt mit read/read1 und close
+    opener: Callable[[], BinaryIO]  # liefert ein Objekt mit read/read1 und close
     mime: str
     name: str
 
@@ -86,6 +86,7 @@ def local_ip_for(target_host: str, port: int = 9) -> str:
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
+    server: _Server
     protocol_version = "HTTP/1.1"
     server_version = "kefplayer"
 
@@ -179,6 +180,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
             if head:
                 return
+            assert src is not None
             read = getattr(src, "read1", None) or src.read  # read1: nicht auf volle Blockgroesse warten
             while token in media.streams:
                 chunk = read(8192)
@@ -214,7 +216,6 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         return None, None
 
     def _serve(self, head: bool):
-        media = self.server.media
         s_entry, s_token = self._stream_entry()
         if s_entry is not None:
             return self._serve_stream(s_entry, s_token, head)
@@ -275,6 +276,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 class _Server(http.server.ThreadingHTTPServer):
     """Merkt sich die Handler-Threads, damit stop() sie kurz abwarten kann (daemon_threads trackt sie nicht)."""
+
+    media: MediaServer
 
     def __init__(self, *a, **k):
         # Bei einem Bindefehler ruft schon die Basisklasse server_close() auf.
@@ -408,7 +411,7 @@ class MediaServer:
         with self._lock:
             self.entries.pop(token, None)
 
-    def register_stream(self, opener: Callable[[], object], mime: str, name: str) -> tuple[str, str]:
+    def register_stream(self, opener: Callable[[], BinaryIO], mime: str, name: str) -> tuple[str, str]:
         """Live-Stream registrieren. ``opener`` oeffnet die Quelle erst beim GET des Renderers."""
         host = self._host()  # F-02: erst pruefen, dann eintragen
         token = secrets.token_hex(12)

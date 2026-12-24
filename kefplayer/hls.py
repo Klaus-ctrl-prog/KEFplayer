@@ -23,7 +23,7 @@ import struct
 import time
 import urllib.parse
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, Literal
 
 from . import quality
 from .radio import (CONNECT_TIMEOUT_S, HLS_MIMES, RadioError, StreamInfo, mask_url, open_stream,
@@ -168,7 +168,7 @@ MAX_INT_ATTR = 1 << 53   # groesste akzeptierte Zahl (BANDWIDTH usw.); darueber 
 
 def _to_int(v: str | None) -> int | None:
     """Ganzzahl aus einem Playlist-Attribut; ungueltig, nicht endlich, negativ oder zu gross -> None (nie eine Ausnahme)."""
-    if v in (None, ""):
+    if v is None or v == "":
         return None
     try:
         f = float(v)
@@ -213,7 +213,7 @@ def parse_playlist(text: str, base_url: str):
         return "master", variants
     pl = MediaPlaylist()
     dur: float | None = None
-    pending_range: object = None          # None | "bad" | (Laenge, Offset|None) fuer das naechste Segment
+    pending_range: tuple[int, int | None] | Literal["bad"] | None = None          # None | "bad" | (Laenge, Offset|None) fuer das naechste Segment
     next_off: dict[str, int] = {}         # je Ressource: Offset nach dem letzten Teilbereich (implizite Fortsetzung)
     for ln in lines:
         if ln.startswith("#EXTINF:"):
@@ -249,7 +249,7 @@ def parse_playlist(text: str, base_url: str):
                         pl.invalid_ranges += 1
                         dur, pending_range = None, None
                         continue
-                    n, o = pending_range  # type: ignore[misc]
+                    n, o = pending_range
                     if o is None:
                         o = next_off.get(seg_url)  # implizit: direkt nach dem vorigen Teilbereich derselben Ressource
                     if o is None:  # RFC 8216: ohne Vorgaenger undefiniert
@@ -392,6 +392,8 @@ def ts_demux(data: bytes) -> tuple[int, bytes] | None:
                 continue
             pl = pl[9 + pl[8]:]
         es += pl
+    if stype is None:
+        return None
     return stype, bytes(es)
 
 
@@ -555,7 +557,7 @@ def check_variant(variant_url: str, *, hint: tuple[str | None, str | None] = (No
         return rep
     chosen: list[tuple[str, float, tuple[int, int] | None]] = []
     total = 0.0
-    for (surl, sdur), srng in zip(reversed(pl.segments), reversed(pl.ranges)):   # neueste zuerst (Live-Fenster laeuft vorn ab)
+    for (surl, sdur), srng in zip(reversed(pl.segments), reversed(pl.ranges), strict=False):   # neueste zuerst (Live-Fenster laeuft vorn ab)
         chosen.append((surl, sdur, srng))
         total += sdur
         if total >= window_s or len(chosen) >= MAX_SEGMENTS:

@@ -18,7 +18,7 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import BinaryIO, Callable
 
 FLOOR_KBPS = 128
 TARGET_KBPS = 192
@@ -187,7 +187,7 @@ class _ProbeState:
         self.exc: BaseException | None = None
 
 
-def native_probe(open_fn: Callable[[], object], *, warmup_s: float = 3.0, window_s: float = 10.0,
+def native_probe(open_fn: Callable[[], BinaryIO], *, warmup_s: float = 3.0, window_s: float = 10.0,
                  clock: Callable[[], float] = time.monotonic, chunk: int = 4096) -> StreamReport:
     """Strom oeffnen, Codec erkennen und die Bitrate im Fenster [warmup, warmup+window] messen.
 
@@ -316,6 +316,8 @@ def ffprobe_probe(url: str, ffprobe_cmd: list[str], *, timeout_s: float = 20.0) 
     rep.channels = st.get("channels") if isinstance(st.get("channels"), int) else None
     for src_ in (st.get("bit_rate"), (data.get("format") or {}).get("bit_rate")):
         try:
+            if src_ is None:
+                continue
             v = float(src_) / 1000.0
             if v > 0:
                 rep.declared_kbps = v
