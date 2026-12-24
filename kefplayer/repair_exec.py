@@ -78,7 +78,9 @@ def restart_monitor(
         except Exception as exc:  # noqa: BLE001 - defekter neuer Monitor gilt als nicht verifiziert
             snapshot_error = str(exc)
             break
-        if isinstance(snap, dict) and snap.get("ticks", 0) >= 1 and snap.get("state") == "running":
+        # HealthMonitor zählt ganze Takte. Auch True ist kein Nachweis für einen Takt.
+        ticks = snap.get("ticks") if isinstance(snap, dict) else None
+        if type(ticks) is int and ticks >= 1 and snap.get("state") == "running":
             verified = True
             break
         if clock() >= deadline:

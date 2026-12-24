@@ -333,6 +333,20 @@ def test_snapshot_error_of_new_monitor_is_failed_not_raised():
     assert len(budget.attempts[X.ACTION_R5]) == 1
 
 
+@pytest.mark.parametrize("ticks", [None, True, False, 1.0, "1", [], {}, -1])
+def test_invalid_ticks_never_replace_monitor(ticks):
+    c, budget, events, emit = _env()
+    old = FakeMon("stalled")
+    new = FakeMon()
+    new._auto_ticks = ticks
+    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
+                                       clock=c, sleep=c.sleep, verify_timeout_s=0.1)
+    assert result == "failed" and active is old
+    assert new.stopped == 1 and old.stopped == 0
+    assert len(budget.attempts[X.ACTION_R5]) == 1
+    assert events[-1][1]["reason"] == "not_verified"
+
+
 def test_non_dict_snapshot_counts_as_unverified():
     c, budget, events, emit = _env()
     old = FakeMon("stalled")
