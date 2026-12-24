@@ -1,4 +1,6 @@
-"""Reine Anzeigelogik der GUI (ohne tkinter, ohne Threads): Formatierung, Protokollzeilen, Schalterzustaende."""
+"""Reine Anzeigelogik der GUI (ohne tkinter, ohne Threads): Formatierung, Protokollzeilen,
+Schalterzustaende.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +10,11 @@ from pathlib import Path
 from . import controller as ctl
 
 
-def window_size(req_w: int, req_h: int, scale: float, screen_w: int, screen_h: int) -> tuple[int, int, int, int]:
-    """Startgroesse und Mindestgroesse in Pixeln: vom Inhalt angefordert, mindestens 900 Pixel bei 100 %,
+def window_size(
+    req_w: int, req_h: int, scale: float, screen_w: int, screen_h: int
+) -> tuple[int, int, int, int]:
+    """Startgroesse und Mindestgroesse in Pixeln: vom Inhalt angefordert, mindestens 900 Pixel bei
+    100 %,
     hoechstens 90 % des Bildschirms. Rueckgabe: (Breite, Hoehe, Mindestbreite, Mindesthoehe)."""
     w = min(max(req_w, int(900 * scale)), int(screen_w * 0.9))
     h = min(req_h, int(screen_h * 0.9))
@@ -52,12 +57,22 @@ def item_row(index: int, item: ctl.Item) -> tuple[str, str, str, str]:
     """(Nr., Datei, Format, Status) fuer die Warteschlange."""
     if item.ok:
         return (f"{index + 1:03d}", item.path.name, format_text(item.info), "")
-    return (f"{index + 1:03d}", item.path.name, "nicht lesbar", "uebersprungen: " + (item.error or "?"))
+    return (
+        f"{index + 1:03d}",
+        item.path.name,
+        "nicht lesbar",
+        "uebersprungen: " + (item.error or "?"),
+    )
 
 
 END_TEXT = {
-    "ended": "gespielt", "skipped": "uebersprungen", "stopped": "gestoppt", "error": "Fehler",
-    "never_started": "startete nie", "timeout": "Zeitueberschreitung", "prepare_error": "Vorbereitung fehlgeschlagen",
+    "ended": "gespielt",
+    "skipped": "uebersprungen",
+    "stopped": "gestoppt",
+    "error": "Fehler",
+    "never_started": "startete nie",
+    "timeout": "Zeitueberschreitung",
+    "prepare_error": "Vorbereitung fehlgeschlagen",
 }
 
 
@@ -65,8 +80,16 @@ def end_text(reason: str | None) -> str:
     return END_TEXT.get(reason or "", reason or "unbekannt")
 
 
-def now_text(now: dict | None, started_ts: str | None, *, pause_requested: bool, now_utc: datetime | None = None) -> str:
-    """Anzeige 'Titel x von n' mit Wandzeit seit Titelstart (enthaelt Startwartezeit und Pausen, keine Position)."""
+def now_text(
+    now: dict | None,
+    started_ts: str | None,
+    *,
+    pause_requested: bool,
+    now_utc: datetime | None = None,
+) -> str:
+    """Anzeige 'Titel x von n' mit Wandzeit seit Titelstart (enthaelt Startwartezeit und Pausen,
+    keine Position).
+    """
     if not now or now.get("index") is None:
         return "Kein Titel aktiv."
     txt = f"Titel {now['index'] + 1} von {now['total']}: {now['name']}"
@@ -93,7 +116,9 @@ def log_line(msg: ctl.Msg) -> str | None:
     if k == "pause_requested":
         return "Pause/Weiter angefordert."
     if k == "playback_done":
-        return f"Fertig: {d['played']} Titel, {d['problems']} mit Problemen. Protokoll: {d.get('log')}"
+        return (
+            f"Fertig: {d['played']} Titel, {d['problems']} mit Problemen. Protokoll: {d.get('log')}"
+        )
     if k == "queue_changed":
         return None
     if k == "player_event":
@@ -104,7 +129,10 @@ def log_line(msg: ctl.Msg) -> str | None:
 def _player_line(r: dict) -> str | None:
     ev = r.get("event")
     if ev == "queue_start":
-        return f"Warteschlange gestartet: {len(r.get('tracks', []))} Titel, Renderer {r.get('renderer')}."
+        return (
+            f"Warteschlange gestartet: {len(r.get('tracks', []))} Titel, Renderer "
+            f"{r.get('renderer')}."
+        )
     if ev == "sink":
         return f"Renderer meldet {len(r.get('mimes', []))} MIME-Typen."
     if ev == "sink_unavailable":
@@ -113,10 +141,16 @@ def _player_line(r: dict) -> str | None:
         return f"  verarbeitet: Preamp {r['preamp_db']:+.2f} dB"
     if ev == "track_start":
         f = r.get("served_format") or {}
-        sink = {True: "im Sink gemeldet", False: "NICHT im Sink gemeldet", None: "Sink unbekannt"}.get(r.get("mime_in_sink"))
+        sink = {
+            True: "im Sink gemeldet",
+            False: "NICHT im Sink gemeldet",
+            None: "Sink unbekannt",
+        }.get(r.get("mime_in_sink"))
         fmt = f"{f.get('format', '?')} {f.get('samplerate', '?')} Hz {f.get('bits', '?')} Bit"
-        return (f"> {r['index'] + 1:03d} {Path(r['path']).name} [{fmt}, {r.get('mime')} ({sink})"
-                f"{', verarbeitet' if r.get('processed') else ', unveraendert'}]")
+        return (
+            f"> {r['index'] + 1:03d} {Path(r['path']).name} [{fmt}, {r.get('mime')} ({sink})"
+            f"{', verarbeitet' if r.get('processed') else ', unveraendert'}]"
+        )
     if ev == "track_end":
         extra = []
         if r.get("startup_delay_s") is not None:
@@ -127,7 +161,9 @@ def _player_line(r: dict) -> str | None:
             extra.append("Ende frueher als die Dauer")
         if r.get("error"):
             extra.append(str(r["error"]))
-        return f"  Ende: {end_text(r.get('end_reason'))}" + (f" ({'; '.join(extra)})" if extra else "")
+        return f"  Ende: {end_text(r.get('end_reason'))}" + (
+            f" ({'; '.join(extra)})" if extra else ""
+        )
     if ev == "cleanup_failed":
         return "Hinweis: temporaere Datei konnte nicht geloescht werden (Wiedergabe laeuft weiter)."
     if ev == "stop_failed":
@@ -138,7 +174,9 @@ def _player_line(r: dict) -> str | None:
 
 
 def button_states(state: str, *, has_device: bool, n_playable: int) -> dict[str, bool]:
-    """Welche Schalter sind aktiv? Schluessel: search, connect, queue_edit, profile, play, pause, skip, stop."""
+    """Welche Schalter sind aktiv? Schluessel: search, connect, queue_edit, profile, play, pause,
+    skip, stop.
+    """
     idle = state == ctl.STATE_IDLE
     playing = state == ctl.STATE_PLAYING
     return {

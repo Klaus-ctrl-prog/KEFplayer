@@ -106,7 +106,13 @@ def test_cuts_only_need_no_headroom():
 
 @pytest.mark.parametrize("fs", [44100, 96000])
 def test_auto_headroom_brings_peak_to_zero_or_below(fs):
-    p = Profile(filters=[Filter("peq", 3000, 6.0, 2.0), Filter("lowshelf", 120, 4.0, 0.7), Filter("peq", 8000, -3.0, 1.0)])
+    p = Profile(
+        filters=[
+            Filter("peq", 3000, 6.0, 2.0),
+            Filter("lowshelf", 120, 4.0, 0.7),
+            Filter("peq", 8000, -3.0, 1.0),
+        ]
+    )
     pre = p.auto_preamp_db(2, fs)
     assert pre < 0
     peak = p.peak_gain_db(0, fs)
@@ -117,7 +123,10 @@ def test_auto_headroom_brings_peak_to_zero_or_below(fs):
 def test_auto_headroom_is_common_for_both_channels():
     p = Profile(
         filters=[],
-        channels={0: ChannelSpec(filters=[Filter("peq", 2000, 3.0, 2.0)]), 1: ChannelSpec(gain_db=-2.0)},
+        channels={
+            0: ChannelSpec(filters=[Filter("peq", 2000, 3.0, 2.0)]),
+            1: ChannelSpec(gain_db=-2.0),
+        },
     )
     pre = p.auto_preamp_db(2, 48000)
     assert pre == pytest.approx(-3.0, abs=0.02)
@@ -161,7 +170,9 @@ def test_profile_dict_roundtrip_and_strictness():
         "name": "t",
         "preamp_db": "auto",
         "filters": [{"type": "pk", "fc": 1000, "gain_db": -2, "q": 2}],
-        "channels": {"R": {"gain_db": -1.0, "delay_ms": 0.5, "filters": [{"type": "lp", "fc": 15000}]}},
+        "channels": {
+            "R": {"gain_db": -1.0, "delay_ms": 0.5, "filters": [{"type": "lp", "fc": 15000}]}
+        },
     }
     p = Profile.from_dict(d)
     assert p.filters[0].type == "peq"
@@ -180,7 +191,9 @@ def test_profile_dict_roundtrip_and_strictness():
 
 def test_load_json_and_apo(tmp_path):
     j = tmp_path / "p.json"
-    j.write_text('{"filters": [{"type": "peq", "fc": 2000, "gain_db": -1, "q": 1}]}', encoding="utf-8")
+    j.write_text(
+        '{"filters": [{"type": "peq", "fc": 2000, "gain_db": -1, "q": 1}]}', encoding="utf-8"
+    )
     assert Profile.load(j).name == "p"
     a = tmp_path / "q.txt"
     a.write_text("Preamp: -2 dB\nFilter 1: ON PK Fc 2000 Hz Gain -1 dB Q 1\n", encoding="utf-8")
@@ -210,8 +223,14 @@ Filter 5: ON LP Fc 18000 Hz
     assert p.channels[0].delay_ms == 0.3
     assert p.channels[1].filters[0].type == "highshelf"
     assert any("Q fehlt" in n for n in p.notes)
-    for bad in ["Include: x.txt", "Filter 1: ON PK Fc 100 Hz Gain 1 dB", "Filter 1: ON PK Fc 100 Hz Gain 1 dB BW Oct 1",
-                "Channel: C", "Delay: 20 samples", "Filter 1: ON NO Fc 100 Hz"]:
+    for bad in [
+        "Include: x.txt",
+        "Filter 1: ON PK Fc 100 Hz Gain 1 dB",
+        "Filter 1: ON PK Fc 100 Hz Gain 1 dB BW Oct 1",
+        "Channel: C",
+        "Delay: 20 samples",
+        "Filter 1: ON NO Fc 100 Hz",
+    ]:
         with pytest.raises(ValueError):
             dsp.parse_apo(bad)
 
@@ -227,19 +246,28 @@ def test_parse_apo_delay_limits_are_accepted(ms):
 
 @pytest.mark.parametrize("ms", [-1.0, 100.0])
 def test_parse_apo_delay_outside_0_to_50_ms_is_rejected_at_import(ms):
-    # Gleiche Grenze wie ChannelSpec/JSON, kontrolliert als ValueError mit Zeilennummer (kein Profil, kein Folgefehler).
-    for text in (f"Channel: R\nDelay: {ms} ms\n", f"Channel: L\nDelay: {ms} ms\n", f"Channel: L R\nDelay: {ms} ms\n", f"Delay: {ms} ms\n"):
+    # Gleiche Grenze wie ChannelSpec/JSON, kontrolliert als ValueError mit Zeilennummer (kein
+    # Profil, kein Folgefehler).
+    for text in (
+        f"Channel: R\nDelay: {ms} ms\n",
+        f"Channel: L\nDelay: {ms} ms\n",
+        f"Channel: L R\nDelay: {ms} ms\n",
+        f"Delay: {ms} ms\n",
+    ):
         with pytest.raises(ValueError, match=r"Zeile \d+: Delay .*0\.\.50 ms"):
             dsp.parse_apo(text)
 
 
 def test_example_profiles_load_and_behave():
     from pathlib import Path
+
     ex = Path(__file__).resolve().parent.parent / "examples"
     neutral = Profile.load(ex / "neutral.json")
     assert neutral.is_neutral() and neutral.validate() == []
     lp = Profile.load(ex / "test_tiefpass_500.json")
-    assert not lp.is_neutral() and lp.validate() == []  # kein Bass-, Boost- oder Mittelungshinweis noetig
+    assert (
+        not lp.is_neutral() and lp.validate() == []
+    )  # kein Bass-, Boost- oder Mittelungshinweis noetig
     assert float(lp.response_db(0, 44100, [500])[0]) == pytest.approx(-3.0103, abs=1e-3)
     assert lp.auto_preamp_db(2, 44100) == 0.0
 

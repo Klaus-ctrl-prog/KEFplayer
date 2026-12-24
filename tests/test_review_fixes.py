@@ -16,10 +16,14 @@ from mock_renderer import MockRenderer
 
 
 def read_log(tmp_path):
-    return [json.loads(line) for line in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+    return [
+        json.loads(line)
+        for line in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
 
 
 # ---- Option --bits/--format bei neutralem Profil wurde frueher stillschweigend ignoriert ----
+
 
 def test_neutral_with_explicit_bits_converts(rig, tone_factory):
     src = tone_factory("b", seconds=0.8, fs=48000, subtype="PCM_24")
@@ -66,10 +70,13 @@ def test_cleanup_failure_does_not_abort_queue(rig, tone_factory, monkeypatch, tm
 
 # ---- MIME-Typ nach Inhalt statt nach Endung ----
 
+
 def test_pick_mime_prefers_content_over_extension():
     assert upnp.pick_mime(".wav", None, "FLAC") == ("audio/flac", None)
     assert upnp.pick_mime(".flac", ["audio/x-wav", "audio/wav"], "WAV") == ("audio/wav", True)
-    assert upnp.pick_mime(".xyz", None, "RF64")[0] == "application/octet-stream"  # unbekanntes Format: Endung
+    assert (
+        upnp.pick_mime(".xyz", None, "RF64")[0] == "application/octet-stream"
+    )  # unbekanntes Format: Endung
     assert upnp.pick_mime(".flac", None, None) == ("audio/flac", None)
     assert upnp.ext_for_format("flac") == ".flac" and upnp.ext_for_format("RF64") is None
 
@@ -81,10 +88,13 @@ def test_misnamed_file_gets_mime_and_url_extension_of_its_content(rig, tone_fact
     mock, server, player = rig()
     res = player.play_queue([fake])
     assert res[0]["mime"] == "audio/flac"
-    assert mock.fetched[0]["uri"].endswith(".flac") and mock.fetched[0]["content_type"] == "audio/flac"
+    assert (
+        mock.fetched[0]["uri"].endswith(".flac") and mock.fetched[0]["content_type"] == "audio/flac"
+    )
 
 
 # ---- Lueckenanteil des Players: nicht mehr ein ganzes Abfrageintervall ----
+
 
 def test_gap_is_not_dominated_by_poll_interval(rig, tone_factory):
     files = [tone_factory(f"p{i}", seconds=2.0, fs=8000) for i in range(2)]
@@ -111,55 +121,118 @@ def Player_for_attrs(**kw):
 
 # ---- APO-Import: Shelf-Varianten ----
 
+
 def test_apo_shelf_slope_forms_are_rejected():
-    for bad in ["Filter 1: ON LS 6dB Fc 100 Hz Gain 3 dB", "Filter 1: ON LSC 10.8 dB Fc 100 Hz Gain 3 dB",
-                "Filter 1: ON HS 12 dB Fc 8000 Hz Gain -2 dB"]:
+    for bad in [
+        "Filter 1: ON LS 6dB Fc 100 Hz Gain 3 dB",
+        "Filter 1: ON LSC 10.8 dB Fc 100 Hz Gain 3 dB",
+        "Filter 1: ON HS 12 dB Fc 8000 Hz Gain -2 dB",
+    ]:
         with pytest.raises(ValueError, match="dB/Oktave"):
             dsp.parse_apo(bad)
 
 
 def test_apo_shelf_q_form_is_accepted_with_unverified_note():
-    p = dsp.parse_apo("Filter 1: ON LSC Fc 300 Hz Gain 5.0 dB Q 0.6473\nFilter 2: ON PK Fc 1000 Hz Gain -2,5 dB Q 2")
+    p = dsp.parse_apo(
+        "Filter 1: ON LSC Fc 300 Hz Gain 5.0 dB Q 0.6473\nFilter 2: ON PK Fc 1000 Hz Gain -2,5 "
+        "dB Q 2"
+    )
     assert [f.type for f in p.filters] == ["lowshelf", "peq"] and p.filters[0].q == 0.6473
     assert any("nicht verifiziert" in n for n in p.notes)
-    assert p.filters[1].gain_db == -2.5  # Gain mit Dezimalkomma wird nicht als Steilheit missverstanden
+    assert (
+        p.filters[1].gain_db == -2.5
+    )  # Gain mit Dezimalkomma wird nicht als Steilheit missverstanden
 
 
 # ---- Kommandozeilenpfad der Umwandlung und weitere Formate ----
 
-def test_play_cli_bits_option_converts_neutral_and_is_labelled_correctly(tone_factory, tmp_path, capsys):
+
+def test_play_cli_bits_option_converts_neutral_and_is_labelled_correctly(
+    tone_factory, tmp_path, capsys
+):
     a = tone_factory("a", seconds=1.0, fs=48000, subtype="PCM_24")
     with MockRenderer() as mock:
-        rc = cli.main(["play", str(a), "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1",
-                       "--port", "0", "--poll", "0.02", "--bits", "16", "--log", str(tmp_path / "r.jsonl")])
+        rc = cli.main(
+            [
+                "play",
+                str(a),
+                "--renderer",
+                mock.location,
+                "--host-ip",
+                "127.0.0.1",
+                "--bind",
+                "127.0.0.1",
+                "--port",
+                "0",
+                "--poll",
+                "0.02",
+                "--bits",
+                "16",
+                "--log",
+                str(tmp_path / "r.jsonl"),
+            ]
+        )
         assert rc == 0
         assert sf.info(io.BytesIO(mock.fetched[0]["data"])).subtype == "PCM_16"
     out = capsys.readouterr().out
     assert "FLAC 48000 Hz 16 Bit" in out
-    assert "verarbeitet" in out and "gefiltert" not in out       # reine Umwandlung ist kein Filtern
-    assert "(neutral, Dateien unveraendert)" not in out           # Kopfzeile darf nichts Falsches behaupten
+    assert "verarbeitet" in out and "gefiltert" not in out  # reine Umwandlung ist kein Filtern
+    assert "(neutral, Dateien unveraendert)" not in out  # Kopfzeile darf nichts Falsches behaupten
 
 
 def test_play_cli_without_options_banner_says_unchanged(tone_factory, tmp_path, capsys):
     a = tone_factory("a", seconds=1.0, fs=44100, subtype="PCM_16")
     with MockRenderer() as mock:
-        rc = cli.main(["play", str(a), "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1",
-                       "--port", "0", "--poll", "0.02", "--log", str(tmp_path / "r.jsonl")])
+        rc = cli.main(
+            [
+                "play",
+                str(a),
+                "--renderer",
+                mock.location,
+                "--host-ip",
+                "127.0.0.1",
+                "--bind",
+                "127.0.0.1",
+                "--port",
+                "0",
+                "--poll",
+                "0.02",
+                "--log",
+                str(tmp_path / "r.jsonl"),
+            ]
+        )
         assert rc == 0 and mock.fetched[0]["data"] == a.read_bytes()
     assert "(neutral, Dateien unveraendert)" in capsys.readouterr().out
 
 
 def test_mime_and_extension_mapping_for_other_formats():
-    assert upnp.pick_mime(".dat", None, "OGG")[0] == "audio/ogg" and upnp.ext_for_format("OGG") == ".ogg"
-    assert upnp.pick_mime(".dat", None, "MPEG")[0] == "audio/mpeg" and upnp.ext_for_format("MPEG") == ".mp3"
-    assert upnp.pick_mime(".dat", None, "AIFF")[0] == "audio/aiff" and upnp.ext_for_format("AIFF") == ".aif"
+    assert (
+        upnp.pick_mime(".dat", None, "OGG")[0] == "audio/ogg"
+        and upnp.ext_for_format("OGG") == ".ogg"
+    )
+    assert (
+        upnp.pick_mime(".dat", None, "MPEG")[0] == "audio/mpeg"
+        and upnp.ext_for_format("MPEG") == ".mp3"
+    )
+    assert (
+        upnp.pick_mime(".dat", None, "AIFF")[0] == "audio/aiff"
+        and upnp.ext_for_format("AIFF") == ".aif"
+    )
     assert upnp.pick_mime(".dat", ["audio/x-aiff"], "AIFF") == ("audio/x-aiff", True)
 
 
 # ---- Start per python -m ----
 
+
 def test_python_dash_m_entry_point():
     root = pathlib.Path(__file__).resolve().parent.parent
-    r = subprocess.run([sys.executable, "-m", "kefplayer", "--version"], cwd=root, capture_output=True, text=True, timeout=60)
+    r = subprocess.run(
+        [sys.executable, "-m", "kefplayer", "--version"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     from kefplayer import __version__
+
     assert r.returncode == 0 and f"kefplayer {__version__}" in r.stdout

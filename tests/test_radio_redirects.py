@@ -63,12 +63,16 @@ def test_erlaubte_weiterleitung_http_nach_http(srv):
     assert s.hits == ["/start", "/ziel"]
 
 
-@pytest.mark.parametrize("loc", ["ftp://127.0.0.1:1/x", "file:///etc/passwd", "http://user:pw@127.0.0.1:1/x", "gopher://h/x"])
+@pytest.mark.parametrize(
+    "loc",
+    ["ftp://127.0.0.1:1/x", "file:///etc/passwd", "http://user:pw@127.0.0.1:1/x", "gopher://h/x"],
+)
 def test_unzulaessige_ziele_werden_abgelehnt(srv, loc):
     s = srv(loc)
     with pytest.raises(RadioError) as e:
         radio.open_stream(f"http://127.0.0.1:{s.port}/start")
-    # file:/gopher: blockt schon urllib selbst (stream_http_error); ftp:, Zugangsdaten und https->http blockt _SafeRedirect
+    # file:/gopher: blockt schon urllib selbst (stream_http_error); ftp:, Zugangsdaten und
+    # https->http blockt _SafeRedirect
     assert e.value.category in ("stream_url_invalid", "stream_http_error")
     assert s.hits == ["/start"]  # Ziel wurde nie angefragt
     assert "pw" not in str(e.value)

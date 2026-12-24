@@ -1,4 +1,6 @@
-"""MediaServer: unvollstaendige/langsame HTTP-Anfragen duerfen Handler-Threads nicht dauerhaft binden."""
+"""MediaServer: unvollstaendige/langsame HTTP-Anfragen duerfen Handler-Threads nicht dauerhaft
+binden.
+"""
 import http.client
 import socket
 import time
@@ -52,7 +54,13 @@ def test_503_laesst_verspaetete_anfrage_bis_zum_client_ende_zu(monkeypatch):
         client.settimeout(2)
         httpd.process_request(conn, ("127.0.0.1", 0))
         with client.makefile("rb") as reply:
-            assert reply.read() == b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+            assert (
+                reply.read()
+                == (
+                    b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: "
+                    b"0\r\n\r\n"
+                )
+            )
         httpd.service_actions()
         assert conn.fileno() != -1, "zu frueh geschlossen, bevor der Client senden konnte"
         client.sendall(b"GET / HTTP/1.1\r\nHost: a\r\n\r\n")
@@ -114,14 +122,18 @@ def test_unvollstaendige_anfrage_wird_nach_frist_beendet(server, monkeypatch):
     socks = _partial(server.port, 6)
     try:
         assert until(lambda: len(server._httpd._handlers) == 6, 3)
-        assert until(lambda: len(server._httpd._handlers) == 0, 5), "Handler bleiben trotz Frist gebunden"
+        assert until(lambda: len(server._httpd._handlers) == 0, 5), (
+            "Handler bleiben trotz Frist gebunden"
+        )
         assert _status(server.port) == 404
     finally:
         for c in socks:
             c.close()
 
 
-def test_handlerzahl_ist_begrenzt_und_normale_anfrage_wird_kontrolliert_bedient_oder_abgewiesen(server, monkeypatch):
+def test_handlerzahl_ist_begrenzt_und_normale_anfrage_wird_kontrolliert_bedient_oder_abgewiesen(
+    server, monkeypatch
+):
     monkeypatch.setattr(M, "REQUEST_TIMEOUT_S", 30.0)
     monkeypatch.setattr(M, "MAX_HANDLERS", 5)
     socks = _partial(server.port, 9)
@@ -133,7 +145,9 @@ def test_handlerzahl_ist_begrenzt_und_normale_anfrage_wird_kontrolliert_bedient_
     finally:
         for c in socks:
             c.close()
-    assert until(lambda: len(server._httpd._handlers) == 0, 5), "Handler werden nach Abbruch der Clients nicht frei"
+    assert until(lambda: len(server._httpd._handlers) == 0, 5), (
+        "Handler werden nach Abbruch der Clients nicht frei"
+    )
     assert _status(server.port) == 404  # danach wieder normal
 
 
@@ -175,7 +189,9 @@ def test_laufender_stream_wird_von_der_anfragefrist_nicht_beruehrt(server, monke
 
 
 def test_tropf_client_wird_per_gesamtfrist_getrennt(server, monkeypatch):
-    monkeypatch.setattr(M, "REQUEST_TIMEOUT_S", 2.0)  # je recv laenger als das Tropf-Intervall: nur die Gesamtfrist kann den Client trennen
+    monkeypatch.setattr(
+        M, "REQUEST_TIMEOUT_S", 2.0
+    )  # je recv laenger als das Tropf-Intervall: nur die Gesamtfrist kann den Client trennen
     monkeypatch.setattr(M, "REQUEST_TOTAL_S", 1.0)
     c = socket.create_connection(("127.0.0.1", server.port))
     try:
@@ -195,7 +211,9 @@ def test_tropf_client_wird_per_gesamtfrist_getrennt(server, monkeypatch):
                 closed = True
                 break
         assert closed, "Tropf-Client wird nicht getrennt"
-        assert until(lambda: len(server._httpd._handlers) == 0, 6)  # <= TOTAL + TIMEOUT_S (+ Reserve)
+        assert until(
+            lambda: len(server._httpd._handlers) == 0, 6
+        )  # <= TOTAL + TIMEOUT_S (+ Reserve)
     finally:
         c.close()
 

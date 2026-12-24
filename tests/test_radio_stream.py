@@ -1,4 +1,6 @@
-"""E1 Radio: Stream-Handler im Medienserver, Player.play_stream, CLI (Simulator, lokaler Fake-Sender)."""
+"""E1 Radio: Stream-Handler im Medienserver, Player.play_stream, CLI (Simulator, lokaler
+Fake-Sender).
+"""
 import http.client
 import json
 import threading
@@ -152,7 +154,9 @@ def test_didl_live_class_and_no_duration():
 
 
 def test_wait_live_has_no_time_limit_but_non_live_has(rig, monkeypatch):
-    """Mit gefaelschter Uhr (+2 h je Aufruf) laeuft ein Live-Stream weiter, eine Datei ohne Dauer nicht."""
+    """Mit gefaelschter Uhr (+2 h je Aufruf) laeuft ein Live-Stream weiter, eine Datei ohne Dauer
+    nicht.
+    """
     mock, server, player = rig(mock_kw={"speedup": 1.0})
     real = time.perf_counter
     offset = {"v": 0.0}
@@ -173,7 +177,9 @@ def test_wait_live_has_no_time_limit_but_non_live_has(rig, monkeypatch):
     monkeypatch.setattr(player_mod, "_clock", fake_clock)
     offset["on"] = True
     out = {}
-    t = threading.Thread(target=lambda: out.update(r=player._wait(fake_clock(), None, live=True)), daemon=True)
+    t = threading.Thread(
+        target=lambda: out.update(r=player._wait(fake_clock(), None, live=True)), daemon=True
+    )
     t.start()
     time.sleep(0.3)
     assert t.is_alive(), "Live-Wartezeit darf nicht an einer Zeitgrenze enden"
@@ -181,9 +187,13 @@ def test_wait_live_has_no_time_limit_but_non_live_has(rig, monkeypatch):
     t.join(5)
     assert out["r"]["end_reason"] == "stopped"
     player._stop.clear()
-    player.start_timeout_s = float("inf")  # Kontrolle: nur die Gesamtgrenze ohne Dauer (3600 s) soll greifen
+    player.start_timeout_s = float(
+        "inf"
+    )  # Kontrolle: nur die Gesamtgrenze ohne Dauer (3600 s) soll greifen
     out2 = {}
-    t2 = threading.Thread(target=lambda: out2.update(r=player._wait(fake_clock(), None)), daemon=True)
+    t2 = threading.Thread(
+        target=lambda: out2.update(r=player._wait(fake_clock(), None)), daemon=True
+    )
     t2.start()
     t2.join(5)
     assert out2["r"]["end_reason"] == "timeout"
@@ -200,7 +210,13 @@ def test_play_stream_end_to_end_simulated(rig, tmp_path):
     events = []
     player.on_event = events.append
     with FakeStation(body=body, content_type="audio/flac") as st:
-        res = player.play_stream(lambda: radio.open_stream(st.url), "audio/flac", ".flac", "Test FM", radio.mask_url(st.url))
+        res = player.play_stream(
+            lambda: radio.open_stream(st.url),
+            "audio/flac",
+            ".flac",
+            "Test FM",
+            radio.mask_url(st.url),
+        )
     assert res["end_reason"] == "ended" and res["live"] is True
     assert mock.fetched and mock.fetched[0]["data"] == body, "Durchleitung muss byteidentisch sein"
     assert mock.fetched[0]["content_type"] == "audio/flac"
@@ -210,7 +226,9 @@ def test_play_stream_end_to_end_simulated(rig, tmp_path):
     names = [e["event"] for e in events]
     assert names == ["stream_start", "stream_end"]
     dump = json.dumps(events)
-    assert "GEHEIM123" not in dump and "/live/stream" not in dump  # nur maskierte Quelle im Protokoll
+    assert (
+        "GEHEIM123" not in dump and "/live/stream" not in dump
+    )  # nur maskierte Quelle im Protokoll
     log = [json.loads(x) for x in open(player.log.path, encoding="utf-8")]
     assert "GEHEIM123" not in json.dumps(log)
 
@@ -218,7 +236,9 @@ def test_play_stream_end_to_end_simulated(rig, tmp_path):
 def test_play_stream_never_holds_renderer_lock_after_and_clears_active_on_error(rig):
     mock, server, player = rig(mock_kw={"reject_mimes": ("audio/aac",)})
     with FakeStation(body=b"x" * 100, content_type="audio/aac") as st:
-        res = player.play_stream(lambda: radio.open_stream(st.url), "audio/aac", ".aac", "X", radio.mask_url(st.url))
+        res = player.play_stream(
+            lambda: radio.open_stream(st.url), "audio/aac", ".aac", "X", radio.mask_url(st.url)
+        )
     assert res["end_reason"] in ("error", "never_started")
     assert not player.track_active.is_set() and server.streams == {}
     assert upnp.RENDERER_LOCK.acquire(blocking=False)
@@ -242,8 +262,23 @@ def test_play_stream_stop_while_endless_stream(rig):
 
 
 def _radio_args(tmp_path, mock, target, extra=()):
-    return ["radio", target, "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1",
-            "--port", "0", "--poll", "0.02", "--log", str(tmp_path / "r.jsonl"), *extra]
+    return [
+        "radio",
+        target,
+        "--renderer",
+        mock.location,
+        "--host-ip",
+        "127.0.0.1",
+        "--bind",
+        "127.0.0.1",
+        "--port",
+        "0",
+        "--poll",
+        "0.02",
+        "--log",
+        str(tmp_path / "r.jsonl"),
+        *extra,
+    ]
 
 
 def test_cli_radio_end_to_end(tmp_path, capsys):
@@ -270,7 +305,9 @@ def test_cli_radio_mp3_rejected_before_any_renderer_contact(tmp_path, capsys):
         rc = cli.main(_radio_args(tmp_path, mock, st.url))
         assert mock.actions == []
     err = capsys.readouterr().err
-    assert rc == 2 and "stream_format_unsupported" in err and "MP3" in err and "GEHEIM123" not in err
+    assert (
+        rc == 2 and "stream_format_unsupported" in err and "MP3" in err and "GEHEIM123" not in err
+    )
 
 
 @pytest.mark.parametrize("target", ["ftp://x.de/a", "http://u:p@x.de/a"])

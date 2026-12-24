@@ -4,15 +4,21 @@ Ablauf (docs/radio-e1b-design.md, Abschnitt 4: "die hoechste Stufe muss erzwunge
 Qualitaetspruefung gilt fuer die tatsaechlich gewaehlte Variante"):
 
 1. Master-Playlist holen, Audio-Varianten lesen, die **hoechste** zulaessige Variante waehlen.
-2. Genau diese Variante pruefen: einige Segmente werden geladen und die Bitrate aus den **Nutzdaten**
-   gemessen (ADTS-Rahmen, TS-Audiostrom bzw. ``mdat``). Der Codec kommt aus den Segmentdaten, nie nur aus
-   dem ``CODECS``-Attribut; deklarierte ``BANDWIDTH`` zaehlt nicht (sie enthaelt Container-Overhead).
+2. Genau diese Variante pruefen: einige Segmente werden geladen und die Bitrate aus den
+**Nutzdaten**
+   gemessen (ADTS-Rahmen, TS-Audiostrom bzw. ``mdat``). Der Codec kommt aus den Segmentdaten, nie
+   nur aus
+   dem ``CODECS``-Attribut; deklarierte ``BANDWIDTH`` zaehlt nicht (sie enthaelt
+   Container-Overhead).
 3. Bewertung mit derselben Regel wie bei allen Streams (``quality.evaluate``, E-6).
-4. ffmpeg bekommt die **URL der gewaehlten Variante** (Medien-Playlist), nicht die Master-Playlist, und kann
+4. ffmpeg bekommt die **URL der gewaehlten Variante** (Medien-Playlist), nicht die Master-Playlist,
+und kann
    daher keine andere Stufe waehlen.
 
-Sicherheit: nur http/https (jede URL aus der Playlist wird mit ``validate_url`` geprueft, kein Wechsel von
-https auf http), Groessen- und Zeitgrenzen, keine URL in Meldungen (nur ``mask_url``). Verschluesselte
+Sicherheit: nur http/https (jede URL aus der Playlist wird mit ``validate_url`` geprueft, kein
+Wechsel von
+https auf http), Groessen- und Zeitgrenzen, keine URL in Meldungen (nur ``mask_url``).
+Verschluesselte
 Playlists (``EXT-X-KEY``) sind nicht pruefbar und werden abgelehnt. Nichts wird gespeichert.
 """
 from __future__ import annotations
@@ -26,33 +32,55 @@ from dataclasses import dataclass, field
 from typing import Callable, Literal
 
 from . import quality
-from .radio import (CONNECT_TIMEOUT_S, HLS_MIMES, RadioError, StreamInfo, mask_url, open_stream,
-                    validate_url)
+from .radio import (
+    CONNECT_TIMEOUT_S,
+    HLS_MIMES,
+    RadioError,
+    StreamInfo,
+    mask_url,
+    open_stream,
+    validate_url,
+)
 
 HLS_MIME = "application/vnd.apple.mpegurl"
 MAX_PLAYLIST_BYTES = 512 * 1024
 MAX_SEGMENT_BYTES = 6 * 1024 * 1024
-MAX_RANGE_SKIP_BYTES = 4 * MAX_SEGMENT_BYTES   # Arbeitswert: so viel wird bei einem Server ohne Range-Unterstuetzung verworfen
-MAX_SEGMENTS = 10               # hoechstens so viele Segmente werden zur Messung geladen
+MAX_RANGE_SKIP_BYTES = (
+    4 * MAX_SEGMENT_BYTES
+)  # Arbeitswert: so viel wird bei einem Server ohne Range-Unterstuetzung verworfen
+MAX_SEGMENTS = 10  # hoechstens so viele Segmente werden zur Messung geladen
 MAX_VARIANTS = 64
-FETCH_DEADLINE_S = 60.0         # Gesamtzeit je Abruf (gegen tropfende Server)
+FETCH_DEADLINE_S = 60.0  # Gesamtzeit je Abruf (gegen tropfende Server)
 
-Fetch = Callable[..., "tuple[bytes, str]"]   # (url, max_bytes[, byte_range=(offset, laenge)]) -> (daten, endgueltige_url)
+Fetch = Callable[
+    ..., "tuple[bytes, str]"
+]  # (url, max_bytes[, byte_range=(offset, laenge)]) -> (daten, endgueltige_url)
 
 
 # ---------------------------------------------------------------- Abruf
 
-def http_fetch(url: str, max_bytes: int, *, timeout: float = CONNECT_TIMEOUT_S,
-               deadline_s: float = FETCH_DEADLINE_S, byte_range: tuple[int, int] | None = None) -> tuple[bytes, str]:
+
+def http_fetch(
+    url: str,
+    max_bytes: int,
+    *,
+    timeout: float = CONNECT_TIMEOUT_S,
+    deadline_s: float = FETCH_DEADLINE_S,
+    byte_range: tuple[int, int] | None = None,
+) -> tuple[bytes, str]:
     """Begrenzter Abruf. Wirft RadioError (Meldungen ohne volle URL).
 
-    ``byte_range`` = (Offset, Laenge) fuer EXT-X-BYTERANGE: es wird per HTTP-Range nur dieser Bereich angefordert. Ignoriert der
-    Server Range (Status 200), werden die ersten ``Offset`` Bytes verworfen (begrenzt durch MAX_RANGE_SKIP_BYTES).
+    ``byte_range`` = (Offset, Laenge) fuer EXT-X-BYTERANGE: es wird per HTTP-Range nur dieser
+    Bereich angefordert. Ignoriert der
+    Server Range (Status 200), werden die ersten ``Offset`` Bytes verworfen (begrenzt durch
+    MAX_RANGE_SKIP_BYTES).
     """
     skip = 0
     if byte_range is not None:
         if byte_range[1] > max_bytes:
-            raise RadioError("stream_format_unsupported", f"HLS-Byterange zu gross ({mask_url(url)}).")
+            raise RadioError(
+                "stream_format_unsupported", f"HLS-Byterange zu gross ({mask_url(url)})."
+            )
         resp = open_stream(url, timeout, byte_range=byte_range)
     else:
         resp = open_stream(url, timeout)
@@ -60,35 +88,60 @@ def http_fetch(url: str, max_bytes: int, *, timeout: float = CONNECT_TIMEOUT_S,
         if byte_range is not None:
             off = byte_range[0]
             if getattr(resp, "status", 200) == 206:
-                cr = resp.headers.get("Content-Range") if getattr(resp, "headers", None) is not None else None
+                cr = (
+                    resp.headers.get("Content-Range")
+                    if getattr(resp, "headers", None) is not None
+                    else None
+                )
                 m = re.match(r"\s*bytes\s+(\d+)-(\d+)/", cr or "")
                 if cr and (not m or int(m.group(1)) != off):
-                    raise RadioError("stream_format_unsupported", f"HLS-Byterange: Content-Range passt nicht ({mask_url(url)}).")
+                    raise RadioError(
+                        "stream_format_unsupported",
+                        f"HLS-Byterange: Content-Range passt nicht ({mask_url(url)}).",
+                    )
             else:  # Server ignoriert Range und sendet die ganze Ressource
                 if off > MAX_RANGE_SKIP_BYTES:
-                    raise RadioError("stream_format_unsupported", f"HLS-Server ignoriert Range, Offset zu gross ({mask_url(url)}).")
+                    raise RadioError(
+                        "stream_format_unsupported",
+                        f"HLS-Server ignoriert Range, Offset zu gross ({mask_url(url)}).",
+                    )
                 skip = off
         final = resp.geturl() if hasattr(resp, "geturl") else url
         t0 = time.monotonic()
         buf = bytearray()
-        read = getattr(resp, "read1", None) or resp.read  # read1 kehrt nach dem ersten recv zurueck: Deadline greift auch bei tropfenden Servern
-        sock = getattr(getattr(getattr(resp, "fp", None), "raw", None), "_sock", None)  # kann fehlen: dann bleibt nur das Socket-Timeout
+        read = (
+            getattr(resp, "read1", None) or resp.read
+        )  # read1 kehrt nach dem ersten recv zurueck: Deadline greift auch bei tropfenden Servern
+        sock = getattr(
+            getattr(getattr(resp, "fp", None), "raw", None), "_sock", None
+        )  # kann fehlen: dann bleibt nur das Socket-Timeout
         while (len(buf) < byte_range[1]) if byte_range is not None else (len(buf) <= max_bytes):
             remaining = deadline_s - (time.monotonic() - t0)
             if remaining <= 0:
                 raise RadioError("stream_unreachable", f"HLS-Abruf zu langsam ({mask_url(url)}).")
             if sock is not None:
                 try:
-                    sock.settimeout(max(0.05, min(timeout, remaining)))  # ein blockierender Read darf die Gesamtzeit nicht ueberschreiten
+                    sock.settimeout(
+                        max(0.05, min(timeout, remaining))
+                    )  # ein blockierender Read darf die Gesamtzeit nicht ueberschreiten
                 except OSError:
                     sock = None
             try:
-                want = (byte_range[1] - len(buf)) if byte_range is not None else (max_bytes + 1 - len(buf))
+                want = (
+                    (byte_range[1] - len(buf))
+                    if byte_range is not None
+                    else (max_bytes + 1 - len(buf))
+                )
                 d = read(min(65536, want + skip))
             except OSError as e:
                 if time.monotonic() - t0 >= deadline_s:
-                    raise RadioError("stream_unreachable", f"HLS-Abruf zu langsam ({mask_url(url)}).") from None
-                raise RadioError("stream_unreachable", f"HLS-Abruf unterbrochen ({mask_url(url)}): {type(e).__name__}.") from None
+                    raise RadioError(
+                        "stream_unreachable", f"HLS-Abruf zu langsam ({mask_url(url)})."
+                    ) from None
+                raise RadioError(
+                    "stream_unreachable",
+                    f"HLS-Abruf unterbrochen ({mask_url(url)}): {type(e).__name__}.",
+                ) from None
             if not d:
                 break
             if skip:
@@ -99,10 +152,14 @@ def http_fetch(url: str, max_bytes: int, *, timeout: float = CONNECT_TIMEOUT_S,
             buf += d
         if byte_range is not None:
             if len(buf) < byte_range[1]:
-                raise RadioError("stream_format_unsupported", f"HLS-Byterange unvollstaendig ({mask_url(url)}).")
+                raise RadioError(
+                    "stream_format_unsupported", f"HLS-Byterange unvollstaendig ({mask_url(url)})."
+                )
             return bytes(buf[: byte_range[1]]), final
         if len(buf) > max_bytes:
-            raise RadioError("stream_format_unsupported", f"HLS-Antwort zu gross ({mask_url(url)}).")
+            raise RadioError(
+                "stream_format_unsupported", f"HLS-Antwort zu gross ({mask_url(url)})."
+            )
         return bytes(buf), final
     finally:
         try:
@@ -122,7 +179,10 @@ def _resolve(base: str, ref: str) -> str:
     """Relative Referenz aufloesen und pruefen. Kein Wechsel von https auf http."""
     u = validate_url(urllib.parse.urljoin(base, ref.strip()))
     if urllib.parse.urlsplit(base).scheme == "https" and urllib.parse.urlsplit(u).scheme != "https":
-        raise RadioError("stream_url_invalid", f"HTTPS-Playlist verweist auf eine unverschluesselte http-URL ({mask_url(base)}).")
+        raise RadioError(
+            "stream_url_invalid",
+            f"HTTPS-Playlist verweist auf eine unverschluesselte http-URL ({mask_url(base)}).",
+        )
     return u
 
 
@@ -153,21 +213,29 @@ class Variant:
 
 @dataclass
 class MediaPlaylist:
-    segments: list[tuple[str, float]] = field(default_factory=list)   # (url, Dauer s)
-    ranges: list[tuple[int, int] | None] = field(default_factory=list)  # je Segment (Offset, Laenge) aus EXT-X-BYTERANGE, sonst None
+    segments: list[tuple[str, float]] = field(default_factory=list)  # (url, Dauer s)
+    ranges: list[tuple[int, int] | None] = field(
+        default_factory=list
+    )  # je Segment (Offset, Laenge) aus EXT-X-BYTERANGE, sonst None
     map_url: str | None = None
     map_range: tuple[int, int] | None = None
-    map_bad: bool = False          # EXT-X-MAP mit ungueltigem BYTERANGE
-    invalid_ranges: int = 0        # Segmente mit ungueltigem/undefiniertem BYTERANGE (werden nicht geladen)
+    map_bad: bool = False  # EXT-X-MAP mit ungueltigem BYTERANGE
+    invalid_ranges: int = (
+        0  # Segmente mit ungueltigem/undefiniertem BYTERANGE (werden nicht geladen)
+    )
     encrypted: bool = False
     endlist: bool = False
 
 
-MAX_INT_ATTR = 1 << 53   # groesste akzeptierte Zahl (BANDWIDTH usw.); darueber gilt der Wert als ungueltig
+MAX_INT_ATTR = (
+    1 << 53
+)  # groesste akzeptierte Zahl (BANDWIDTH usw.); darueber gilt der Wert als ungueltig
 
 
 def _to_int(v: str | None) -> int | None:
-    """Ganzzahl aus einem Playlist-Attribut; ungueltig, nicht endlich, negativ oder zu gross -> None (nie eine Ausnahme)."""
+    """Ganzzahl aus einem Playlist-Attribut; ungueltig, nicht endlich, negativ oder zu gross ->
+    None (nie eine Ausnahme).
+    """
     if v is None or v == "":
         return None
     try:
@@ -204,17 +272,30 @@ def parse_playlist(text: str, base_url: str):
                 pending = _attrs(ln.split(":", 1)[1])
             elif ln and not ln.startswith("#") and pending is not None:
                 codecs = tuple(c.strip() for c in pending.get("CODECS", "").split(",") if c.strip())
-                video = "RESOLUTION" in pending or any(c.lower().startswith(("avc", "hvc", "hev", "vp", "av01")) for c in codecs)
-                variants.append(Variant(_resolve(base_url, ln), _to_int(pending.get("BANDWIDTH")),
-                                        _to_int(pending.get("AVERAGE-BANDWIDTH")), codecs, video))
+                video = "RESOLUTION" in pending or any(
+                    c.lower().startswith(("avc", "hvc", "hev", "vp", "av01")) for c in codecs
+                )
+                variants.append(
+                    Variant(
+                        _resolve(base_url, ln),
+                        _to_int(pending.get("BANDWIDTH")),
+                        _to_int(pending.get("AVERAGE-BANDWIDTH")),
+                        codecs,
+                        video,
+                    )
+                )
                 pending = None
                 if len(variants) >= MAX_VARIANTS:
                     break
         return "master", variants
     pl = MediaPlaylist()
     dur: float | None = None
-    pending_range: tuple[int, int | None] | Literal["bad"] | None = None          # None | "bad" | (Laenge, Offset|None) fuer das naechste Segment
-    next_off: dict[str, int] = {}         # je Ressource: Offset nach dem letzten Teilbereich (implizite Fortsetzung)
+    pending_range: tuple[int, int | None] | Literal["bad"] | None = (
+        None  # None | "bad" | (Laenge, Offset|None) fuer das naechste Segment
+    )
+    next_off: dict[
+        str, int
+    ] = {}  # je Ressource: Offset nach dem letzten Teilbereich (implizite Fortsetzung)
     for ln in lines:
         if ln.startswith("#EXTINF:"):
             try:
@@ -226,7 +307,9 @@ def parse_playlist(text: str, base_url: str):
             u = at.get("URI")
             if u:
                 pl.map_url = _resolve(base_url, u)
-                if "BYTERANGE" in at:  # eigener Bereich der Initialisierung; beeinflusst die Segment-Offsets nicht
+                if (
+                    "BYTERANGE" in at
+                ):  # eigener Bereich der Initialisierung; beeinflusst die Segment-Offsets nicht
                     br = _parse_byterange(at["BYTERANGE"])
                     if br is None or br[1] is None:  # bei EXT-X-MAP ist der Offset Pflicht
                         pl.map_bad, pl.map_range = True, None
@@ -251,7 +334,9 @@ def parse_playlist(text: str, base_url: str):
                         continue
                     n, o = pending_range
                     if o is None:
-                        o = next_off.get(seg_url)  # implizit: direkt nach dem vorigen Teilbereich derselben Ressource
+                        o = next_off.get(
+                            seg_url
+                        )  # implizit: direkt nach dem vorigen Teilbereich derselben Ressource
                     if o is None:  # RFC 8216: ohne Vorgaenger undefiniert
                         pl.invalid_ranges += 1
                         dur, pending_range = None, None
@@ -293,20 +378,28 @@ def codec_hint(codecs: tuple[str, ...]) -> tuple[str | None, str | None]:
 
 
 def select_variant(variants: list[Variant]) -> Variant:
-    """Hoechste zulaessige Audio-Variante. MP3, Video und sonstige Codecs scheiden aus; ohne CODECS-Angabe
+    """Hoechste zulaessige Audio-Variante. MP3, Video und sonstige Codecs scheiden aus; ohne
+    CODECS-Angabe
     bleibt die Variante Kandidat (die Segmentpruefung entscheidet)."""
     ok = [v for v in variants if not v.video and v.codec_hint()[0] in (None, "aac", "flac")]
     if not ok:
-        raise RadioError("stream_format_unsupported", "HLS: keine zulaessige Audio-Variante (nur AAC oder FLAC; MP3/Video/andere Codecs ausgeschlossen).")
+        raise RadioError(
+            "stream_format_unsupported",
+            "HLS: keine zulaessige Audio-Variante (nur AAC oder FLAC; MP3/Video/andere Codecs "
+            "ausgeschlossen).",
+        )
     return max(ok, key=lambda v: (v.rank, v.codec_hint()[0] == "flac"))
 
 
 # ---------------------------------------------------------------- Segment-Analyse
 
+
 def _skip_id3(buf: bytes) -> bytes:
     while buf[:3] == b"ID3" and len(buf) >= 10:
-        size = (buf[6] & 0x7F) << 21 | (buf[7] & 0x7F) << 14 | (buf[8] & 0x7F) << 7 | (buf[9] & 0x7F)
-        buf = buf[10 + size:]
+        size = (
+            (buf[6] & 0x7F) << 21 | (buf[7] & 0x7F) << 14 | (buf[8] & 0x7F) << 7 | (buf[9] & 0x7F)
+        )
+        buf = buf[10 + size :]
     return buf
 
 
@@ -322,7 +415,12 @@ def adts_walk(buf: bytes) -> dict | None:
         i, frames, total = start, 0, 0
         while i + 7 <= n and buf[i] == 0xFF and (buf[i + 1] & 0xF6) == 0xF0:
             h = quality._adts_header(buf, i)  # noqa: SLF001
-            if not h or h["frame_len"] < 7 or h["sr_idx"] != hdr["sr_idx"] or i + h["frame_len"] > n:
+            if (
+                not h
+                or h["frame_len"] < 7
+                or h["sr_idx"] != hdr["sr_idx"]
+                or i + h["frame_len"] > n
+            ):
                 break
             frames += 1
             total += h["frame_len"]
@@ -334,7 +432,9 @@ def adts_walk(buf: bytes) -> dict | None:
 
 
 def ts_demux(data: bytes) -> tuple[int, bytes] | None:
-    """Audio-Elementarstrom aus einem MPEG-TS-Segment: (stream_type, bytes). Annahme: PAT/PMT je in einem Paket."""
+    """Audio-Elementarstrom aus einem MPEG-TS-Segment: (stream_type, bytes). Annahme: PAT/PMT je
+    in einem Paket.
+    """
     pkts = [data[i:i + 188] for i in range(0, len(data) - 187, 188)]
     if not pkts or any(p[0] != 0x47 for p in pkts[:8]):
         return None
@@ -426,7 +526,9 @@ def _desc_len(b: bytes, i: int) -> tuple[int, int]:
 
 
 def parse_esds(b: bytes) -> tuple[int | None, int | None]:
-    """(objectTypeIndication, audioObjectType) aus dem Inhalt einer 'esds'-Box (nach Version/Flags)."""
+    """(objectTypeIndication, audioObjectType) aus dem Inhalt einer 'esds'-Box (nach
+    Version/Flags).
+    """
     oti = aot = None
     try:
         i = 0
@@ -456,7 +558,9 @@ def parse_esds(b: bytes) -> tuple[int | None, int | None]:
 
 
 def sniff_mp4_init(init: bytes) -> dict | None:
-    """Audio-Codec aus den Sample-Eintraegen einer fMP4-Initialisierung (oder eines Segments mit moov)."""
+    """Audio-Codec aus den Sample-Eintraegen einer fMP4-Initialisierung (oder eines Segments mit
+    moov).
+    """
     for tag, codec in ((b"mp4a", "aac"), (b"fLaC", "flac"), (b".mp3", "mp3"), (b"Opus", "other"),
                        (b"ac-3", "other"), (b"ec-3", "other")):
         i = init.find(tag)
@@ -464,18 +568,22 @@ def sniff_mp4_init(init: bytes) -> dict | None:
             continue
         out = {"codec": codec, "profile": None, "sample_rate": None, "channels": None}
         if tag == b"mp4a":
-            e = init[i + 4:]
+            e = init[i + 4 :]
             if len(e) >= 28:
                 out["channels"] = struct.unpack(">H", e[16:18])[0]
                 out["sample_rate"] = struct.unpack(">I", e[24:28])[0] >> 16
             k = init.find(b"esds", i)
-            oti, aot = parse_esds(init[k + 8:k + 8 + 64]) if k >= 0 else (None, None)
+            oti, aot = parse_esds(init[k + 8 : k + 8 + 64]) if k >= 0 else (None, None)
             if oti in (0x40, 0x66, 0x67, 0x68):
-                out["profile"] = {1: "Main", 2: "LC", 3: "SSR", 4: "LTP", 5: "HE-AAC", 29: "HE-AAC"}.get(aot) if aot else None
+                out["profile"] = (
+                    {1: "Main", 2: "LC", 3: "SSR", 4: "LTP", 5: "HE-AAC", 29: "HE-AAC"}.get(aot)
+                    if aot
+                    else None
+                )
             elif oti in (0x69, 0x6B):
                 out["codec"] = "mp3"
             else:
-                out["codec"] = "unknown"   # nicht eindeutig -> nie als gut werten
+                out["codec"] = "unknown"  # nicht eindeutig -> nie als gut werten
         return out
     return None
 
@@ -498,7 +606,10 @@ def analyze_segment(data: bytes, init: bytes = b"") -> SegInfo:
     if len(data) >= 376 and data[0] == 0x47 and data[188] == 0x47:
         try:
             dm = ts_demux(data)
-        except (IndexError, struct.error):  # kaputte Tabellen (PAT/PMT): wie "nicht erkennbar" behandeln
+        except (
+            IndexError,
+            struct.error,
+        ):  # kaputte Tabellen (PAT/PMT): wie "nicht erkennbar" behandeln
             dm = None
         if dm is None:
             return SegInfo(note="TS ohne erkennbaren Audiostrom")
@@ -519,7 +630,9 @@ def analyze_segment(data: bytes, init: bytes = b"") -> SegInfo:
         if not sniff:
             return SegInfo(note="fMP4 ohne erkennbare Initialisierung (EXT-X-MAP)")
         mdat = sum(len(p) for t, p in _boxes(data) if t == b"mdat")
-        return SegInfo(sniff["codec"], sniff["profile"], sniff["sample_rate"], sniff["channels"], nbytes=mdat)
+        return SegInfo(
+            sniff["codec"], sniff["profile"], sniff["sample_rate"], sniff["channels"], nbytes=mdat
+        )
     w = adts_walk(data)
     if w:
         return _adts_info(w)
@@ -528,21 +641,38 @@ def analyze_segment(data: bytes, init: bytes = b"") -> SegInfo:
 
 def _adts_info(w: dict) -> SegInfo:
     prof = {1: "Main", 2: "LC", 3: "SSR", 4: "LTP"}.get(w["object_type"], f"AOT{w['object_type']}")
-    return SegInfo("aac", prof, w["sample_rate"], w["channels"], nbytes=w["bytes"],
-                   audio_s=w["frames"] * 1024.0 / w["sample_rate"])
+    return SegInfo(
+        "aac",
+        prof,
+        w["sample_rate"],
+        w["channels"],
+        nbytes=w["bytes"],
+        audio_s=w["frames"] * 1024.0 / w["sample_rate"],
+    )
 
 
 # ---------------------------------------------------------------- Pruefung der gewaehlten Variante
 
-def check_variant(variant_url: str, *, hint: tuple[str | None, str | None] = (None, None), declared_bw: int | None = None,
-                  window_s: float = 10.0, fetch: Fetch | None = None) -> quality.StreamReport:
-    """Segmente der Variante laden und messen. Der Codec kommt aus den Daten; ``hint`` (CODECS) darf nur widersprechen."""
+
+def check_variant(
+    variant_url: str,
+    *,
+    hint: tuple[str | None, str | None] = (None, None),
+    declared_bw: int | None = None,
+    window_s: float = 10.0,
+    fetch: Fetch | None = None,
+) -> quality.StreamReport:
+    """Segmente der Variante laden und messen. Der Codec kommt aus den Daten; ``hint`` (CODECS)
+    darf nur widersprechen.
+    """
     fetch = fetch or http_fetch
     rep = quality.StreamReport(source="hls")
     text, final = fetch(variant_url, MAX_PLAYLIST_BYTES)
     kind, pl = parse_playlist(text.decode("utf-8", "replace"), final)
     if kind != "media":
-        rep.notes.append("HLS: Variante ist wieder eine Master-Playlist (verschachtelt, nicht unterstuetzt).")
+        rep.notes.append(
+            "HLS: Variante ist wieder eine Master-Playlist (verschachtelt, nicht unterstuetzt)."
+        )
         return rep
     if pl.encrypted:
         rep.notes.append("HLS: Segmente sind verschluesselt (EXT-X-KEY); Qualitaet nicht pruefbar.")
@@ -551,13 +681,17 @@ def check_variant(variant_url: str, *, hint: tuple[str | None, str | None] = (No
         rep.notes.append("HLS: keine Segmente in der Medien-Playlist.")
         return rep
     if pl.invalid_ranges:
-        rep.notes.append(f"HLS: {pl.invalid_ranges} Segment(e) mit ungueltigem EXT-X-BYTERANGE ignoriert.")
+        rep.notes.append(
+            f"HLS: {pl.invalid_ranges} Segment(e) mit ungueltigem EXT-X-BYTERANGE ignoriert."
+        )
     if pl.map_bad:
         rep.notes.append("HLS: EXT-X-MAP mit ungueltigem BYTERANGE; Qualitaet nicht pruefbar.")
         return rep
     chosen: list[tuple[str, float, tuple[int, int] | None]] = []
     total = 0.0
-    for (surl, sdur), srng in zip(reversed(pl.segments), reversed(pl.ranges), strict=False):   # neueste zuerst (Live-Fenster laeuft vorn ab)
+    for (surl, sdur), srng in zip(
+        reversed(pl.segments), reversed(pl.ranges), strict=False
+    ):  # neueste zuerst (Live-Fenster laeuft vorn ab)
         chosen.append((surl, sdur, srng))
         total += sdur
         if total >= window_s or len(chosen) >= MAX_SEGMENTS:
@@ -586,28 +720,52 @@ def check_variant(variant_url: str, *, hint: tuple[str | None, str | None] = (No
     codec = codecs.pop()
     h_codec, h_prof = hint
     if h_codec is not None and h_codec != codec:
-        rep.notes.append(f"HLS: CODECS-Angabe ({h_codec}) widerspricht den Segmentdaten ({codec}); abgelehnt.")
+        rep.notes.append(
+            f"HLS: CODECS-Angabe ({h_codec}) widerspricht den Segmentdaten ({codec}); abgelehnt."
+        )
         return rep
     rep.codec = codec
     first = infos[0][0]
     rep.sample_rate, rep.channels = first.sample_rate, first.channels
     if codec == "aac":
-        rep.profile = "HE-AAC" if "HE" in (h_prof or "").upper() or "HE" in (first.profile or "").upper() else first.profile
-        rep.he_unknown = "HE" not in (rep.profile or "").upper()    # SBR/PS nur durch ffprobe oder CODECS sicher auszuschliessen
+        rep.profile = (
+            "HE-AAC"
+            if "HE" in (h_prof or "").upper() or "HE" in (first.profile or "").upper()
+            else first.profile
+        )
+        rep.he_unknown = (
+            "HE" not in (rep.profile or "").upper()
+        )  # SBR/PS nur durch ffprobe oder CODECS sicher auszuschliessen
         nbytes = sum(i.nbytes for i, _ in infos)
         secs = sum((i.audio_s if i.audio_s is not None else d) for i, d in infos)
         if nbytes > 0 and secs >= 2.0:
             rep.measured_kbps = nbytes * 8 / secs / 1000.0
         else:
             rep.notes.append("HLS: zu wenig Audio fuer eine Bitratenmessung.")
-    rep.notes.append(f"HLS: {len(infos)} Segment(e), gemessen aus den Nutzdaten"
-                     + (f", deklariert {declared_bw // 1000} kbit/s Bandbreite (inkl. Container, zaehlt nicht)" if declared_bw else "") + ".")
+    rep.notes.append(
+        f"HLS: {len(infos)} Segment(e), gemessen aus den Nutzdaten"
+        + (
+            f", deklariert {declared_bw // 1000} kbit/s Bandbreite (inkl. Container, zaehlt nicht)"
+            if declared_bw
+            else ""
+        )
+        + "."
+    )
     return rep
 
 
-def hls_gate(url: str, *, favorite: dict | None = None, ffprobe: str | None = None, window_s: float = 10.0,
-             strict_lc: bool = False, fetch: Fetch | None = None):
-    """Wie ``radio.quality_gate`` fuer HLS. Gibt (StreamInfo mit URL der GEWAEHLTEN Variante, Report, Urteil) zurueck."""
+def hls_gate(
+    url: str,
+    *,
+    favorite: dict | None = None,
+    ffprobe: str | None = None,
+    window_s: float = 10.0,
+    strict_lc: bool = False,
+    fetch: Fetch | None = None,
+):
+    """Wie ``radio.quality_gate`` fuer HLS. Gibt (StreamInfo mit URL der GEWAEHLTEN Variante,
+    Report, Urteil) zurueck.
+    """
     fetch = fetch or http_fetch
     fav = favorite or {}
     master = validate_url(url)
@@ -625,12 +783,26 @@ def hls_gate(url: str, *, favorite: dict | None = None, ffprobe: str | None = No
     floor = quality.effective_floor(fav.get("min_bitrate_kbps"))
     verdict = quality.evaluate(rep, floor_kbps=floor, strict_lc=strict_lc)
     if not verdict.ok and rep.codec == "unknown" and any("verschluesselt" in n for n in rep.notes):
-        verdict = quality.Verdict("rejected", "stream_quality_unverified", ["HLS verschluesselt: nicht pruefbar."])
+        verdict = quality.Verdict(
+            "rejected", "stream_quality_unverified", ["HLS verschluesselt: nicht pruefbar."]
+        )
     exp = (fav.get("expected_codec") or "").lower()
     if verdict.ok and exp and exp != rep.codec:
-        verdict = quality.Verdict("rejected", "stream_format_unsupported",
-                                  [f"Erwarteter Codec '{exp}', erkannt '{rep.codec}'."], verdict.effective_kbps, verdict.flags)
+        verdict = quality.Verdict(
+            "rejected",
+            "stream_format_unsupported",
+            [f"Erwarteter Codec '{exp}', erkannt '{rep.codec}'."],
+            verdict.effective_kbps,
+            verdict.flags,
+        )
     return StreamInfo(vurl, HLS_MIME, ".m3u8", hls_master=master), rep, verdict
 
 
-__all__ = ["HLS_MIMES", "hls_gate", "is_hls_url", "select_variant", "parse_playlist", "check_variant"]
+__all__ = [
+    "HLS_MIMES",
+    "hls_gate",
+    "is_hls_url",
+    "select_variant",
+    "parse_playlist",
+    "check_variant",
+]

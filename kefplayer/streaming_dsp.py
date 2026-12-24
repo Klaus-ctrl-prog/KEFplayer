@@ -5,7 +5,8 @@ Filterzustand (``zi``) und Delay-Leitungen bleiben ueber Bloecke erhalten, die B
 hoerbar/messbar neutral (Aequivalenztest: blockweise == ganzes Stueck, bis auf Rundung).
 
 Unterschiede zum Dateipfad (bewusst):
-- Kein Stueck-Clipping-Schutz (``ceiling``), da das Ende eines Streams unbekannt ist. Stattdessen ein
+- Kein Stueck-Clipping-Schutz (``ceiling``), da das Ende eines Streams unbekannt ist. Stattdessen
+ein
   FESTER Preamp (manuell oder automatisch aus dem Filter-Betragsgang). Spitzen darueber werden vom
   spaeteren WAV-Packer gezaehlt (clip counter), nicht still skaliert.
 - Der Delay verschiebt den Stream; der Nachlauf am Ende (maxd Samples) entfaellt.
@@ -34,14 +35,20 @@ class StreamingProfile:
             needed = profile.auto_preamp_db(n_channels, fs)
             if self.preamp_db > needed + 1e-9:
                 self.warnings.append(
-                    f"Manueller Preamp {self.preamp_db:+.2f} dB liegt ueber dem noetigen Headroom {needed:+.2f} dB: Clipping moeglich"
+                    f"Manueller Preamp {self.preamp_db:+.2f} dB liegt ueber dem noetigen "
+                    f"Headroom {needed:+.2f} dB: Clipping moeglich"
                 )
         for idx in profile.channels:
             if idx >= n_channels:
-                self.warnings.append(f"Profil enthaelt Kanal {idx}, Stream hat nur {n_channels} Kanal/Kanaele: ignoriert")
+                self.warnings.append(
+                    f"Profil enthaelt Kanal {idx}, Stream hat nur {n_channels} Kanal/Kanaele: "
+                    "ignoriert"
+                )
         g = db_to_lin(self.preamp_db)
         self._gain = [g * db_to_lin(profile.channel_gain_db(ch)) for ch in range(n_channels)]
-        self.delay_samples = [int(round(profile.channel_delay_ms(ch) * fs / 1000.0)) for ch in range(n_channels)]
+        self.delay_samples = [
+            int(round(profile.channel_delay_ms(ch) * fs / 1000.0)) for ch in range(n_channels)
+        ]
         self._sos: list[np.ndarray | None] = []
         self._zi = []
         for ch in range(n_channels):
@@ -56,7 +63,9 @@ class StreamingProfile:
         self._delay = [np.zeros(d, dtype=np.float64) for d in self.delay_samples]
 
     def reset(self) -> None:
-        """Zustand loeschen (z. B. nach laengerer Luecke/Reconnect, damit keine alten Samples nachklingen)."""
+        """Zustand loeschen (z. B. nach laengerer Luecke/Reconnect, damit keine alten Samples
+        nachklingen).
+        """
         for ch in range(self.n_channels):
             if self._zi[ch] is not None:
                 self._zi[ch][:] = 0.0

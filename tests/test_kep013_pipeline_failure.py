@@ -1,12 +1,18 @@
-"""KEP-013: Nach einem Verarbeitungsfehler kann die RadioPipeline beendet sein, obwohl der Supervisor weiter verbindet.
+"""KEP-013: Nach einem Verarbeitungsfehler kann die RadioPipeline beendet sein, obwohl der
+Supervisor weiter verbindet.
 
-Beobachtet (main 857ef60, Simulator): Die Pipeline geht auf 'failed', ihr Thread endet, der Ringpuffer ist
-geschlossen. Der Supervisor sieht 'failed', behandelt es wie eine Luecke und verbindet neu: Er startet einen neuen
-Decoder, ruft attach_decoder auf (ohne Wirkung, da kein Thread mehr liest) und meldet 'radio_stream_up', obwohl nichts
-mehr fliesst. Wiederholt sich bis das Budget erschoepft ist. Die Decoder-Prozesse der fehlgeschlagenen Laeufe werden
+Beobachtet (main 857ef60, Simulator): Die Pipeline geht auf 'failed', ihr Thread endet, der
+Ringpuffer ist
+geschlossen. Der Supervisor sieht 'failed', behandelt es wie eine Luecke und verbindet neu: Er
+startet einen neuen
+Decoder, ruft attach_decoder auf (ohne Wirkung, da kein Thread mehr liest) und meldet
+'radio_stream_up', obwohl nichts
+mehr fliesst. Wiederholt sich bis das Budget erschoepft ist. Die Decoder-Prozesse der
+fehlgeschlagenen Laeufe werden
 dabei NICHT beendet (pipeline.stop() stoppt nur den zuletzt angehaengten).
 
-Die Tests unten beschreiben das SOLL-Verhalten (Invarianten). KEP-013 ist behoben (Pipeline-Ende ist endgueltig, Supervisor gibt auf, Decoder werden gestoppt).
+Die Tests unten beschreiben das SOLL-Verhalten (Invarianten). KEP-013 ist behoben (Pipeline-Ende
+ist endgueltig, Supervisor gibt auf, Decoder werden gestoppt).
 Der Test 'voraussetzung' sichert, dass die Fehlereinspeisung die Pipeline wirklich beendet.
 """
 import time
@@ -17,7 +23,9 @@ from test_radio_supervisor import FakeDec, build, until
 from kefplayer.radio_supervisor import ReconnectBudget
 
 class _BoomRead(FakeDec):
-    """Decoder, dessen read() beim zweiten Aufruf eine Ausnahme wirft (Fehler im Pipeline-Thread)."""
+    """Decoder, dessen read() beim zweiten Aufruf eine Ausnahme wirft (Fehler im
+    Pipeline-Thread).
+    """
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
@@ -81,19 +89,25 @@ def test_kein_stream_up_bei_toter_pipeline(mode):
 
 @pytest.mark.parametrize("mode", ["dsp", "read"])
 def test_keine_weiteren_verbindungsversuche_bei_toter_pipeline(mode):
-    """I5: Gate und Decoder-Start laufen nicht weiter, wenn niemand mehr liest (Budget wird nicht verbrannt)."""
+    """I5: Gate und Decoder-Start laufen nicht weiter, wenn niemand mehr liest (Budget wird nicht
+    verbrannt).
+    """
     pipe, sup, events, made, gate_calls = _setup(mode)
     try:
         assert until(lambda: pipe.stats().state == "failed", 5)
         time.sleep(1.0)
-        assert len(made) == 1 and len(gate_calls) == 1, f"{len(made)} Decoder, {len(gate_calls)} Pruefungen"
+        assert len(made) == 1 and len(gate_calls) == 1, (
+            f"{len(made)} Decoder, {len(gate_calls)} Pruefungen"
+        )
     finally:
         _finish(pipe, sup)
 
 
 @pytest.mark.parametrize("mode", ["dsp", "read"])
 def test_kein_decoder_leck(mode):
-    """I2/I3: Nach Stopp sind ALLE gestarteten Decoder beendet (sonst bleiben ffmpeg-Prozesse uebrig)."""
+    """I2/I3: Nach Stopp sind ALLE gestarteten Decoder beendet (sonst bleiben ffmpeg-Prozesse
+    uebrig).
+    """
     pipe, sup, events, made, gate_calls = _setup(mode)
     try:
         assert until(lambda: pipe.stats().state == "failed", 5)
@@ -105,7 +119,8 @@ def test_kein_decoder_leck(mode):
 
 @pytest.mark.parametrize("mode", ["dsp", "read"])
 def test_entweder_erholung_oder_klares_ende(mode):
-    """I4: Entweder liest die Pipeline wieder (state streaming) oder der Supervisor beendet mit klarer Kategorie.
+    """I4: Entweder liest die Pipeline wieder (state streaming) oder der Supervisor beendet mit
+    klarer Kategorie.
     Verboten: Supervisor 'streaming'/'reconnecting', Pipeline tot."""
     pipe, sup, events, made, gate_calls = _setup(mode)
     try:
@@ -113,13 +128,19 @@ def test_entweder_erholung_oder_klares_ende(mode):
         time.sleep(1.0)
         s, p = sup.stats(), pipe.stats()
         recovered = p.state == "streaming" and pipe._thread.is_alive()
-        ended_clearly = s.state == "failed" and s.last_category not in (None, "stream_reconnect_exhausted")
-        assert recovered or ended_clearly, f"Supervisor={s.state}/{s.last_category}, Pipeline={p.state}"
+        ended_clearly = s.state == "failed" and s.last_category not in (
+            None,
+            "stream_reconnect_exhausted",
+        )
+        assert recovered or ended_clearly, (
+            f"Supervisor={s.state}/{s.last_category}, Pipeline={p.state}"
+        )
     finally:
         _finish(pipe, sup)
 
 
-# ---- Beleg mit ECHTEN Prozessen (fake_decoder.py als ffmpeg-Ersatz): bleiben Decoder-Prozesse zurueck? ----
+# ---- Beleg mit ECHTEN Prozessen (fake_decoder.py als ffmpeg-Ersatz): bleiben Decoder-Prozesse
+# zurueck? ----
 
 def test_keine_prozesse_bleiben_zurueck_echte_decoder():
     """I2/I3 mit echten Subprozessen. Zeigt, dass das Leck mehr ist als ein Flag im Simulator:
@@ -157,7 +178,9 @@ def test_keine_prozesse_bleiben_zurueck_echte_decoder():
         pipe.stop()
         time.sleep(0.3)
         alive = [d._proc.pid for d in made if d._proc.poll() is None]
-        assert not alive, f"{len(alive)} von {len(made)} benutzten Decoder-Prozessen laufen weiter: {alive}"
+        assert not alive, (
+            f"{len(alive)} von {len(made)} benutzten Decoder-Prozessen laufen weiter: {alive}"
+        )
     finally:
         for d in decs:
             d.stop(0.3)

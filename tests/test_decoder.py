@@ -17,8 +17,18 @@ URL = "https://geheim.example.invalid:8443/pfad/TOKEN123?key=SECRET"
 
 
 def info(mode, **kw):
-    return FfmpegInfo(path=sys.executable, version="fake", sha256="0" * 64,
-                      argv_prefix=(sys.executable, FAKE, "--mode", mode, *[x for k, v in kw.items() for x in (f"--{k}", str(v))]))
+    return FfmpegInfo(
+        path=sys.executable,
+        version="fake",
+        sha256="0" * 64,
+        argv_prefix=(
+            sys.executable,
+            FAKE,
+            "--mode",
+            mode,
+            *[x for k, v in kw.items() for x in (f"--{k}", str(v))],
+        ),
+    )
 
 
 def _fake_run(stdout, rc=0):
@@ -55,7 +65,11 @@ def test_pin_passt_und_version_wird_gelesen(tmp_path):
     f = tmp_path / "ff"
     f.write_bytes(b"abc")
     d = hashlib.sha256(b"abc").hexdigest()
-    got = check_ffmpeg(str(f), pin_sha256=d.upper(), runner=_fake_run("ffmpeg version 7.1 Copyright\nweitere Zeile\n"))
+    got = check_ffmpeg(
+        str(f),
+        pin_sha256=d.upper(),
+        runner=_fake_run("ffmpeg version 7.1 Copyright\nweitere Zeile\n"),
+    )
     assert got.sha256 == d and got.version.startswith("ffmpeg version 7.1") and got.path == str(f)
 
 
@@ -139,7 +153,9 @@ def test_fehler_exitcode_und_stderr_ohne_url():
 
 def test_stderr_flut_blockiert_nicht_und_ist_begrenzt():
     with Decoder(info("flood"), URL) as d:
-        wd = threading.Timer(15, d.stop)  # Notbremse: ohne Drain-Thread wuerde der Test sonst haengen
+        wd = threading.Timer(
+            15, d.stop
+        )  # Notbremse: ohne Drain-Thread wuerde der Test sonst haengen
         wd.start()
         t0 = time.time()
         got = d.read(8)

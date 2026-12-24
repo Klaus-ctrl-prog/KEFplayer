@@ -14,9 +14,12 @@ def _noise(n=20000, ch=2, seed=1):
 
 def _profile():
     return Profile(
-        name="t", preamp_db=None,
+        name="t",
+        preamp_db=None,
         filters=[Filter("peq", 2000, -2.0, 2.0), Filter("lowshelf", 120, 3.0, 0.7)],
-        channels={1: ChannelSpec(gain_db=-1.0, delay_ms=0.5, filters=[Filter("peq", 800, -1.5, 3.0)])},
+        channels={
+            1: ChannelSpec(gain_db=-1.0, delay_ms=0.5, filters=[Filter("peq", 800, -1.5, 3.0)])
+        },
     )
 
 
@@ -82,7 +85,11 @@ def test_falsche_form_und_kanalzahl():
 
 
 def test_manueller_preamp_warnung_und_ueberzaehliger_kanal():
-    p = Profile(preamp_db=6.0, filters=[Filter("peq", 2000, 3.0, 2.0)], channels={5: ChannelSpec(gain_db=-1.0)})
+    p = Profile(
+        preamp_db=6.0,
+        filters=[Filter("peq", 2000, 3.0, 2.0)],
+        channels={5: ChannelSpec(gain_db=-1.0)},
+    )
     sp = StreamingProfile(p, FS, 2)
     assert any("Clipping moeglich" in w for w in sp.warnings)
     assert any("Kanal 5" in w for w in sp.warnings)

@@ -1,4 +1,6 @@
-"""Bausteine fuer HLS-Tests: Segmentbau (ADTS, MPEG-TS, fMP4) und ein Fake-HLS-Server (lokal, kein Internet)."""
+"""Bausteine fuer HLS-Tests: Segmentbau (ADTS, MPEG-TS, fMP4) und ein Fake-HLS-Server (lokal,
+kein Internet).
+"""
 import http.server
 import struct
 import threading
@@ -31,15 +33,23 @@ def _psi(pid, section):
 
 
 def ts_segment(es, stream_type=0x0F, apid=0x101):
-    pat = bytes([0x00, 0xB0, 13, 0, 1, 0xC1, 0, 0]) + struct.pack(">HH", 1, 0xE000 | 0x1000) + b"\0\0\0\0"
+    pat = (
+        bytes([0x00, 0xB0, 13, 0, 1, 0xC1, 0, 0])
+        + struct.pack(">HH", 1, 0xE000 | 0x1000)
+        + b"\0\0\0\0"
+    )
     pmt_body = struct.pack(">HBBBH", 1, 0xC1, 0, 0, 0xE000 | apid) + struct.pack(">H", 0xF000)
     pmt_body += bytes([stream_type]) + struct.pack(">HH", 0xE000 | apid, 0xF000)
-    pmt = bytes([0x02, 0xB0 | ((len(pmt_body) + 4) >> 8), (len(pmt_body) + 4) & 0xFF]) + pmt_body + b"\0\0\0\0"
+    pmt = (
+        bytes([0x02, 0xB0 | ((len(pmt_body) + 4) >> 8), (len(pmt_body) + 4) & 0xFF])
+        + pmt_body
+        + b"\0\0\0\0"
+    )
     out = [_psi(0, pat), _psi(0x1000, pmt)]
     pes = b"\x00\x00\x01\xc0\x00\x00\x80\x00\x00" + es
     cc = 0
     for i in range(0, len(pes), 184):
-        chunk = pes[i:i + 184]
+        chunk = pes[i : i + 184]
         out.append(_ts_packet(apid, chunk, i == 0, cc))
         cc += 1
     return b"".join(out)
@@ -55,11 +65,25 @@ def mp4_init(codec="aac", oti=0x40, aot=2, sr=SR):
     else:
         asc = bytes([(aot << 3) | 4 >> 1, 0x10])
         dec_specific = bytes([0x05, len(asc)]) + asc
-        dcd = bytes([0x04, 13 + len(dec_specific), oti, 0x15]) + bytes(3) + bytes(4) + bytes(4) + dec_specific
+        dcd = (
+            bytes([0x04, 13 + len(dec_specific), oti, 0x15])
+            + bytes(3)
+            + bytes(4)
+            + bytes(4)
+            + dec_specific
+        )
         esd = bytes([0x03, 3 + len(dcd), 0, 0, 0]) + dcd
         esds = _box(b"esds", bytes(4) + esd)
-        entry = _box(b"mp4a", bytes(6) + struct.pack(">H", 1) + bytes(8) + struct.pack(">HH", 2, 16) + bytes(4)
-                     + struct.pack(">I", sr << 16) + esds)
+        entry = _box(
+            b"mp4a",
+            bytes(6)
+            + struct.pack(">H", 1)
+            + bytes(8)
+            + struct.pack(">HH", 2, 16)
+            + bytes(4)
+            + struct.pack(">I", sr << 16)
+            + esds,
+        )
     return _box(b"ftyp", b"iso6" + bytes(8)) + _box(b"moov", _box(b"stsd", bytes(8) + entry))
 
 
@@ -69,7 +93,13 @@ def mp4_segment(kbps, seconds):
 
 
 def media_playlist(names, dur=6.0, map_name=None, extra=""):
-    lines = ["#EXTM3U", "#EXT-X-VERSION:3", f"#EXT-X-TARGETDURATION:{int(dur) + 1}", "#EXT-X-MEDIA-SEQUENCE:7", extra]
+    lines = [
+        "#EXTM3U",
+        "#EXT-X-VERSION:3",
+        f"#EXT-X-TARGETDURATION:{int(dur) + 1}",
+        "#EXT-X-MEDIA-SEQUENCE:7",
+        extra,
+    ]
     if map_name:
         lines.append(f'#EXT-X-MAP:URI="{map_name}"')
     for n in names:
@@ -113,7 +143,8 @@ class FakeHls:
                 self.send_header("Content-Length", str(len(r[1])))
                 self.end_headers()
                 try:
-                    # in kleinen Stuecken senden: ein einzelnes grosses Senden stockt auf Windows-Loopback gelegentlich
+                    # in kleinen Stuecken senden: ein einzelnes grosses Senden stockt auf
+                    # Windows-Loopback gelegentlich
                     for i in range(0, len(r[1]), 16384):
                         self.wfile.write(r[1][i:i + 16384])
                 except OSError:
@@ -122,7 +153,9 @@ class FakeHls:
         self._httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         self._httpd.daemon_threads = True
         self.port = self._httpd.server_address[1]
-        self._thread = threading.Thread(target=self._httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        self._thread = threading.Thread(
+            target=self._httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
+        )
 
     def url(self, path="/live/master.m3u8"):
         return f"http://127.0.0.1:{self.port}{path}?token=GEHEIM123"
@@ -139,8 +172,11 @@ class FakeHls:
 MPEGURL = "application/vnd.apple.mpegurl"
 
 
-def standard_routes(kbps_by_variant, container="ts", labels=None, codecs="mp4a.40.2", seconds=6.0, nseg=3):
-    """Master + je Variante eine Medien-Playlist mit nseg Segmenten. kbps_by_variant: {name: tatsaechliche kbps}.
+def standard_routes(
+    kbps_by_variant, container="ts", labels=None, codecs="mp4a.40.2", seconds=6.0, nseg=3
+):
+    """Master + je Variante eine Medien-Playlist mit nseg Segmenten. kbps_by_variant: {name:
+    tatsaechliche kbps}.
     labels: {name: deklarierte Bandbreite in bit/s} (Standard: tatsaechlich * 1100)."""
     routes = {}
     variants = []
@@ -154,7 +190,12 @@ def standard_routes(kbps_by_variant, container="ts", labels=None, codecs="mp4a.4
             routes[f"/live/{n}"] = ("video/mp2t" if container == "ts" else "audio/mp4", body)
         if container != "ts":
             routes[f"/live/{name}_init.mp4"] = ("audio/mp4", mp4_init())
-        routes[f"/live/{name}.m3u8"] = (MPEGURL, media_playlist(names, seconds, f"{name}_init.mp4" if container != "ts" else None).encode())
+        routes[f"/live/{name}.m3u8"] = (
+            MPEGURL,
+            media_playlist(
+                names, seconds, f"{name}_init.mp4" if container != "ts" else None
+            ).encode(),
+        )
         bw = (labels or {}).get(name, int(kbps * 1100))
         variants.append((f"{name}.m3u8", bw, codecs))
     routes["/live/master.m3u8"] = (MPEGURL, master_playlist(variants).encode())

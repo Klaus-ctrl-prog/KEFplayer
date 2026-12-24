@@ -17,7 +17,8 @@ from pathlib import Path
 UA = "kefplayer-radio"
 CONNECT_TIMEOUT_S = 10.0
 
-# Zugelassene Inhaltstypen (E-6, Stand 18.11.2026): nur AAC und FLAC. Die Bitrate wird in quality.py geprueft.
+# Zugelassene Inhaltstypen (E-6, Stand 18.11.2026): nur AAC und FLAC. Die Bitrate wird in
+# quality.py geprueft.
 ALLOWED_MIMES = {
     "audio/aac": ".aac",
     "audio/aacp": ".aac",
@@ -26,7 +27,12 @@ ALLOWED_MIMES = {
     "audio/flac": ".flac",
     "audio/x-flac": ".flac",
 }
-HLS_MIMES = {"application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl", "audio/x-mpegurl"}
+HLS_MIMES = {
+    "application/vnd.apple.mpegurl",
+    "application/x-mpegurl",
+    "audio/mpegurl",
+    "audio/x-mpegurl",
+}
 # Ausdruecklich abgelehnt (Richtlinie, kein technischer Fehler).
 REJECTED_MIMES = {"audio/mpeg", "audio/mp3", "audio/x-mpeg", "audio/mpeg3", "audio/x-mp3"}
 
@@ -61,7 +67,9 @@ def validate_url(url: str) -> str:
 
 
 def mask_url(url: str) -> str:
-    """Fuer Logs, Status und Meldungen: nur Schema, Host und Port. Pfad und Query koennen Token enthalten."""
+    """Fuer Logs, Status und Meldungen: nur Schema, Host und Port. Pfad und Query koennen Token
+    enthalten.
+    """
     try:
         parts = urllib.parse.urlsplit(url)
         host = parts.hostname or "?"
@@ -81,17 +89,27 @@ def check_codec(content_type: str | None) -> tuple[str, str]:
     """Gibt (mime, endung) zurueck oder wirft RadioError(stream_format_unsupported)."""
     mime = normalize_mime(content_type)
     if mime in REJECTED_MIMES:
-        raise RadioError("stream_format_unsupported",
-                         f"{mime}: MP3 ist ausgeschlossen (nur AAC ab 128 kbit/s und FLAC).")
+        raise RadioError(
+            "stream_format_unsupported",
+            f"{mime}: MP3 ist ausgeschlossen (nur AAC ab 128 kbit/s und FLAC).",
+        )
     if mime in HLS_MIMES:
-        raise RadioError("stream_format_unsupported", "HLS/Playlist: nur ueber die ffmpeg-Stufe (E1b) abspielbar, E1 kann kein HLS.")
+        raise RadioError(
+            "stream_format_unsupported",
+            "HLS/Playlist: nur ueber die ffmpeg-Stufe (E1b) abspielbar, E1 kann kein HLS.",
+        )
     if mime not in ALLOWED_MIMES:
-        raise RadioError("stream_format_unsupported", f"Inhaltstyp nicht zugelassen oder unbekannt: {mime or '(keiner)'}.")
+        raise RadioError(
+            "stream_format_unsupported",
+            f"Inhaltstyp nicht zugelassen oder unbekannt: {mime or '(keiner)'}.",
+        )
     return mime, ALLOWED_MIMES[mime]
 
 
 class _SafeRedirect(urllib.request.HTTPRedirectHandler):
-    """Weiterleitungen nur auf http/https ohne Zugangsdaten und nie von https auf http (urllib erlaubt sonst auch ftp)."""
+    """Weiterleitungen nur auf http/https ohne Zugangsdaten und nie von https auf http (urllib
+    erlaubt sonst auch ftp).
+    """
 
     max_redirections = 5
 
@@ -100,21 +118,31 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         try:
             target = validate_url(target)
         except RadioError:
-            raise RadioError("stream_url_invalid",
-                             f"Weiterleitung auf unzulaessiges Ziel abgelehnt ({mask_url(req.full_url)}).") from None
-        if urllib.parse.urlsplit(req.full_url).scheme == "https" and urllib.parse.urlsplit(target).scheme != "https":
-            raise RadioError("stream_url_invalid",
-                             f"Weiterleitung von https auf http abgelehnt ({mask_url(req.full_url)}).")
+            raise RadioError(
+                "stream_url_invalid",
+                f"Weiterleitung auf unzulaessiges Ziel abgelehnt ({mask_url(req.full_url)}).",
+            ) from None
+        if (
+            urllib.parse.urlsplit(req.full_url).scheme == "https"
+            and urllib.parse.urlsplit(target).scheme != "https"
+        ):
+            raise RadioError(
+                "stream_url_invalid",
+                f"Weiterleitung von https auf http abgelehnt ({mask_url(req.full_url)}).",
+            )
         return super().redirect_request(req, fp, code, msg, headers, target)
 
 
 _OPENER = urllib.request.build_opener(_SafeRedirect)
 
 
-def open_stream(url: str, timeout: float = CONNECT_TIMEOUT_S, *, byte_range: tuple[int, int] | None = None):
+def open_stream(
+    url: str, timeout: float = CONNECT_TIMEOUT_S, *, byte_range: tuple[int, int] | None = None
+):
     """Quelle oeffnen. Es werden bewusst keine ICY-Metadaten angefordert.
 
-    ``byte_range`` = (Offset, Laenge): sendet einen HTTP-Range-Header (nur HLS-Segmente mit EXT-X-BYTERANGE); dann sind
+    ``byte_range`` = (Offset, Laenge): sendet einen HTTP-Range-Header (nur HLS-Segmente mit
+    EXT-X-BYTERANGE); dann sind
     200 (Server ignoriert Range) und 206 zulaessig, der Aufrufer prueft den Inhalt.
     """
     headers = {"User-Agent": UA, "Accept": "*/*"}
@@ -123,15 +151,24 @@ def open_stream(url: str, timeout: float = CONNECT_TIMEOUT_S, *, byte_range: tup
         headers["Range"] = f"bytes={off}-{off + length - 1}"
     req = urllib.request.Request(url, headers=headers)
     try:
-        resp = _OPENER.open(req, timeout=timeout)  # Schema vorher auf http/https geprueft, Weiterleitungen werden ebenso geprueft
+        resp = _OPENER.open(
+            req, timeout=timeout
+        )  # Schema vorher auf http/https geprueft, Weiterleitungen werden ebenso geprueft
     except RadioError:
         raise
     except urllib.error.HTTPError as e:
-        raise RadioError("stream_http_error", f"HTTP {e.code} vom Sender ({mask_url(url)}).") from None
+        raise RadioError(
+            "stream_http_error", f"HTTP {e.code} vom Sender ({mask_url(url)})."
+        ) from None
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise RadioError("stream_unreachable", f"Sender nicht erreichbar ({mask_url(url)}): {type(e).__name__}.") from None
+        raise RadioError(
+            "stream_unreachable", f"Sender nicht erreichbar ({mask_url(url)}): {type(e).__name__}."
+        ) from None
     except Exception as e:  # noqa: BLE001 - z. B. http.client.BadStatusLine bei "ICY 200 OK"
-        raise RadioError("stream_unreachable", f"Sender antwortet unerwartet ({mask_url(url)}): {type(e).__name__}.") from None
+        raise RadioError(
+            "stream_unreachable",
+            f"Sender antwortet unerwartet ({mask_url(url)}): {type(e).__name__}.",
+        ) from None
     status = getattr(resp, "status", 200)
     if status != 200 and not (byte_range is not None and status == 206):
         resp.close()
@@ -144,13 +181,16 @@ class StreamInfo:
     url: str
     mime: str
     ext: str
-    hls_master: str | None = None   # nur HLS (E1b): URL der Master-Playlist; ``url`` ist dann die gewaehlte Variante
+    hls_master: str | None = (
+        None  # nur HLS (E1b): URL der Master-Playlist; ``url`` ist dann die gewaehlte Variante
+    )
 
 
 def probe(url: str, timeout: float = CONNECT_TIMEOUT_S, allow_hls: bool = False) -> StreamInfo:
     """Einmal verbinden, Inhaltstyp pruefen, wieder schliessen. Es werden keine Audiodaten gelesen.
 
-    ``allow_hls`` (nur E1b mit ffmpeg): ein HLS-Inhaltstyp wird gemeldet statt abgelehnt; die Pruefung macht hls.py.
+    ``allow_hls`` (nur E1b mit ffmpeg): ein HLS-Inhaltstyp wird gemeldet statt abgelehnt; die
+    Pruefung macht hls.py.
     """
     url = validate_url(url)
     resp = open_stream(url, timeout)
@@ -164,16 +204,24 @@ def probe(url: str, timeout: float = CONNECT_TIMEOUT_S, allow_hls: bool = False)
 
 
 def load_favorites(path: str | Path) -> list[dict]:
-    """Favoritenliste: JSON-Liste von {"name": ..., "url": ...}. Ungueltige Eintraege fuehren zum Fehler."""
+    """Favoritenliste: JSON-Liste von {"name": ..., "url": ...}. Ungueltige Eintraege fuehren zum
+    Fehler.
+    """
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        raise RadioError("favorites_invalid", f"Favoritenliste nicht lesbar: {type(e).__name__}.") from None
+        raise RadioError(
+            "favorites_invalid", f"Favoritenliste nicht lesbar: {type(e).__name__}."
+        ) from None
     if not isinstance(data, list):
         raise RadioError("favorites_invalid", "Favoritenliste muss eine JSON-Liste sein.")
     out, seen = [], set()
     for i, item in enumerate(data):
-        if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not item["name"].strip():
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("name"), str)
+            or not item["name"].strip()
+        ):
             raise RadioError("favorites_invalid", f"Eintrag {i}: 'name' fehlt.")
         name = item["name"].strip()
         if name.lower() in seen:
@@ -188,13 +236,22 @@ def load_favorites(path: str | Path) -> list[dict]:
 
 
 def _check_favorite_field(i: int, key: str, value):
-    """F-10: strenge Typpruefung der optionalen Favoritenfelder (nie stillschweigend falsche Typen durchreichen).
+    """F-10: strenge Typpruefung der optionalen Favoritenfelder (nie stillschweigend falsche Typen
+    durchreichen).
     ``null`` bedeutet "nicht gesetzt" (so steht es in der Vorlage) und bleibt erlaubt."""
     if value is None:
         return None
     if key == "min_bitrate_kbps":
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 < value <= 100_000:
-            raise RadioError("favorites_invalid", f"Eintrag {i}: 'min_bitrate_kbps' muss eine endliche Zahl > 0 sein.")
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or not 0 < value <= 100_000
+        ):
+            raise RadioError(
+                "favorites_invalid",
+                f"Eintrag {i}: 'min_bitrate_kbps' muss eine endliche Zahl > 0 sein.",
+            )
     elif key in ("genre", "expected_codec", "status", "verified_at", "notes"):
         if not isinstance(value, str):
             raise RadioError("favorites_invalid", f"Eintrag {i}: '{key}' muss ein Text sein.")
@@ -208,12 +265,19 @@ def resolve_target(target: str, favorites_path: str | Path | None) -> tuple[str,
 
 
 def resolve_favorite(target: str, favorites_path: str | Path | None) -> dict:
-    """Wie resolve_target, aber mit allen Favoritenfeldern (name, url, expected_codec, min_bitrate_kbps, ...)."""
+    """Wie resolve_target, aber mit allen Favoritenfeldern (name, url, expected_codec,
+    min_bitrate_kbps, ...).
+    """
     if "://" in target or target.lower().startswith(("javascript:", "file:", "data:")):
-        url = validate_url(target)  # jedes Schema ausser http/https endet hier mit einem klaren Fehler
+        url = validate_url(
+            target
+        )  # jedes Schema ausser http/https endet hier mit einem klaren Fehler
         return {"name": urllib.parse.urlsplit(url).hostname or "radio", "url": url}
     if favorites_path is None:
-        raise RadioError("favorites_invalid", "Kein Favorit ohne --favorites DATEI; oder eine http(s)-URL angeben.")
+        raise RadioError(
+            "favorites_invalid",
+            "Kein Favorit ohne --favorites DATEI; oder eine http(s)-URL angeben.",
+        )
     for fav in load_favorites(favorites_path):
         if fav["name"].lower() == target.strip().lower():
             return fav
@@ -230,24 +294,40 @@ def is_placeholder(url: str) -> bool:
         return False
 
 
-def quality_gate(url: str, *, favorite: dict | None = None, ffprobe: str | None = None,
-                 warmup_s: float = 3.0, window_s: float = 10.0, strict_lc: bool = False, hls_ok: bool = False):
-    """Qualitaetspruefung vor der Wiedergabe (E-6). Gibt (StreamInfo, StreamReport, Verdict) zurueck.
+def quality_gate(
+    url: str,
+    *,
+    favorite: dict | None = None,
+    ffprobe: str | None = None,
+    warmup_s: float = 3.0,
+    window_s: float = 10.0,
+    strict_lc: bool = False,
+    hls_ok: bool = False,
+):
+    """Qualitaetspruefung vor der Wiedergabe (E-6). Gibt (StreamInfo, StreamReport, Verdict)
+    zurueck.
 
     Wirft RadioError bei Verbindungs-/Formatfehlern. Das Urteil kann ``rejected`` sein (kein Wurf).
-    ``hls_ok`` (nur mit ffmpeg-Stufe E1b): HLS (.m3u8) wird ueber hls.py geprueft; ``info.url`` ist dann die
+    ``hls_ok`` (nur mit ffmpeg-Stufe E1b): HLS (.m3u8) wird ueber hls.py geprueft; ``info.url`` ist
+    dann die
     gewaehlte Variante. Ohne ``hls_ok`` bleibt HLS abgelehnt.
     """
     from . import quality
 
     if hls_ok:
         from . import hls
+
         if hls.is_hls_url(url):
-            return hls.hls_gate(url, favorite=favorite, ffprobe=ffprobe, window_s=window_s, strict_lc=strict_lc)
+            return hls.hls_gate(
+                url, favorite=favorite, ffprobe=ffprobe, window_s=window_s, strict_lc=strict_lc
+            )
     info = probe(url, allow_hls=hls_ok)
     if hls_ok and info.mime in HLS_MIMES:
         from . import hls
-        return hls.hls_gate(info.url, favorite=favorite, ffprobe=ffprobe, window_s=window_s, strict_lc=strict_lc)
+
+        return hls.hls_gate(
+            info.url, favorite=favorite, ffprobe=ffprobe, window_s=window_s, strict_lc=strict_lc
+        )
     fav = favorite or {}
     floor = quality.effective_floor(fav.get("min_bitrate_kbps"))
     rep = quality.native_probe(lambda: open_stream(info.url), warmup_s=warmup_s, window_s=window_s)
@@ -255,8 +335,15 @@ def quality_gate(url: str, *, favorite: dict | None = None, ffprobe: str | None 
         rep = quality.merge(rep, quality.ffprobe_probe(info.url, [ffprobe]))
     verdict = quality.evaluate(rep, floor_kbps=floor, strict_lc=strict_lc)
     exp = fav.get("expected_codec")
-    exp = exp.lower() if isinstance(exp, str) else ""  # F-10: auch bei direkt uebergebenen Favoriten kein AttributeError
+    exp = (
+        exp.lower() if isinstance(exp, str) else ""
+    )  # F-10: auch bei direkt uebergebenen Favoriten kein AttributeError
     if verdict.ok and exp and exp != rep.codec:
-        verdict = quality.Verdict("rejected", "stream_format_unsupported",
-                                  [f"Erwarteter Codec '{exp}', erkannt '{rep.codec}'."], verdict.effective_kbps, verdict.flags)
+        verdict = quality.Verdict(
+            "rejected",
+            "stream_format_unsupported",
+            [f"Erwarteter Codec '{exp}', erkannt '{rep.codec}'."],
+            verdict.effective_kbps,
+            verdict.flags,
+        )
     return info, rep, verdict

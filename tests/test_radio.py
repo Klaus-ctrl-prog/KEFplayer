@@ -1,4 +1,6 @@
-"""E1 Radio: URL-Pruefung, Maskierung, Codec-Richtlinie, Favoriten, Probe (nur lokaler Fake-Sender)."""
+"""E1 Radio: URL-Pruefung, Maskierung, Codec-Richtlinie, Favoriten, Probe (nur lokaler
+Fake-Sender).
+"""
 import json
 
 import pytest
@@ -35,22 +37,43 @@ def test_mask_url_never_raises():
     assert isinstance(radio.mask_url(None), str)
 
 
-@pytest.mark.parametrize("ct,ext", [("audio/aac", ".aac"), ("AUDIO/AACP; charset=x", ".aac"),
-                                    ("audio/flac", ".flac"), ("audio/mp4", ".m4a")])
+@pytest.mark.parametrize(
+    "ct,ext",
+    [
+        ("audio/aac", ".aac"),
+        ("AUDIO/AACP; charset=x", ".aac"),
+        ("audio/flac", ".flac"),
+        ("audio/mp4", ".m4a"),
+    ],
+)
 def test_allowed_codecs(ct, ext):
     assert radio.check_codec(ct)[1] == ext
 
 
-@pytest.mark.parametrize("ct", ["audio/mpeg", "audio/MPEG; x=1", "audio/mp3", "audio/x-mpeg", "audio/mpeg3"])
+@pytest.mark.parametrize(
+    "ct", ["audio/mpeg", "audio/MPEG; x=1", "audio/mp3", "audio/x-mpeg", "audio/mpeg3"]
+)
 def test_mp3_is_rejected_by_policy(ct):
     with pytest.raises(radio.RadioError) as e:
         radio.check_codec(ct)
     assert e.value.category == "stream_format_unsupported" and "MP3" in str(e.value)
 
 
-@pytest.mark.parametrize("ct", [None, "", "text/html", "audio/x-unknown", "video/mp4",
-                                "audio/ogg", "application/ogg", "audio/opus",  # E-6: nur AAC und FLAC
-                                "application/vnd.apple.mpegurl", "audio/x-mpegurl"])
+@pytest.mark.parametrize(
+    "ct",
+    [
+        None,
+        "",
+        "text/html",
+        "audio/x-unknown",
+        "video/mp4",
+        "audio/ogg",
+        "application/ogg",
+        "audio/opus",  # E-6: nur AAC und FLAC
+        "application/vnd.apple.mpegurl",
+        "audio/x-mpegurl",
+    ],
+)
 def test_unknown_or_missing_content_type_rejected(ct):
     with pytest.raises(radio.RadioError) as e:
         radio.check_codec(ct)
@@ -84,11 +107,17 @@ def test_probe_http_error_and_masked_message():
 def test_probe_unreachable_masked():
     with pytest.raises(radio.RadioError) as e:
         radio.probe("http://127.0.0.1:9/geheim/pfad?key=ABC", timeout=1.0)
-    assert e.value.category == "stream_unreachable" and "ABC" not in str(e.value) and "geheim" not in str(e.value)
+    assert (
+        e.value.category == "stream_unreachable"
+        and "ABC" not in str(e.value)
+        and "geheim" not in str(e.value)
+    )
 
 
 def test_open_stream_bad_status_line_is_unreachable():
-    """Shoutcast v1 antwortet mit 'ICY 200 OK': urllib scheitert, das ist ein klarer Fehler und kein Absturz."""
+    """Shoutcast v1 antwortet mit 'ICY 200 OK': urllib scheitert, das ist ein klarer Fehler und
+    kein Absturz.
+    """
     import socket
     import threading
     srv = socket.socket()
@@ -119,11 +148,19 @@ def test_favorites_roundtrip_and_resolution(tmp_path):
     assert radio.resolve_target("http://c.de/x", None)[1] == "http://c.de/x"
 
 
-@pytest.mark.parametrize("content", [
-    "kein json", "{}", "[1]", '[{"url": "http://a.de"}]', '[{"name": " ", "url": "http://a.de"}]',
-    '[{"name": "A", "url": "ftp://a.de"}]', '[{"name": "A", "url": "http://a.de"}, {"name": "a", "url": "http://b.de"}]',
-    '[{"name": "A", "url": "http://u:p@a.de"}]',
-])
+@pytest.mark.parametrize(
+    "content",
+    [
+        "kein json",
+        "{}",
+        "[1]",
+        '[{"url": "http://a.de"}]',
+        '[{"name": " ", "url": "http://a.de"}]',
+        '[{"name": "A", "url": "ftp://a.de"}]',
+        '[{"name": "A", "url": "http://a.de"}, {"name": "a", "url": "http://b.de"}]',
+        '[{"name": "A", "url": "http://u:p@a.de"}]',
+    ],
+)
 def test_invalid_favorites_rejected(tmp_path, content):
     f = tmp_path / "fav.json"
     f.write_text(content, encoding="utf-8")

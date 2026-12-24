@@ -32,9 +32,13 @@ def test_f01_start_callback_wirft_registrierung_wird_entfernt_titel(rig, tone_fa
     assert server.entries == {}
 
 
-def test_f01_didl_erzeugung_scheitert_registrierung_wird_entfernt_titel(rig, tone_factory, monkeypatch):
+def test_f01_didl_erzeugung_scheitert_registrierung_wird_entfernt_titel(
+    rig, tone_factory, monkeypatch
+):
     mock, server, player = rig()
-    monkeypatch.setattr(upnp, "build_didl", lambda *a, **k: (_ for _ in ()).throw(ValueError("DIDL kaputt")))
+    monkeypatch.setattr(
+        upnp, "build_didl", lambda *a, **k: (_ for _ in ()).throw(ValueError("DIDL kaputt"))
+    )
     a = tone_factory("a", seconds=0.5)
     with pytest.raises(ValueError, match="DIDL kaputt"):
         player.play_queue([a])
@@ -52,7 +56,9 @@ def test_f01_start_callback_wirft_registrierung_wird_entfernt_stream(rig):
 
 def test_f01_didl_erzeugung_scheitert_registrierung_wird_entfernt_stream(rig, monkeypatch):
     mock, server, player = rig()
-    monkeypatch.setattr(upnp, "build_didl", lambda *a, **k: (_ for _ in ()).throw(ValueError("DIDL kaputt")))
+    monkeypatch.setattr(
+        upnp, "build_didl", lambda *a, **k: (_ for _ in ()).throw(ValueError("DIDL kaputt"))
+    )
     with pytest.raises(ValueError):
         player.play_stream(lambda: Src(), "audio/mpeg", ".mp3", "Sender", "http://x:1")
     assert server.streams == {}
@@ -88,7 +94,9 @@ def test_f14_quelle_beendet_renderer_bleibt_playing_endet_in_frist(rig, monkeypa
     monkeypatch.setattr(player_mod, "EOF_GRACE_S", 0.4)
     stops = _sticky(player, monkeypatch)
     t0 = time.monotonic()
-    res = player.play_stream(lambda: Src(), "audio/mpeg", ".mp3", "Sender", "http://x:1", source_done=lambda: True)
+    res = player.play_stream(
+        lambda: Src(), "audio/mpeg", ".mp3", "Sender", "http://x:1", source_done=lambda: True
+    )
     assert res["end_reason"] == "source_ended"
     assert time.monotonic() - t0 < 5.0
     assert stops, "Renderer wurde nicht gestoppt"
@@ -100,7 +108,9 @@ def test_f14_ohne_quellenende_laeuft_der_stream_weiter_bis_stop(rig, monkeypatch
     monkeypatch.setattr(player_mod, "EOF_GRACE_S", 0.2)
     _sticky(player, monkeypatch)
     threading.Timer(1.0, player.stop).start()
-    res = player.play_stream(lambda: Src(), "audio/mpeg", ".mp3", "Sender", "http://x:1", source_done=lambda: False)
+    res = player.play_stream(
+        lambda: Src(), "audio/mpeg", ".mp3", "Sender", "http://x:1", source_done=lambda: False
+    )
     assert res["end_reason"] == "stopped"
 
 
@@ -109,8 +119,14 @@ def test_f14_quellenende_nur_voruebergehend_kein_abbruch(rig, monkeypatch):
     monkeypatch.setattr(player_mod, "EOF_GRACE_S", 0.6)
     _sticky(player, monkeypatch)
     t0 = time.monotonic()
+
     def flag():
-        return time.monotonic() - t0 > 0.5 and time.monotonic() - t0 < 0.9  # kurzes "Ende", dann wieder Daten
+        return (
+            time.monotonic() - t0 > 0.5 and time.monotonic() - t0 < 0.9
+        )  # kurzes "Ende", dann wieder Daten
+
     threading.Timer(1.8, player.stop).start()
-    res = player.play_stream(lambda: Src(), "audio/mpeg", ".mp3", "Sender", "http://x:1", source_done=flag)
+    res = player.play_stream(
+        lambda: Src(), "audio/mpeg", ".mp3", "Sender", "http://x:1", source_done=flag
+    )
     assert res["end_reason"] == "stopped"

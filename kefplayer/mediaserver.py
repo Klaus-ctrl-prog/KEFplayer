@@ -1,4 +1,6 @@
-"""HTTP-Medienserver fuer den Renderer: nur registrierte Dateien, Range-Unterstuetzung, Anfrageprotokoll."""
+"""HTTP-Medienserver fuer den Renderer: nur registrierte Dateien, Range-Unterstuetzung,
+Anfrageprotokoll.
+"""
 
 from __future__ import annotations
 
@@ -19,11 +21,21 @@ from .upnp import DLNA_FEATURES, DLNA_FEATURES_LIVE
 
 
 HANDLER_JOIN_S = 2.0  # Obergrenze, die stop() auf laufende Handler wartet
-REQUEST_TIMEOUT_S = 15.0  # Frist fuer das Einlesen einer Anfrage (Zeile + Header); danach ohne Frist (Streaming/Range-Antworten)
-REQUEST_TOTAL_S = 30.0  # Gesamtfrist bis die Anfrage (Zeile + Header) vollstaendig ist; gegen Tropf-Clients. Obergrenze fuer das Freiwerden ~ TOTAL + TIMEOUT_S
-MAX_LOG_PER_TOKEN = 100  # F-16: Anfrageprotokoll je Token begrenzt (aelteste Eintraege fallen heraus); Arbeitswert
-MAX_LOG_TOKENS = 128     # F-16: hoechstens so viele Tokens im Protokoll (aelteste unregistrierte fallen heraus); Arbeitswert
-MAX_HANDLERS = 64  # gleichzeitig laufende Handler; darueber wird mit 503 abgewiesen (Arbeitswert, nicht aus Messungen)
+# Frist fuer das Einlesen einer Anfrage (Zeile + Header); danach ohne Frist
+# (Streaming/Range-Antworten)
+REQUEST_TIMEOUT_S = 15.0
+# Gesamtfrist bis die Anfrage (Zeile + Header) vollstaendig ist; gegen Tropf-Clients. Obergrenze
+# fuer das Freiwerden ~ TOTAL + TIMEOUT_S
+REQUEST_TOTAL_S = 30.0
+MAX_LOG_PER_TOKEN = (
+    100  # F-16: Anfrageprotokoll je Token begrenzt (aelteste Eintraege fallen heraus); Arbeitswert
+)
+# F-16: hoechstens so viele Tokens im Protokoll (aelteste unregistrierte fallen heraus);
+# Arbeitswert
+MAX_LOG_TOKENS = 128
+# gleichzeitig laufende Handler; darueber wird mit 503 abgewiesen (Arbeitswert, nicht aus
+# Messungen)
+MAX_HANDLERS = 64
 # Wie bei der Status-API, hier ohne Hilfs-Threads in der Annahmeschleife.
 MAX_LINGERING = 8
 REJECT_LINGER_S = 2.0
@@ -35,9 +47,11 @@ class RangeNotSatisfiable(Exception):
 
 
 def parse_range(header: str | None, size: int) -> tuple[int, int] | None:
-    """Einzelner Byte-Bereich -> (start, ende) inklusiv. None = Header ignorieren (ganze Datei senden).
+    """Einzelner Byte-Bereich -> (start, ende) inklusiv. None = Header ignorieren (ganze Datei
+    senden).
 
-    Mehrfachbereiche, fremde Einheiten und ungueltige Angaben werden ignoriert (RFC 7233 erlaubt das).
+    Mehrfachbereiche, fremde Einheiten und ungueltige Angaben werden ignoriert (RFC 7233 erlaubt
+    das).
     """
     if not header:
         return None
@@ -94,13 +108,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def handle_one_request(self):
-        # Anfrage einlesen nur mit Frist (unvollstaendige/langsame Clients), Antworten ohne (Renderer darf pausieren)
+        # Anfrage einlesen nur mit Frist (unvollstaendige/langsame Clients), Antworten ohne
+        # (Renderer darf pausieren)
         try:
             self.connection.settimeout(REQUEST_TIMEOUT_S)
         except OSError:
             self.close_connection = True
             return
-        # Gesamtfrist: Tropf-Clients (1 Byte pro Intervall) umgehen die Frist je recv(); der Timer trennt sie
+        # Gesamtfrist: Tropf-Clients (1 Byte pro Intervall) umgehen die Frist je recv(); der Timer
+        # trennt sie
         self._req_lock = threading.Lock()
         self._req_done = False
         timer = threading.Timer(REQUEST_TOTAL_S, self._abort_incomplete)
@@ -125,7 +141,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             if self._req_done:
                 return
             try:
-                self.connection.settimeout(0.01)  # portabel: der naechste recv() laeuft sofort ab (Windows weckt ein blockiertes recv per shutdown nicht sicher)
+                self.connection.settimeout(
+                    0.01
+                # portabel: der naechste recv() laeuft sofort ab (Windows weckt ein blockiertes
+                # recv per shutdown nicht sicher)
+                )
                 self.connection.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
@@ -153,11 +173,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         return None, None
 
     def _serve_stream(self, entry, token: str, head: bool) -> None:
-        """Live-Stream: keine Laenge, kein Seek; die Antwort endet mit dem Schliessen der Verbindung."""
+        """Live-Stream: keine Laenge, kein Seek; die Antwort endet mit dem Schliessen der
+        Verbindung.
+        """
         media = self.server.media
         status, sent = 200, 0
         src = None
-        rec = self._begin_record("HEAD" if head else "GET", token, entry.name)  # F-1: ab Beginn sichtbar
+        rec = self._begin_record(
+            "HEAD" if head else "GET", token, entry.name
+        )  # F-1: ab Beginn sichtbar
         try:
             if not head:
                 try:
@@ -181,7 +205,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             if head:
                 return
             assert src is not None
-            read = getattr(src, "read1", None) or src.read  # read1: nicht auf volle Blockgroesse warten
+            read = (
+                getattr(src, "read1", None) or src.read
+            )  # read1: nicht auf volle Blockgroesse warten
             while token in media.streams:
                 chunk = read(8192)
                 if not chunk:
@@ -200,12 +226,23 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             rec.update(status=status, bytes_sent=sent, active=False)
 
     def _begin_record(self, method: str, token, name) -> dict:
-        """Eintrag beim Beginn der Anfrage anlegen (status None, active True); der Handler schliesst ihn im finally ab.
+        """Eintrag beim Beginn der Anfrage anlegen (status None, active True); der Handler
+        schliesst ihn im finally ab.
 
-        So sieht der Player (und die Diagnose) auch einen noch laufenden Abruf, nicht erst einen beendeten (F-1).
+        So sieht der Player (und die Diagnose) auch einen noch laufenden Abruf, nicht erst einen
+        beendeten (F-1).
         """
-        rec = {"ts": time.time(), "client": self.client_address[0], "method": method, "token": token, "name": name,
-               "range": self.headers.get("Range"), "status": None, "bytes_sent": 0, "active": True}
+        rec = {
+            "ts": time.time(),
+            "client": self.client_address[0],
+            "method": method,
+            "token": token,
+            "name": name,
+            "range": self.headers.get("Range"),
+            "status": None,
+            "bytes_sent": 0,
+            "active": True,
+        }
         self.server.media._log_request(rec)
         return rec
 
@@ -275,7 +312,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 
 class _Server(http.server.ThreadingHTTPServer):
-    """Merkt sich die Handler-Threads, damit stop() sie kurz abwarten kann (daemon_threads trackt sie nicht)."""
+    """Merkt sich die Handler-Threads, damit stop() sie kurz abwarten kann (daemon_threads trackt
+    sie nicht).
+    """
 
     media: MediaServer
 
@@ -302,7 +341,10 @@ class _Server(http.server.ThreadingHTTPServer):
         # durch einen TCP-Reset ersetzen. Erst FIN senden, dann begrenzt weiterlesen.
         try:
             request.setblocking(False)
-            request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+            request.sendall(
+                b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: "
+                b"0\r\n\r\n"
+            )
             request.shutdown(socket.SHUT_WR)
         except OSError:
             self.close_request(request)
@@ -370,7 +412,9 @@ class MediaServer:
         self._httpd.daemon_threads = True
         self._httpd.media = self
         self.port = self._httpd.server_address[1]
-        self._thread = threading.Thread(target=self._httpd.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
+        self._thread = threading.Thread(
+            target=self._httpd.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True
+        )
         self._thread.start()
 
     def stop(self) -> None:
@@ -378,8 +422,13 @@ class MediaServer:
             httpd = self._httpd
             httpd.shutdown()
             httpd.server_close()
-            httpd.join_handlers(HANDLER_JOIN_S)  # Handler enden, sobald Token abgemeldet bzw. Verbindung zu ist; haengende bleiben Daemon
-            # Nur den eigenen Server austragen: Kehrt ein verspaeteter Stop zurueck, nachdem inzwischen neu
+            httpd.join_handlers(
+                HANDLER_JOIN_S
+            # Handler enden, sobald Token abgemeldet bzw. Verbindung zu ist; haengende bleiben
+            # Daemon
+            )
+            # Nur den eigenen Server austragen: Kehrt ein verspaeteter Stop zurueck, nachdem
+            # inzwischen neu
             # gestartet wurde, darf er den Verweis auf den neuen Server nicht loeschen.
             if self._httpd is httpd:
                 self._httpd = None
@@ -398,10 +447,14 @@ class MediaServer:
         return host
 
     def register(self, path: str | Path, mime: str, name: str | None = None) -> tuple[str, str]:
-        """Gibt (url, token) zurueck. Die URL endet auf den Dateinamen (manche Renderer lesen die Endung)."""
+        """Gibt (url, token) zurueck. Die URL endet auf den Dateinamen (manche Renderer lesen die
+        Endung).
+        """
         path = Path(path)
         name = name or path.name
-        host = self._host()  # zuerst pruefen: bei ungueltigem advertise_host bleibt kein Eintrag zurueck (F-02)
+        host = (
+            self._host()
+        )  # zuerst pruefen: bei ungueltigem advertise_host bleibt kein Eintrag zurueck (F-02)
         token = secrets.token_hex(12)
         with self._lock:
             self.entries[token] = _Entry(path, mime, name)
@@ -411,7 +464,9 @@ class MediaServer:
         with self._lock:
             self.entries.pop(token, None)
 
-    def register_stream(self, opener: Callable[[], BinaryIO], mime: str, name: str) -> tuple[str, str]:
+    def register_stream(
+        self, opener: Callable[[], BinaryIO], mime: str, name: str
+    ) -> tuple[str, str]:
         """Live-Stream registrieren. ``opener`` oeffnet die Quelle erst beim GET des Renderers."""
         host = self._host()  # F-02: erst pruefen, dann eintragen
         token = secrets.token_hex(12)
@@ -424,9 +479,11 @@ class MediaServer:
             self.streams.pop(token, None)
 
     def _log_request(self, rec: dict) -> None:
-        """Begrenztes Protokoll: je Token hoechstens MAX_LOG_PER_TOKEN Eintraege, insgesamt hoechstens MAX_LOG_TOKENS Tokens.
+        """Begrenztes Protokoll: je Token hoechstens MAX_LOG_PER_TOKEN Eintraege, insgesamt
+        hoechstens MAX_LOG_TOKENS Tokens.
 
-        Anfragen mit erfundenen Tokens (404) koennen so nicht unbegrenzt Speicher belegen; registrierte Tokens bleiben erhalten.
+        Anfragen mit erfundenen Tokens (404) koennen so nicht unbegrenzt Speicher belegen;
+        registrierte Tokens bleiben erhalten.
         """
         token = rec.get("token")
         with self._lock:

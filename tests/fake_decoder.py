@@ -1,4 +1,6 @@
-"""Fake-ffmpeg fuer Tests (kein echtes ffmpeg). Aufruf: python fake_decoder.py --mode M [ffmpeg-Argumente...]"""
+"""Fake-ffmpeg fuer Tests (kein echtes ffmpeg). Aufruf: python fake_decoder.py --mode M
+[ffmpeg-Argumente...]
+"""
 import argparse
 import struct
 import sys

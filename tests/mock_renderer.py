@@ -52,7 +52,8 @@ class MockRenderer:
         self.sink = list(DEFAULT_SINK if sink is None else sink)
         self.reject_mimes = {m.lower() for m in reject_mimes}
         self.start_delay = start_delay
-        self.timeline = []  # ("start"|"end", time.perf_counter()) aus Sicht des Renderers (Wahrheit fuer Luecken)
+        # ("start"|"end", time.perf_counter()) aus Sicht des Renderers (Wahrheit fuer Luecken)
+        self.timeline = []
         self.actions = []   # (Aktion, Argumente) in Reihenfolge
         self.fetched = []   # {"uri", "content_type", "data"}
         self.head_count = 0
@@ -102,14 +103,17 @@ class MockRenderer:
                     out = mock.handle(svc, action, args)
                     inner = "".join(f"<{k}>{escape(str(v))}</{k}>" for k, v in out.items())
                     body = (
-                        '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+                        '<?xml version="1.0"?><s:Envelope '
+                        'xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
                         's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>'
-                        f'<u:{action}Response xmlns:u="{svc}">{inner}</u:{action}Response></s:Body></s:Envelope>'
+                        f'<u:{action}Response '
+                        f'xmlns:u="{svc}">{inner}</u:{action}Response></s:Body></s:Envelope>'
                     ).encode()
                     status = 200
                 except Fault as f:
                     body = (
-                        '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+                        '<?xml version="1.0"?><s:Envelope '
+                        'xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
                         's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><s:Fault>'
                         "<faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail>"
                         '<UPnPError xmlns="urn:schemas-upnp-org:control-1-0">'
@@ -126,7 +130,9 @@ class MockRenderer:
         self._httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         self._httpd.daemon_threads = True
         self.port = self._httpd.server_address[1]
-        threading.Thread(target=self._httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        threading.Thread(
+            target=self._httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
+        ).start()
         if self._want_ssdp:
             self._udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             self._udp.bind(("127.0.0.1", 0))
@@ -162,9 +168,11 @@ class MockRenderer:
 
     def description(self):
         return f"""<?xml version="1.0"?>
-<root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion><major>1</major><minor>0</minor></specVersion>
+<root xmlns="urn:schemas-upnp-org:device-1-0">\
+<specVersion><major>1</major><minor>0</minor></specVersion>
 <device><deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType>
-<friendlyName>Mock KEF</friendlyName><manufacturer>Mock</manufacturer><modelName>MockRenderer</modelName>
+<friendlyName>Mock KEF</friendlyName><manufacturer>Mock</manufacturer>\
+<modelName>MockRenderer</modelName>
 <UDN>uuid:mock-0001</UDN><serviceList>
 <service><serviceType>{AVT}</serviceType><serviceId>urn:upnp-org:serviceId:AVTransport</serviceId><SCPDURL>/avt/scpd.xml</SCPDURL><controlURL>/avt/control</controlURL><eventSubURL>/avt/event</eventSubURL></service>
 <service><serviceType>{CM}</serviceType><serviceId>urn:upnp-org:serviceId:ConnectionManager</serviceId><SCPDURL>/cm/scpd.xml</SCPDURL><controlURL>/cm/control</controlURL><eventSubURL>/cm/event</eventSubURL></service>
@@ -185,7 +193,8 @@ class MockRenderer:
                 resp = (
                     "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nEXT:\r\n"
                     f"LOCATION: {self.location}\r\nSERVER: Mock/1.0 UPnP/1.0\r\n"
-                    "ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\nUSN: uuid:mock-0001::urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n"
+                    "ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\nUSN: "
+                    "uuid:mock-0001::urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n"
                 )
                 self._udp.sendto(resp.encode(), src)
 
@@ -202,7 +211,12 @@ class MockRenderer:
             res = root.find(".//{*}res")
             title = root.find(".//{http://purl.org/dc/elements/1.1/}title")
             mime = res.get("protocolInfo").split(":")[2]
-            return {"mime": mime, "url": res.text, "title": title.text if title is not None else None, "res": dict(res.attrib)}
+            return {
+                "mime": mime,
+                "url": res.text,
+                "title": title.text if title is not None else None,
+                "res": dict(res.attrib),
+            }
         except Exception:
             return None
 
@@ -226,7 +240,9 @@ class MockRenderer:
                     elif self._state == "STOPPED" and self._uri:
                         self._gen += 1
                         self._state = "TRANSITIONING"
-                        threading.Thread(target=self._run, args=(self._gen, self._uri), daemon=True).start()
+                        threading.Thread(
+                            target=self._run, args=(self._gen, self._uri), daemon=True
+                        ).start()
                     elif self._state in ("PLAYING", "TRANSITIONING"):
                         pass
                     else:
@@ -244,7 +260,11 @@ class MockRenderer:
                     self._pos = 0.0
                     return {}
                 if action == "GetTransportInfo":
-                    return {"CurrentTransportState": self._state, "CurrentTransportStatus": "OK", "CurrentSpeed": "1"}
+                    return {
+                        "CurrentTransportState": self._state,
+                        "CurrentTransportStatus": "OK",
+                        "CurrentSpeed": "1",
+                    }
                 if action == "GetPositionInfo":
                     return {
                         "Track": "1",
@@ -286,7 +306,9 @@ class MockRenderer:
             self._set_if_gen(gen, "STOPPED")
             return
         with self._lock:
-            self.fetched.append({"uri": uri, "content_type": headers.get("Content-Type"), "data": data})
+            self.fetched.append(
+                {"uri": uri, "content_type": headers.get("Content-Type"), "data": data}
+            )
         try:
             dur = sf.info(io.BytesIO(data)).duration
         except Exception:
@@ -295,14 +317,21 @@ class MockRenderer:
         with self._lock:
             if gen != self._gen:
                 return
-            self._duration, self._pos, self._t_ref, self._state = dur, 0.0, time.perf_counter(), "PLAYING"
+            self._duration, self._pos, self._t_ref, self._state = (
+                dur,
+                0.0,
+                time.perf_counter(),
+                "PLAYING",
+            )
             self.timeline.append(("start", self._t_ref))
         while True:
             time.sleep(0.002)
             with self._lock:
                 if gen != self._gen:
                     return
-                if self._state == "PLAYING" and self._cur_pos() >= self._duration * (self.cut_fraction or 1.0):
+                if self._state == "PLAYING" and self._cur_pos() >= self._duration * (
+                    self.cut_fraction or 1.0
+                ):
                     self._pos = 0.0
                     self._state = "STOPPED"
                     self.timeline.append(("end", time.perf_counter()))

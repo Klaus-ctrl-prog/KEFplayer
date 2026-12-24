@@ -22,8 +22,13 @@ def test_enable_repair_conflicts_with_no_health():
 def test_no_repair_module_import_without_flag():
     import subprocess
     import sys
-    code = ("import sys; from kefplayer import cli; "
-            "cli.build_parser().parse_args(['play','x.flac']); "
-            "print('kefplayer.repair_exec' in sys.modules)")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).stdout.strip()
+
+    code = (
+        "import sys; from kefplayer import cli; "
+        "cli.build_parser().parse_args(['play','x.flac']); "
+        "print('kefplayer.repair_exec' in sys.modules)"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True
+    ).stdout.strip()
     assert out == "False"

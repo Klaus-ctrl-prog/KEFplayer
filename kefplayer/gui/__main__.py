@@ -12,7 +12,9 @@ import sys
 
 
 def _set_dpi_awareness() -> str:
-    """Unter Windows vor dem ersten Tk-Fenster aufrufen. Wirkung am ASUS noch zu pruefen. Rueckgabe: Beschreibung."""
+    """Unter Windows vor dem ersten Tk-Fenster aufrufen. Wirkung am ASUS noch zu pruefen.
+    Rueckgabe: Beschreibung.
+    """
     if sys.platform != "win32":
         return "nicht Windows: kein Aufruf"
     try:
@@ -30,14 +32,21 @@ def _set_dpi_awareness() -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="kefplayer.gui", description="KEFplayer GUI (Entwurf)")
-    ap.add_argument("--no-dpi", action="store_true", help="keinen DPI-Awareness-Aufruf (nur Windows)")
-    ap.add_argument("--selftest", action="store_true", help="Fenster kurz oeffnen, Daten ausgeben, beenden")
+    ap.add_argument(
+        "--no-dpi", action="store_true", help="keinen DPI-Awareness-Aufruf (nur Windows)"
+    )
+    ap.add_argument(
+        "--selftest", action="store_true", help="Fenster kurz oeffnen, Daten ausgeben, beenden"
+    )
     args = ap.parse_args(argv)
     try:
         import tkinter as tk
     except ImportError as e:
-        print(f"tkinter nicht verfuegbar ({e}). Bei python.org-Installationen ist es enthalten; "
-              "bei Linux Paket python3-tk installieren.", file=sys.stderr)
+        print(
+            f"tkinter nicht verfuegbar ({e}). Bei python.org-Installationen ist es enthalten; "
+            "bei Linux Paket python3-tk installieren.",
+            file=sys.stderr,
+        )
         return 2
     from .controller import Controller
     from .view_main import MainWindow
@@ -48,11 +57,17 @@ def main(argv=None) -> int:
     if args.selftest:
         root.update()
         print(f"Python {sys.version.split()[0]} auf {sys.platform}")
-        print(f"Tk {root.tk.call('info', 'patchlevel')}; tk scaling {float(root.tk.call('tk', 'scaling')):.3f} "
-              f"(96 dpi = 1.333)")
+        print(
+            f"Tk {root.tk.call('info', 'patchlevel')}; tk scaling "
+            f"{float(root.tk.call('tk', 'scaling')):.3f} "
+            f"(96 dpi = 1.333)"
+        )
         print(f"DPI-Aufruf: {dpi}")
-        print(f"Bildschirm {root.winfo_screenwidth()}x{root.winfo_screenheight()} Pixel; "
-              f"Fenster {root.winfo_width()}x{root.winfo_height()} bei +{root.winfo_x()}+{root.winfo_y()}")
+        print(
+            f"Bildschirm {root.winfo_screenwidth()}x{root.winfo_screenheight()} Pixel; "
+            f"Fenster {root.winfo_width()}x{root.winfo_height()} bei "
+            f"+{root.winfo_x()}+{root.winfo_y()}"
+        )
         root.after(1500, win.on_close)
     root.mainloop()
     if win.shutdown_ok is False:

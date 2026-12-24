@@ -31,7 +31,17 @@ def rig(tmp_path):
         server.stop()
 
 
-def make_tone(path, freq=1000.0, seconds=1.0, fs=44100, subtype="PCM_16", fmt="FLAC", channels=2, amp=0.2, seed=0):
+def make_tone(
+    path,
+    freq=1000.0,
+    seconds=1.0,
+    fs=44100,
+    subtype="PCM_16",
+    fmt="FLAC",
+    channels=2,
+    amp=0.2,
+    seed=0,
+):
     """Synthetische Testdatei (Sinus plus leises Rauschen, kanalweise leicht verschieden)."""
     rng = np.random.default_rng(seed)
     t = np.arange(int(seconds * fs)) / fs

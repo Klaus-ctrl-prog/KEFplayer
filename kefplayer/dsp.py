@@ -70,14 +70,18 @@ class Filter:
         if self.q <= 0:
             raise ValueError(f"q muss > 0 sein (war {self.q})")
         if abs(self.gain_db) > MAX_GAIN_DB:
-            raise ValueError(f"|gain_db| darf {MAX_GAIN_DB} dB nicht ueberschreiten (war {self.gain_db})")
+            raise ValueError(
+                f"|gain_db| darf {MAX_GAIN_DB} dB nicht ueberschreiten (war {self.gain_db})"
+            )
         if self.type in ("lowpass", "highpass") and self.gain_db != 0:
             raise ValueError("gain_db ist bei lowpass/highpass nicht zulaessig")
 
     def sos(self, fs: float) -> np.ndarray:
         """Ein Biquad-Abschnitt als SOS-Zeile [b0 b1 b2 1 a1 a2]."""
         if self.fc >= fs / 2:
-            raise ValueError(f"fc {self.fc} Hz liegt bei fs={fs} Hz nicht unter Nyquist ({fs / 2} Hz)")
+            raise ValueError(
+                f"fc {self.fc} Hz liegt bei fs={fs} Hz nicht unter Nyquist ({fs / 2} Hz)"
+            )
         w0 = 2.0 * math.pi * self.fc / fs
         cosw, sinw = math.cos(w0), math.sin(w0)
         alpha = sinw / (2.0 * self.q)
@@ -125,10 +129,14 @@ class ChannelSpec:
     filters: list[Filter] = field(default_factory=list)
 
     def __post_init__(self):
-        self.gain_db = _finite(self.gain_db, "gain_db")  # F-18: NaN/Inf/Nicht-Zahlen direkt bei der Konstruktion ablehnen
+        self.gain_db = _finite(
+            self.gain_db, "gain_db"
+        )  # F-18: NaN/Inf/Nicht-Zahlen direkt bei der Konstruktion ablehnen
         self.delay_ms = _finite(self.delay_ms, "delay_ms")
         if abs(self.gain_db) > MAX_CHANNEL_GAIN_DB:
-            raise ValueError(f"|gain_db| je Kanal max. {MAX_CHANNEL_GAIN_DB} dB (war {self.gain_db})")
+            raise ValueError(
+                f"|gain_db| je Kanal max. {MAX_CHANNEL_GAIN_DB} dB (war {self.gain_db})"
+            )
         if not 0 <= self.delay_ms <= MAX_DELAY_MS:
             raise ValueError(f"delay_ms muss in 0..{MAX_DELAY_MS} liegen (war {self.delay_ms})")
 
@@ -224,20 +232,30 @@ class Profile:
             active = f.type in ("lowpass", "highpass") or f.gain_db != 0
             if f.fc < BASS_LIMIT_HZ and active:
                 out.append(
-                    f"Filter {f.type} bei {f.fc:g} Hz liegt im Bassbereich (< {BASS_LIMIT_HZ:g} Hz): "
-                    "wirkt auf das gesamte Signal, das die KEF erhält, und kann damit auch ein Subwoofer-Signal der KEF "
+                    f"Filter {f.type} bei {f.fc:g} Hz liegt im Bassbereich (< {BASS_LIMIT_HZ:g} "
+                    "Hz): "
+                    "wirkt auf das gesamte Signal, das die KEF erhält, und kann damit auch ein "
+                    "Subwoofer-Signal der KEF "
                     "beeinflussen (an echter Hardware nicht geprüft). "
                     "Doppelkorrektur mit EQ-Einstellungen von Subwoofer oder KEF vermeiden."
                 )
-            elif f.fc >= BASS_LIMIT_HZ and f.gain_db != 0 and f.type in ("peq", "lowshelf", "highshelf"):
+            elif (
+                f.fc >= BASS_LIMIT_HZ
+                and f.gain_db != 0
+                and f.type in ("peq", "lowshelf", "highshelf")
+            ):
                 out.append(
-                    f"Filter {f.type} bei {f.fc:g} Hz ({f.gain_db:+g} dB): oberhalb ca. {BASS_LIMIT_HZ:g} Hz nur "
-                    "auf Basis ueber mehrere Positionen gemittelter Messungen, Kammfilter nicht wegfiltern."
+                    f"Filter {f.type} bei {f.fc:g} Hz ({f.gain_db:+g} dB): oberhalb ca. "
+                    f"{BASS_LIMIT_HZ:g} Hz nur "
+                    "auf Basis ueber mehrere Positionen gemittelter Messungen, Kammfilter nicht "
+                    "wegfiltern."
                 )
             if f.gain_db > 0 and f.type in ("peq", "lowshelf", "highshelf"):
                 out.append(
-                    f"Boost {f.gain_db:+g} dB bei {f.fc:g} Hz: vorher pruefen, dass dort kein Einbruch durch "
-                    "Ausloeschung (SBIR, Raummoden-Knoten, Interferenz) liegt. Solche Einbrueche lassen sich nicht wegentzerren."
+                    f"Boost {f.gain_db:+g} dB bei {f.fc:g} Hz: vorher pruefen, dass dort kein "
+                    "Einbruch durch "
+                    "Ausloeschung (SBIR, Raummoden-Knoten, Interferenz) liegt. Solche Einbrueche "
+                    "lassen sich nicht wegentzerren."
                 )
         if any(not c.is_neutral() for c in self.channels.values()):
             out.append(
@@ -363,7 +381,9 @@ _PARAMETER = re.compile(rf"(fc|gain|q)\s+({_NUMBER})(?:\s*(hz|db))?(?=\s|$)", re
 
 def _apo_number(token: str, lineno: int) -> float:
     if re.fullmatch(r"[-+]?[1-9][0-9]{0,2},[0-9]{3}", token):
-        raise ValueError(f"Zeile {lineno}: {token!r} mehrdeutig, Dezimalpunkt oder ganze Zahl verwenden")
+        raise ValueError(
+            f"Zeile {lineno}: {token!r} mehrdeutig, Dezimalpunkt oder ganze Zahl verwenden"
+        )
     return _finite(token.replace(",", "."), f"Zeile {lineno}: Zahl")
 
 
@@ -392,7 +412,8 @@ def _filter_params(rest: str, lineno: int) -> dict[str, float]:
 def parse_apo(text: str, name: str = "apo") -> Profile:
     """Liest Preamp/Filter/Channel/Delay im Equalizer-APO-Textformat (REW-Export eingeschlossen).
 
-    Alles andere (Include, Convolution, Copy, ...) fuehrt zu einem Fehler, damit nichts still ignoriert wird.
+    Alles andere (Include, Convolution, Copy, ...) fuehrt zu einem Fehler, damit nichts still
+    ignoriert wird.
     """
     prof = Profile(name=name)
     scope: tuple[int, ...] | None = None  # None = alle Kanaele
@@ -414,16 +435,22 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
                     raise ValueError(f"Zeile {lineno}: Kanal fehlt")
                 for t in tokens:
                     if t not in CHANNEL_INDEX:
-                        raise ValueError(f"Zeile {lineno}: Kanal {t!r} nicht unterstuetzt (nur L, R, ALL)")
+                        raise ValueError(
+                            f"Zeile {lineno}: Kanal {t!r} nicht unterstuetzt (nur L, R, ALL)"
+                        )
                 selected = tuple(sorted({CHANNEL_INDEX[t] for t in tokens}))
                 scope = None if selected == (0, 1) else selected
         elif low.startswith("delay:"):
             rest = line.split(":", 1)[1]
             if "sample" in rest.lower():
-                raise ValueError(f"Zeile {lineno}: Delay in Samples nicht unterstuetzt, bitte in ms angeben")
+                raise ValueError(
+                    f"Zeile {lineno}: Delay in Samples nicht unterstuetzt, bitte in ms angeben"
+                )
             ms = _num(rest, "ms", lineno)
             if not 0 <= ms <= MAX_DELAY_MS:  # die Zuweisung unten umgeht ChannelSpec.__post_init__
-                raise ValueError(f"Zeile {lineno}: Delay muss in 0..{MAX_DELAY_MS:g} ms liegen (war {ms:g} ms)")
+                raise ValueError(
+                    f"Zeile {lineno}: Delay muss in 0..{MAX_DELAY_MS:g} ms liegen (war {ms:g} ms)"
+                )
             for idx in scope if scope is not None else (0, 1):
                 prof.channels.setdefault(idx, ChannelSpec()).delay_ms = ms
         elif low.startswith("filter"):
@@ -438,7 +465,8 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
             t = normalize_type(ftype)
             if t in ("lowshelf", "highshelf") and re.match(rf"{_NUMBER}\s*db\b", rest, re.I):
                 raise ValueError(
-                    f"Zeile {lineno}: Shelf mit dB/Oktave-Angabe ({ftype.upper()} x dB) nicht unterstuetzt, "
+                    f"Zeile {lineno}: Shelf mit dB/Oktave-Angabe ({ftype.upper()} x dB) nicht "
+                    "unterstuetzt, "
                     "bitte die Q-Form (Fc, Gain, Q) verwenden"
                 )
             params = _filter_params(rest, lineno)
@@ -452,15 +480,19 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
             if t == "peq" and q is None:
                 raise ValueError(f"Zeile {lineno}: Q fehlt bei PK")
             if t in ("lowshelf", "highshelf"):
-                # Equalizer APO kennt mehrere Shelf-Varianten (LS/HS, LSC/HSC, LS 6dB/12dB) mit unterschiedlicher
-                # Fc-Definition (Eck- oder Mittenfrequenz) und Steilheit. Nur die Q-Form wird gelesen.
+                # Equalizer APO kennt mehrere Shelf-Varianten (LS/HS, LSC/HSC, LS 6dB/12dB) mit
+                # unterschiedlicher
+                # Fc-Definition (Eck- oder Mittenfrequenz) und Steilheit. Nur die Q-Form wird
+                # gelesen.
                 prof.notes.append(
-                    f"Zeile {lineno}: Shelf {ftype.upper()}: Fc- und Q-Definition gegen Equalizer APO/REW nicht "
+                    f"Zeile {lineno}: Shelf {ftype.upper()}: Fc- und Q-Definition gegen "
+                    "Equalizer APO/REW nicht "
                     "verifiziert, Frequenzgang vor Nutzung vergleichen"
                 )
             if t in ("lowshelf", "highshelf") and q is None:
                 prof.notes.append(
-                    f"Zeile {lineno}: Q fehlt bei {ftype.upper()}, {SQRT_HALF:.4f} angenommen (unverifiziert)"
+                    f"Zeile {lineno}: Q fehlt bei {ftype.upper()}, {SQRT_HALF:.4f} angenommen "
+                    "(unverifiziert)"
                 )
             kwargs: dict[str, Any] = {"type": t, "fc": fc}
             if t not in ("lowpass", "highpass"):
@@ -505,7 +537,9 @@ def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float 
 
     for idx in profile.channels:
         if idx >= nch:
-            info["warnings"].append(f"Profil enthaelt Kanal {idx}, Datei hat nur {nch} Kanal/Kanaele: ignoriert")
+            info["warnings"].append(
+                f"Profil enthaelt Kanal {idx}, Datei hat nur {nch} Kanal/Kanaele: ignoriert"
+            )
 
     preamp = profile.resolve_preamp_db(nch, fs)
     info["preamp_db"] = preamp
@@ -513,7 +547,8 @@ def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float 
         needed = profile.auto_preamp_db(nch, fs)
         if preamp > needed + 1e-9:
             info["warnings"].append(
-                f"Manueller Preamp {preamp:+.2f} dB liegt ueber dem noetigen Headroom {needed:+.2f} dB: Clipping moeglich"
+                f"Manueller Preamp {preamp:+.2f} dB liegt ueber dem noetigen Headroom "
+                f"{needed:+.2f} dB: Clipping moeglich"
             )
     g = db_to_lin(preamp)
 
@@ -545,6 +580,7 @@ def limit_peak(out: np.ndarray, info: dict, ceiling: float) -> None:
     out *= scale
     info["guard_gain_db"] = 20.0 * math.log10(scale)
     info["warnings"].append(
-        f"Clipping-Schutz: Stueck um {-info['guard_gain_db']:.2f} dB abgesenkt (Spitze {lin_to_db(peak):+.2f} dBFS)"
+        f"Clipping-Schutz: Stueck um {-info['guard_gain_db']:.2f} dB abgesenkt (Spitze "
+        f"{lin_to_db(peak):+.2f} dBFS)"
     )
     info["peak_out"] = ceiling

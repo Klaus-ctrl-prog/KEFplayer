@@ -28,11 +28,15 @@ def test_f18_profile_preamp_direkt_endlich(v):
 
 @pytest.mark.parametrize("v", BAD_NUMBERS)
 def test_f18_json_import_nan_inf(tmp_path, v):
-    lit = {math.inf: "Infinity", -math.inf: "-Infinity"}.get(v, "NaN")  # Python-json akzeptiert diese Literale
-    for body in (f'{{"preamp_db": {lit}}}',
-                 f'{{"channels": {{"L": {{"gain_db": {lit}}}}}}}',
-                 f'{{"channels": {{"L": {{"delay_ms": {lit}}}}}}}',
-                 f'{{"filters": [{{"type": "peaking", "fc": 100, "gain_db": {lit}, "q": 1}}]}}'):
+    lit = {math.inf: "Infinity", -math.inf: "-Infinity"}.get(
+        v, "NaN"
+    )  # Python-json akzeptiert diese Literale
+    for body in (
+        f'{{"preamp_db": {lit}}}',
+        f'{{"channels": {{"L": {{"gain_db": {lit}}}}}}}',
+        f'{{"channels": {{"L": {{"delay_ms": {lit}}}}}}}',
+        f'{{"filters": [{{"type": "peaking", "fc": 100, "gain_db": {lit}, "q": 1}}]}}',
+    ):
         p = tmp_path / "p.json"
         p.write_text(body)
         with pytest.raises(ValueError):
@@ -52,14 +56,24 @@ def test_f18_grenzwerte_und_gueltige_profile():
         ChannelSpec(gain_db=dsp.MAX_CHANNEL_GAIN_DB + 0.01)
     with pytest.raises(ValueError):
         ChannelSpec(delay_ms=dsp.MAX_DELAY_MS + 0.01)
-    assert ChannelSpec(delay_ms=0.0).delay_ms == 0.0 and ChannelSpec(delay_ms=dsp.MAX_DELAY_MS).delay_ms == dsp.MAX_DELAY_MS
+    assert (
+        ChannelSpec(delay_ms=0.0).delay_ms == 0.0
+        and ChannelSpec(delay_ms=dsp.MAX_DELAY_MS).delay_ms == dsp.MAX_DELAY_MS
+    )
     assert Profile().preamp_db is None and Profile(preamp_db=-3.5).preamp_db == -3.5
-    p = Profile.from_dict({"name": "ok", "preamp_db": -2, "filters": [{"type": "peaking", "fc": 100, "gain_db": -3, "q": 2}],
-                           "channels": {"L": {"gain_db": 1.0, "delay_ms": 0.5}}})
+    p = Profile.from_dict(
+        {
+            "name": "ok",
+            "preamp_db": -2,
+            "filters": [{"type": "peaking", "fc": 100, "gain_db": -3, "q": 2}],
+            "channels": {"L": {"gain_db": 1.0, "delay_ms": 0.5}},
+        }
+    )
     assert p.preamp_db == -2.0 and p.channels[0].delay_ms == 0.5
 
 
 # ---- F-19 ----
+
 
 @pytest.mark.parametrize("root", ["[]", "null", "42", '"text"', "true"])
 def test_f19_wurzeltyp(tmp_path, root):
@@ -71,21 +85,42 @@ def test_f19_wurzeltyp(tmp_path, root):
         Profile.from_dict(json.loads(root))
 
 
-@pytest.mark.parametrize("body", [
-    {"channels": []}, {"channels": [1]}, {"channels": "L"}, {"channels": 0}, {"channels": {"L": []}},
-    {"channels": {"L": 5}}, {"channels": {"L": {"filters": "x"}}}, {"channels": {"L": {"filters": [1]}}},
-    {"filters": "x"}, {"filters": 0}, {"filters": {"type": "peaking"}}, {"filters": [1]}, {"filters": ["peaking"]},
-    {"filters": [None]}, {"filters": [{"type": 5, "fc": 100}]}, {"filters": [{"type": "peaking", "fc": None}]},
-    {"filters": [{"type": "peaking", "fc": [1]}]}, {"filters": [{"type": "peaking", "fc": "abc"}]},
-    {"filters": [{"type": "peaking", "fc": True}]}, {"preamp_db": [1]}, {"preamp_db": True},
-    {"channels": {"L": {"gain_db": None}}}, {"channels": {"L": {"delay_ms": "x"}}},
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"channels": []},
+        {"channels": [1]},
+        {"channels": "L"},
+        {"channels": 0},
+        {"channels": {"L": []}},
+        {"channels": {"L": 5}},
+        {"channels": {"L": {"filters": "x"}}},
+        {"channels": {"L": {"filters": [1]}}},
+        {"filters": "x"},
+        {"filters": 0},
+        {"filters": {"type": "peaking"}},
+        {"filters": [1]},
+        {"filters": ["peaking"]},
+        {"filters": [None]},
+        {"filters": [{"type": 5, "fc": 100}]},
+        {"filters": [{"type": "peaking", "fc": None}]},
+        {"filters": [{"type": "peaking", "fc": [1]}]},
+        {"filters": [{"type": "peaking", "fc": "abc"}]},
+        {"filters": [{"type": "peaking", "fc": True}]},
+        {"preamp_db": [1]},
+        {"preamp_db": True},
+        {"channels": {"L": {"gain_db": None}}},
+        {"channels": {"L": {"delay_ms": "x"}}},
+    ],
+)
 def test_f19_falsche_typen_ergeben_valueerror(body):
     with pytest.raises(ValueError):
         Profile.from_dict(body)
 
 
-@pytest.mark.parametrize("root", ["[]", "null", "42", '"text"', '{"filters": "x"}', '{"preamp_db": NaN}'])
+@pytest.mark.parametrize(
+    "root", ["[]", "null", "42", '"text"', '{"filters": "x"}', '{"preamp_db": NaN}']
+)
 def test_f19_cli_kontrollierter_fehlercode_ohne_traceback(tmp_path, root, capsys):
     p = tmp_path / "p.json"
     p.write_text(root)

@@ -11,7 +11,8 @@ from collections import deque
 
 
 class ByteRing:
-    """frame_bytes > 1 (z. B. 6 fuer Stereo-PCM-24): Kapazitaet, Ueberlauf und get() arbeiten nur in ganzen Frames,
+    """frame_bytes > 1 (z. B. 6 fuer Stereo-PCM-24): Kapazitaet, Ueberlauf und get() arbeiten nur
+    in ganzen Frames,
     damit eine verworfene Teilmenge nie die Sample-/Kanalphase des Stroms verschiebt (F-03)."""
 
     def __init__(self, capacity: int, frame_bytes: int = 1):
@@ -20,7 +21,9 @@ class ByteRing:
         if frame_bytes < 1:
             raise ValueError("frame_bytes muss >= 1 sein")
         self.frame_bytes = frame_bytes
-        self.capacity = max(frame_bytes, capacity - capacity % frame_bytes)  # auf ganze Frames abrunden (mind. 1 Frame)
+        self.capacity = max(
+            frame_bytes, capacity - capacity % frame_bytes
+        )  # auf ganze Frames abrunden (mind. 1 Frame)
         self._partial = b""  # angefangenes Frame am Ende der letzten put()-Daten
         self._chunks: deque[bytes] = deque()
         self._size = 0
@@ -49,11 +52,13 @@ class ByteRing:
                 self.overrun_bytes += len(data) - self.capacity + self._size
                 self._chunks.clear()
                 self._size = 0
-                data = data[-self.capacity:]
+                data = data[-self.capacity :]
             self._chunks.append(data)
             self._size += len(data)
             while self._size > self.capacity:
-                over = self._size - self.capacity  # ist bei frame_bytes > 1 ein Vielfaches, da alle Chunks ganze Frames sind
+                over = (
+                    self._size - self.capacity
+                )  # ist bei frame_bytes > 1 ein Vielfaches, da alle Chunks ganze Frames sind
                 head = self._chunks[0]
                 if len(head) <= over:
                     self._chunks.popleft()
@@ -66,7 +71,9 @@ class ByteRing:
             self._cv.notify_all()
 
     def get(self, n: int, timeout: float | None = None) -> bytes:
-        """Bis zu n Bytes. Wartet hoechstens timeout auf Daten; b"" bei Zeitablauf oder wenn geschlossen und leer."""
+        """Bis zu n Bytes. Wartet hoechstens timeout auf Daten; b"" bei Zeitablauf oder wenn
+        geschlossen und leer.
+        """
         if self.frame_bytes > 1:  # nur ganze Frames ausgeben (mind. eines)
             n = max(self.frame_bytes, n - n % self.frame_bytes)
         deadline = None if timeout is None else time.monotonic() + timeout

@@ -16,7 +16,11 @@ class RunLog:
             self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def write(self, event: str, **fields) -> dict:
-        rec = {"ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"), "event": event, **fields}
+        rec = {
+            "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "event": event,
+            **fields,
+        }
         if self.path:
             with self._lock, self.path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")

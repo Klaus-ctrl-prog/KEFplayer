@@ -3,17 +3,22 @@
 Grundsaetze
 -----------
 * Nur lesen: GET/HEAD. Alles andere wird mit 405 abgelehnt. Es gibt keinen Steuerbefehl.
-* Nur lokal: Bindung ausschliesslich an 127.0.0.1, Host-Header-Pruefung (Schutz gegen DNS-Rebinding),
+* Nur lokal: Bindung ausschliesslich an 127.0.0.1, Host-Header-Pruefung (Schutz gegen
+DNS-Rebinding),
   keine CORS-Freigabe, Cross-Site-Anfragen von Browsern werden abgelehnt.
-* Eigenstaendig: Das Modul importiert nichts aus der Wiedergabe-Logik ausser (lazy) upnp/audio fuer die
-  optionale Live-Abfrage bzw. die Quelldatei-Pruefung. Die Wiedergabe kennt die API nicht; sie reicht ihre
+* Eigenstaendig: Das Modul importiert nichts aus der Wiedergabe-Logik ausser (lazy) upnp/audio fuer
+die
+  optionale Live-Abfrage bzw. die Quelldatei-Pruefung. Die Wiedergabe kennt die API nicht; sie
+  reicht ihre
   Ereignisse nur an einen Rueckruf (``on_event``), den der Sammler bedient.
 * Keine erfundenen Werte: Alle Werte stammen aus Ereignissen DES LAUFENDEN Prozesses oder (nur mit
-  ``--api-live``) aus einer echten, gedrosselten Renderer-Abfrage. Alles andere steht als ``null`` und ist in
+  ``--api-live``) aus einer echten, gedrosselten Renderer-Abfrage. Alles andere steht als ``null``
+  und ist in
   ``unknown`` mit Grund aufgefuehrt. Aus alten Protokolldateien wird nichts gelesen.
 * Datenschutz: Standardmaessig keine Verzeichnispfade, keine Renderer-IP/UDN/Geraetename, keine
   Medienserver-Adresse, keine URL-Token. Dateinamen bleiben sichtbar (Titel = Dateiname).
-* Blockiert nie die Wiedergabe: Der Sammler haelt ein Schloss nur fuer Mikrosekunden, die HTTP-Threads arbeiten
+* Blockiert nie die Wiedergabe: Der Sammler haelt ein Schloss nur fuer Mikrosekunden, die
+HTTP-Threads arbeiten
   auf Kopien, der Server laeuft in eigenen Daemon-Threads.
 """
 
@@ -48,9 +53,11 @@ MAX_TRACKS_IN_DIAG = 300
 MAX_TRACKS_KEPT = 2000
 MAX_RESPONSE_BYTES = 1_500_000  # Windows PowerShell 5.1 liest JSON nur bis ca. 2 MB
 MAX_CONNECTIONS = 16
-REJECT_LINGER_S = 2.0       # so lange darf ein abgewiesener Client seine Anfrage noch loswerden und selbst schliessen
-REJECT_DRAIN_MAX = 65536    # so viele Bytes werden dabei hoechstens gelesen und verworfen
-MAX_REJECT_THREADS = 8      # gleichzeitig wartende Abweisungen; darueber wird sofort hart geschlossen
+REJECT_LINGER_S = (
+    2.0  # so lange darf ein abgewiesener Client seine Anfrage noch loswerden und selbst schliessen
+)
+REJECT_DRAIN_MAX = 65536  # so viele Bytes werden dabei hoechstens gelesen und verworfen
+MAX_REJECT_THREADS = 8  # gleichzeitig wartende Abweisungen; darueber wird sofort hart geschlossen
 MIN_LIVE_INTERVAL_S = 0.5
 READ_ONLY_ACTIONS = ("GetTransportInfo", "GetPositionInfo")
 ENDPOINTS = ("status", "renderer", "dsp", "audio", "logs", "diagnostics", "health")
@@ -60,19 +67,40 @@ _OK_END = {"ended", "skipped", "stopped"}
 # Kategorien (Phase C): in welchem Teil des Systems liegt der Befund bzw. das Ereignis?
 CATEGORIES = ("renderer", "upnp", "media_server", "audio", "dsp", "cache", "process", "diagnostics")
 _EVENT_CATEGORY = {
-    "queue_start": "process", "queue_end": "process", "sink": "upnp", "sink_unavailable": "upnp",
-    "track_processed": "dsp", "track_start": "audio", "stop_failed": "renderer", "cleanup_failed": "cache",
-    "renderer_retry": "renderer", "renderer_recovered": "renderer",
+    "queue_start": "process",
+    "queue_end": "process",
+    "sink": "upnp",
+    "sink_unavailable": "upnp",
+    "track_processed": "dsp",
+    "track_start": "audio",
+    "stop_failed": "renderer",
+    "cleanup_failed": "cache",
+    "renderer_retry": "renderer",
+    "renderer_recovered": "renderer",
 }
 # Einordnung der error_category (player.classify_error u. a.) in Systemteile
 _ERROR_CATEGORY = {
-    "renderer_timeout": "renderer", "renderer_unreachable": "renderer", "renderer_fetched_no_play": "renderer",
-    "playback_timeout": "renderer", "renderer_soap_fault": "upnp", "renderer_http_error": "upnp",
-    "renderer_bad_response": "upnp", "renderer_never_fetched": "media_server", "source_file_access": "audio",
-    "source_format": "audio", "processing_error": "dsp", "cache_io": "cache", "file_io": "audio",
+    "renderer_timeout": "renderer",
+    "renderer_unreachable": "renderer",
+    "renderer_fetched_no_play": "renderer",
+    "playback_timeout": "renderer",
+    "renderer_soap_fault": "upnp",
+    "renderer_http_error": "upnp",
+    "renderer_bad_response": "upnp",
+    "renderer_never_fetched": "media_server",
+    "source_file_access": "audio",
+    "source_format": "audio",
+    "processing_error": "dsp",
+    "cache_io": "cache",
+    "file_io": "audio",
 }
 _LEVELS = {"info": 0, "warn": 1, "error": 2}
-_COMPONENT_CATEGORY = {"renderer_http": "renderer", "renderer_upnp": "upnp", "media_server": "media_server", "cache": "cache"}
+_COMPONENT_CATEGORY = {
+    "renderer_http": "renderer",
+    "renderer_upnp": "upnp",
+    "media_server": "media_server",
+    "cache": "cache",
+}
 _HEALTH_PUBLIC_EVIDENCE = ("transport_state", "port", "free_mb")  # host/dir nur im Detailmodus
 
 
@@ -103,7 +131,9 @@ def _basename(p) -> str | None:
     return re.split(r"[\\/]", str(p).rstrip("\\/"))[-1] or None
 
 
-_RE_URL = re.compile(r"https?://(?:\[[^\]\s'\"<>]*\]|[^\s'\"<>)\]])+", re.I)  # IPv6-Klammern gehoeren zur URL
+_RE_URL = re.compile(
+    r"https?://(?:\[[^\]\s'\"<>]*\]|[^\s'\"<>)\]])+", re.I
+)  # IPv6-Klammern gehoeren zur URL
 _RE_QUOTED_PATH = re.compile(r"""(['"])(?:[A-Za-z]:[\\/]|/|\\\\)[^'"]*\1""")
 _RE_WIN_PATH = re.compile(r"""(?<![A-Za-z0-9])[A-Za-z]:[\\/]+[^\s'"<>|]*|\\\\[^\s'"<>|]+""")
 _RE_POSIX_PATH = re.compile(r"""(?<![\w:.\-])/[^\s'"<>|:]+""")
@@ -111,9 +141,11 @@ _RE_IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 
 
 def scrub(text, details: bool = False, limit: int = 500) -> str:
-    """Freitext (Fehlermeldungen) bereinigen. Best Effort, keine Garantie: vor dem Weitergeben pruefen.
+    """Freitext (Fehlermeldungen) bereinigen. Best Effort, keine Garantie: vor dem Weitergeben
+    pruefen.
 
-    URLs enthalten das Zugriffs-Token des Medienservers und werden immer gekuerzt. Ohne ``details`` werden
+    URLs enthalten das Zugriffs-Token des Medienservers und werden immer gekuerzt. Ohne ``details``
+    werden
     ausserdem Pfade und IPv4-Adressen entfernt."""
     s = str(text)
 
@@ -142,7 +174,9 @@ def scrub(text, details: bool = False, limit: int = 500) -> str:
 
 
 def clean(obj, _depth: int = 0):
-    """In JSON-taugliche Struktur ueberfuehren: NaN/Inf -> None, Schluessel -> str, unbekannte Typen -> str."""
+    """In JSON-taugliche Struktur ueberfuehren: NaN/Inf -> None, Schluessel -> str, unbekannte
+    Typen -> str.
+    """
     if _depth > 14:
         return None
     if obj is None or isinstance(obj, (bool, int)):
@@ -162,17 +196,29 @@ def clean(obj, _depth: int = 0):
 def encode_json(obj, pretty: bool = False) -> bytes:
     """ASCII-JSON (Umlaute als \\uXXXX): keine Kodierungsprobleme in Windows PowerShell 5.1."""
     return json.dumps(
-        clean(obj), ensure_ascii=True, allow_nan=False,
-        indent=2 if pretty else None, separators=None if pretty else (",", ":"),
+        clean(obj),
+        ensure_ascii=True,
+        allow_nan=False,
+        indent=2 if pretty else None,
+        separators=None if pretty else (",", ":"),
     ).encode("ascii")
 
 
 def _stats(values) -> dict:
-    v = sorted(float(x) for x in values if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x))
+    v = sorted(
+        float(x)
+        for x in values
+        if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    )
     if not v:
         return {"n": 0, "min": None, "median": None, "mean": None, "max": None}
-    return {"n": len(v), "min": _round(v[0]), "median": _round(statistics.median(v)),
-            "mean": _round(statistics.fmean(v)), "max": _round(v[-1])}
+    return {
+        "n": len(v),
+        "min": _round(v[0]),
+        "median": _round(statistics.median(v)),
+        "mean": _round(statistics.fmean(v)),
+        "max": _round(v[-1]),
+    }
 
 
 class _Unknown:
@@ -189,7 +235,8 @@ class _Unknown:
             self.map[f"{prefix}.{k}"] = v
 
 
-# ---- Live-Abfrage (optional, gedrosselt, nur Get*) -------------------------------------------------
+# ---- Live-Abfrage (optional, gedrosselt, nur Get*)
+# -------------------------------------------------
 
 
 class LiveProbe:
@@ -197,11 +244,15 @@ class LiveProbe:
 
     * Nur auf Anfrage (kein Hintergrund-Polling): Ohne API-Aufruf entsteht kein Netzverkehr.
     * Hoechstens eine Abfrage-Runde je ``interval_s`` (mind. 0.5 s), egal wie viele Clients fragen.
-    * Eigene Renderer-Instanz mit eigenem Timeout; fragt nur bei freier gemeinsamer Renderer-Sperre ab.
+    * Eigene Renderer-Instanz mit eigenem Timeout; fragt nur bei freier gemeinsamer Renderer-Sperre
+    ab.
     * Laeuft im aufrufenden HTTP-Thread, nie im Player-Thread; blockiert die Wiedergabe nicht.
-    Beobachtereffekt: Jede Abfrage ist zusaetzlicher Verkehr zur KEF (der Player fragt selbst 2x je poll_s)."""
+    Beobachtereffekt: Jede Abfrage ist zusaetzlicher Verkehr zur KEF (der Player fragt selbst 2x je
+    poll_s)."""
 
-    def __init__(self, renderer_info, interval_s: float = 1.0, timeout_s: float = 2.0, clock=time.monotonic):
+    def __init__(
+        self, renderer_info, interval_s: float = 1.0, timeout_s: float = 2.0, clock=time.monotonic
+    ):
         from . import upnp  # lazy: nur wenn Live aktiv ist
 
         self._upnp = upnp
@@ -212,7 +263,9 @@ class LiveProbe:
         self._lock = threading.Lock()
         self._busy = threading.Lock()
         self._last: dict | None = None
-        self.calls: collections.deque = collections.deque(maxlen=1000)  # Aktionsnamen (fuer Tests/Diagnose)
+        self.calls: collections.deque = collections.deque(
+            maxlen=1000
+        )  # Aktionsnamen (fuer Tests/Diagnose)
 
     def _soap_get(self, action: str) -> dict:
         if action not in READ_ONLY_ACTIONS:  # Absicherung: nie etwas anderes senden
@@ -222,8 +275,16 @@ class LiveProbe:
 
     def _query(self) -> dict:
         t0 = self._clock()
-        res = {"queried_at": _now_iso(), "ok": False, "transport_state": None, "transport_status": None,
-               "position_s": None, "duration_s": None, "latency_ms": None, "error": None}
+        res = {
+            "queried_at": _now_iso(),
+            "ok": False,
+            "transport_state": None,
+            "transport_status": None,
+            "position_s": None,
+            "duration_s": None,
+            "latency_ms": None,
+            "error": None,
+        }
         try:
             ti = self._soap_get("GetTransportInfo")
             res["transport_state"] = ti.get("CurrentTransportState") or None
@@ -244,9 +305,12 @@ class LiveProbe:
         with self._lock:
             last = self._last
         if refresh and (last is None or now - last["mono"] >= self.interval_s):
-            if self._busy.acquire(blocking=False):  # nur ein Abfrager gleichzeitig; die anderen nehmen den Cache
+            if self._busy.acquire(
+                blocking=False
+            ):  # nur ein Abfrager gleichzeitig; die anderen nehmen den Cache
                 try:
-                    # Nur abfragen, wenn der Renderer gerade frei ist: Live darf den Player nicht aufhalten.
+                    # Nur abfragen, wenn der Renderer gerade frei ist: Live darf den Player nicht
+                    # aufhalten.
                     if self._upnp.RENDERER_LOCK.acquire(blocking=False):
                         try:
                             res = self._query()
@@ -265,7 +329,8 @@ class LiveProbe:
         return self._clock() - res["mono"]
 
 
-# ---- Sammler (wird vom Player-Rueckruf gefuettert) ---------------------------------------------------
+# ---- Sammler (wird vom Player-Rueckruf gefuettert)
+# ---------------------------------------------------
 
 
 class StatusCollector:
@@ -291,8 +356,12 @@ class StatusCollector:
         self._results: collections.OrderedDict = collections.OrderedDict()
         self._proc: dict[int, dict] = {}
         self._sink: dict = {"state": "not_read"}
-        self._counters: collections.Counter[str] = collections.Counter()  # Prozessweite Summen, bestehendes API-Verhalten
-        self._queue_counters: collections.Counter[str] = collections.Counter()  # Fehlerzaehler der aktuellen Wiedergabesitzung
+        self._counters: collections.Counter[str] = (
+            collections.Counter()
+        )  # Prozessweite Summen, bestehendes API-Verhalten
+        self._queue_counters: collections.Counter[str] = (
+            collections.Counter()
+        )  # Fehlerzaehler der aktuellen Wiedergabesitzung
         self._last_hook_error: str | None = None
         self._source_cache: dict[str, dict] = {}
         self._source_lock = threading.Lock()
@@ -300,7 +369,8 @@ class StatusCollector:
         self.api_errors = 0
         self.api_last_error: str | None = None
 
-    # ---- Konfiguration (einmaliger Schnappschuss, danach kein Zugriff mehr auf Player/Renderer) ----
+    # ---- Konfiguration (einmaliger Schnappschuss, danach kein Zugriff mehr auf Player/Renderer)
+    # ----
     def set_live(self, probe: LiveProbe | None) -> None:
         self._live = probe
 
@@ -325,8 +395,20 @@ class StatusCollector:
     def attach(self, *, player=None, renderer=None, server=None, profile=None) -> None:
         cfg: dict = {}
         if player is not None:
-            for name in ("poll_s", "fast_poll_s", "end_window_s", "start_timeout_s", "end_tolerance_s", "fmt", "bits",
-                         "dither", "serve_original", "plain", "mime_override", "convert_requested"):
+            for name in (
+                "poll_s",
+                "fast_poll_s",
+                "end_window_s",
+                "start_timeout_s",
+                "end_tolerance_s",
+                "fmt",
+                "bits",
+                "dither",
+                "serve_original",
+                "plain",
+                "mime_override",
+                "convert_requested",
+            ):
                 if hasattr(player, name):
                     cfg[name] = getattr(player, name)
             profile = profile if profile is not None else getattr(player, "profile", None)
@@ -351,8 +433,11 @@ class StatusCollector:
                     "_location": getattr(info, "location", "") or None,
                 }
         if server is not None:
-            cfg["media_server"] = {"port": getattr(server, "port", None), "bind": getattr(server, "bind", None),
-                                   "_advertise_host": getattr(server, "advertise_host", None)}
+            cfg["media_server"] = {
+                "port": getattr(server, "port", None),
+                "bind": getattr(server, "bind", None),
+                "_advertise_host": getattr(server, "advertise_host", None),
+            }
         with self._lock:
             self._cfg = cfg
 
@@ -382,36 +467,76 @@ class StatusCollector:
         e: dict = {"seq": seq, "ts": g("ts"), "event": ev, "mono": now}
         if ev == "queue_start":
             prof = g("profile") or {}
-            e.update(n_tracks=len(g("tracks") or []), profile_name=prof.get("name") if isinstance(prof, dict) else None,
-                     profile_neutral=g("profile_neutral"), poll_s=g("poll_s"), _renderer=g("renderer"))
+            e.update(
+                n_tracks=len(g("tracks") or []),
+                profile_name=prof.get("name") if isinstance(prof, dict) else None,
+                profile_neutral=g("profile_neutral"),
+                poll_s=g("poll_s"),
+                _renderer=g("renderer"),
+            )
         elif ev == "sink":
             e.update(n_protocol_infos=len(g("protocol_infos") or []), mimes=list(g("mimes") or []))
         elif ev == "sink_unavailable":
             e.update(error=g("error"))
         elif ev == "track_processed":
-            e.update(index=g("index"), name=_basename(g("src")), _path=g("src"), preamp_db=g("preamp_db"),
-                     peak_in_dbfs=g("peak_in_dbfs"), peak_out_dbfs=g("peak_out_dbfs"),
-                     guard_gain_db=g("guard_gain_db"), warnings=list(g("warnings") or []), elapsed_s=g("elapsed_s"))
+            e.update(
+                index=g("index"),
+                name=_basename(g("src")),
+                _path=g("src"),
+                preamp_db=g("preamp_db"),
+                peak_in_dbfs=g("peak_in_dbfs"),
+                peak_out_dbfs=g("peak_out_dbfs"),
+                guard_gain_db=g("guard_gain_db"),
+                warnings=list(g("warnings") or []),
+                elapsed_s=g("elapsed_s"),
+            )
         elif ev == "track_start":
-            e.update(index=g("index"), name=_basename(g("path")), _path=g("path"), processed=g("processed"),
-                     mime=g("mime"), mime_in_sink=g("mime_in_sink"),
-                     served_format=dict(g("served_format") or {}) or None)
+            e.update(
+                index=g("index"),
+                name=_basename(g("path")),
+                _path=g("path"),
+                processed=g("processed"),
+                mime=g("mime"),
+                mime_in_sink=g("mime_in_sink"),
+                served_format=dict(g("served_format") or {}) or None,
+            )
         elif ev == "track_end":
-            e.update(index=g("index"), name=_basename(g("path")), _path=g("path"), end_reason=g("end_reason"),
-                     startup_delay_s=g("startup_delay_s"), wall_s=g("wall_s"), last_position_s=g("last_position_s"),
-                     ended_early=g("ended_early"), gap_before_s=g("gap_before_s"), error=g("error"),
-                     error_category=g("error_category"), n_requests=len(g("requests") or []))
+            e.update(
+                index=g("index"),
+                name=_basename(g("path")),
+                _path=g("path"),
+                end_reason=g("end_reason"),
+                startup_delay_s=g("startup_delay_s"),
+                wall_s=g("wall_s"),
+                last_position_s=g("last_position_s"),
+                ended_early=g("ended_early"),
+                gap_before_s=g("gap_before_s"),
+                error=g("error"),
+                error_category=g("error_category"),
+                n_requests=len(g("requests") or []),
+            )
         elif ev in ("stop_failed", "cleanup_failed"):
             e.update(error=g("error"), name=_basename(g("path")), _path=g("path"))
         elif ev == "health_change":
             bad = g("status") in ("warn", "error")
-            e.update(component=g("component"), status=g("status"), previous=g("previous"), error_category=g("category"),
-                     error=g("message") if bad else None)
+            e.update(
+                component=g("component"),
+                status=g("status"),
+                previous=g("previous"),
+                error_category=g("category"),
+                error=g("message") if bad else None,
+            )
         elif ev in ("renderer_retry", "renderer_recovered"):
-            e.update(action=g("action"), attempt=g("attempt"), error_category=g("category"), error=g("error"))
+            e.update(
+                action=g("action"),
+                attempt=g("attempt"),
+                error_category=g("category"),
+                error=g("error"),
+            )
         elif ev == "queue_end":
             e.update(played=g("played"), reasons=list(g("reasons") or []))
-        else:  # unbekanntes Ereignis: nur die Feldnamen, nie die Werte (koennten Privates enthalten)
+        # unbekanntes Ereignis: nur die Feldnamen, nie die Werte (koennten Privates enthalten)
+        else:
             e.update(fields=sorted(k for k in rec if k not in ("ts", "event"))[:30])
         e["category"] = _category_of(e)
         return e
@@ -444,10 +569,15 @@ class StatusCollector:
             if not _is_index(idx):
                 self._counters["malformed_events"] += 1
                 return
-            self._proc[idx] = {"preamp_db": g("preamp_db"), "peak_in_dbfs": g("peak_in_dbfs"),
-                               "peak_out_dbfs": g("peak_out_dbfs"), "guard_gain_db": g("guard_gain_db"),
-                               "warnings": [str(w) for w in (g("warnings") or [])][:20], "elapsed_s": g("elapsed_s"),
-                               "_src": g("src")}
+            self._proc[idx] = {
+                "preamp_db": g("preamp_db"),
+                "peak_in_dbfs": g("peak_in_dbfs"),
+                "peak_out_dbfs": g("peak_out_dbfs"),
+                "guard_gain_db": g("guard_gain_db"),
+                "warnings": [str(w) for w in (g("warnings") or [])][:20],
+                "elapsed_s": g("elapsed_s"),
+                "_src": g("src"),
+            }
             while len(self._proc) > MAX_TRACKS_KEPT:
                 self._proc.pop(next(iter(self._proc)))
         elif ev == "track_start":
@@ -455,10 +585,17 @@ class StatusCollector:
                 self._counters["malformed_events"] += 1
                 return
             self._counters["tracks_started"] += 1
-            self._cur = {"index": g("index"), "path": g("path"), "served": g("served"), "processed": g("processed"),
-                         "mime": g("mime"), "mime_in_sink": g("mime_in_sink"),
-                         "served_format": dict(g("served_format") or {}) or None,
-                         "started_ts": g("ts"), "started_mono": now}
+            self._cur = {
+                "index": g("index"),
+                "path": g("path"),
+                "served": g("served"),
+                "processed": g("processed"),
+                "mime": g("mime"),
+                "mime_in_sink": g("mime_in_sink"),
+                "served_format": dict(g("served_format") or {}) or None,
+                "started_ts": g("ts"),
+                "started_mono": now,
+            }
             self._phase = "track_active"
         elif ev == "track_end":
             idx = g("index")
@@ -472,16 +609,27 @@ class StatusCollector:
             statuses = collections.Counter(str(r.get("status")) for r in reqs)
             sent = [r["bytes_sent"] for r in reqs if isinstance(r.get("bytes_sent"), (int, float))]
             res = {
-                "index": idx, "path": g("path") or cur.get("path"), "processed": cur.get("processed"),
-                "mime": cur.get("mime"), "mime_in_sink": cur.get("mime_in_sink"),
-                "served_format": cur.get("served_format"), "end_reason": g("end_reason"),
-                "startup_delay_s": g("startup_delay_s"), "wall_s": g("wall_s"), "last_position_s": g("last_position_s"),
-                "ended_early": g("ended_early"), "gap_before_s": g("gap_before_s"),
+                "index": idx,
+                "path": g("path") or cur.get("path"),
+                "processed": cur.get("processed"),
+                "mime": cur.get("mime"),
+                "mime_in_sink": cur.get("mime_in_sink"),
+                "served_format": cur.get("served_format"),
+                "end_reason": g("end_reason"),
+                "startup_delay_s": g("startup_delay_s"),
+                "wall_s": g("wall_s"),
+                "last_position_s": g("last_position_s"),
+                "ended_early": g("ended_early"),
+                "gap_before_s": g("gap_before_s"),
                 "error": str(g("error"))[:1000] if g("error") else None,
                 "error_category": g("error_category"),
-                "requests": {"count": len(reqs), "methods": dict(methods), "statuses": dict(statuses),
-                             "bytes_sent": int(sum(sent)) if sent else None,
-                             "range_requests": sum(1 for r in reqs if r.get("range"))},
+                "requests": {
+                    "count": len(reqs),
+                    "methods": dict(methods),
+                    "statuses": dict(statuses),
+                    "bytes_sent": int(sum(sent)) if sent else None,
+                    "range_requests": sum(1 for r in reqs if r.get("range")),
+                },
                 "ended_at": g("ts"),
             }
             self._results[idx] = res
@@ -490,7 +638,11 @@ class StatusCollector:
             self._cur = None
             self._phase = "between_tracks"
         elif ev == "queue_end":
-            self._queue_end = {"ended_at": g("ts"), "played": g("played"), "reasons": list(g("reasons") or [])}
+            self._queue_end = {
+                "ended_at": g("ts"),
+                "played": g("played"),
+                "reasons": list(g("reasons") or []),
+            }
             self._cur = None
             self._phase = "queue_ended"
         elif ev == "stop_failed":
@@ -519,7 +671,8 @@ class StatusCollector:
             self.api_errors += 1
             self.api_last_error = text
 
-    # ---- Lesen ---------------------------------------------------------------------------------------
+    # ---- Lesen
+    # ---------------------------------------------------------------------------------------
     def snapshot(self) -> dict:
         with self._lock:
             return {
@@ -567,7 +720,8 @@ class StatusCollector:
         return info, err
 
 
-# ---- Darstellung der Endpunkte ----------------------------------------------------------------------------
+# ---- Darstellung der Endpunkte
+# ----------------------------------------------------------------------------
 
 
 def _category_of(e: dict) -> str:
@@ -599,7 +753,9 @@ def _level_of(e: dict) -> str:
 
 
 class StatusApp:
-    """Erzeugt die JSON-Antworten aus Sammler (und optionaler Live-Abfrage). Kennt weder HTTP noch Player."""
+    """Erzeugt die JSON-Antworten aus Sammler (und optionaler Live-Abfrage). Kennt weder HTTP
+    noch Player.
+    """
 
     def __init__(self, collector: StatusCollector):
         self.c = collector
@@ -624,42 +780,80 @@ class StatusApp:
 
     def _track_summary(self, r: dict, snap: dict, proc: bool = True) -> dict:
         out = {
-            "index": r["index"], "number": (r["index"] + 1) if isinstance(r.get("index"), int) else None,
-            "name": _basename(r.get("path")), "processed": r.get("processed"), "mime": r.get("mime"),
-            "mime_in_sink": r.get("mime_in_sink"), "served_format": r.get("served_format"),
-            "end_reason": r.get("end_reason"), "startup_delay_s": r.get("startup_delay_s"),
-            "gap_before_s": r.get("gap_before_s"), "wall_s": r.get("wall_s"),
-            "last_position_s": r.get("last_position_s"), "ended_early": r.get("ended_early"),
+            "index": r["index"],
+            "number": (r["index"] + 1) if isinstance(r.get("index"), int) else None,
+            "name": _basename(r.get("path")),
+            "processed": r.get("processed"),
+            "mime": r.get("mime"),
+            "mime_in_sink": r.get("mime_in_sink"),
+            "served_format": r.get("served_format"),
+            "end_reason": r.get("end_reason"),
+            "startup_delay_s": r.get("startup_delay_s"),
+            "gap_before_s": r.get("gap_before_s"),
+            "wall_s": r.get("wall_s"),
+            "last_position_s": r.get("last_position_s"),
+            "ended_early": r.get("ended_early"),
             "error": scrub(r["error"], self.details) if r.get("error") else None,
-            "error_category": r.get("error_category"), "requests": r.get("requests"),
+            "error_category": r.get("error_category"),
+            "requests": r.get("requests"),
         }
         if self.details:
             out["path"] = r.get("path")
         if proc and r.get("index") in snap["proc"]:
             p = snap["proc"][r["index"]]
-            out["dsp"] = {k: p[k] for k in ("preamp_db", "peak_in_dbfs", "peak_out_dbfs", "guard_gain_db", "elapsed_s")}
+            out["dsp"] = {
+                k: p[k]
+                for k in (
+                    "preamp_db",
+                    "peak_in_dbfs",
+                    "peak_out_dbfs",
+                    "guard_gain_db",
+                    "elapsed_s",
+                )
+            }
         return out
 
     def _live(self, refresh: bool) -> dict:
         probe = self.c.live
         if probe is None:
-            return {"enabled": False, "reason": "Live-Abfrage aus (Standard). Start mit --api-live, um Position und "
-                                                "Transportstatus vom Renderer zu lesen; das erzeugt zusaetzlichen Verkehr zur KEF."}
+            return {
+                "enabled": False,
+                "reason": "Live-Abfrage aus (Standard). Start mit --api-live, um Position und "
+                "Transportstatus vom Renderer zu lesen; das erzeugt zusaetzlichen Verkehr zur KEF.",
+            }
         res = probe.get(refresh=refresh)
-        out = {"enabled": True, "interval_s": probe.interval_s, "timeout_s": probe.timeout_s,
-               "actions": list(READ_ONLY_ACTIONS), "available": False, "age_s": None, "queried_at": None,
-               "ok": None, "error": None, "latency_ms": None}
+        out = {
+            "enabled": True,
+            "interval_s": probe.interval_s,
+            "timeout_s": probe.timeout_s,
+            "actions": list(READ_ONLY_ACTIONS),
+            "available": False,
+            "age_s": None,
+            "queried_at": None,
+            "ok": None,
+            "error": None,
+            "latency_ms": None,
+        }
         if res is None:
             out["error"] = "noch keine Abfrage erfolgt"
             return out
         age = probe.age_s(res)
-        stale = age > max(3.0 * probe.interval_s, 3.0)  # zu alt, um als aktueller Zustand zu gelten (z. B. Export am Ende)
+        stale = age > max(
+            3.0 * probe.interval_s, 3.0
+        )  # zu alt, um als aktueller Zustand zu gelten (z. B. Export am Ende)
         err = scrub(res["error"], self.details) if res["error"] else None
         if stale and res["ok"]:
             err = f"letzte erfolgreiche Abfrage vor {age:.1f} s, zu alt fuer einen aktuellen Wert"
-        out.update(available=bool(res["ok"]) and not stale, stale=stale, queried_at=res["queried_at"],
-                   ok=None if stale else res["ok"], latency_ms=res["latency_ms"], age_s=_round(age), error=err,
-                   _res=res)
+        out.update(
+            available=bool(res["ok"]) and not stale,
+            stale=stale,
+            queried_at=res["queried_at"],
+            ok=None if stale else res["ok"],
+            latency_ms=res["latency_ms"],
+            age_s=_round(age),
+            error=err,
+            _res=res,
+        )
         return out
 
     # -- status --
@@ -675,10 +869,13 @@ class StatusApp:
             title = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", title) if title else None
             sf = cur.get("served_format") or {}
             track = {
-                "index": idx, "number": (idx + 1) if isinstance(idx, int) else None,
+                "index": idx,
+                "number": (idx + 1) if isinstance(idx, int) else None,
                 "name": _basename(cur["path"]),
                 "title": {"value": title, "source": "filename"},
-                "processed": cur["processed"], "mime": cur["mime"], "mime_in_sink": cur["mime_in_sink"],
+                "processed": cur["processed"],
+                "mime": cur["mime"],
+                "mime_in_sink": cur["mime_in_sink"],
                 "duration_s": _round(sf.get("duration_s")),
                 "event_started_at": cur["started_ts"],
                 "wall_since_start_s": _round(now - cur["started_mono"]),
@@ -687,16 +884,24 @@ class StatusApp:
             }
             if self.details:
                 track["path"] = cur["path"]
-            u.add("track.title.tags", "Titel/Interpret aus den Datei-Tags liefert der Player nicht an die API; "
-                                      "als Titel dient der Dateiname.")
+            u.add(
+                "track.title.tags",
+                "Titel/Interpret aus den Datei-Tags liefert der Player nicht an die API; "
+                "als Titel dient der Dateiname.",
+            )
             if not lv:
-                why = ("Live-Abfrage aus (--api-live)" if not live["enabled"]
-                       else f"Live-Abfrage ohne Ergebnis: {live.get('error') or 'keine Daten'}")
+                why = (
+                    "Live-Abfrage aus (--api-live)"
+                    if not live["enabled"]
+                    else f"Live-Abfrage ohne Ergebnis: {live.get('error') or 'keine Daten'}"
+                )
                 u.add("track.position_s", why)
                 u.add("track.transport_state", why)
                 u.add("track.paused", why + "; Pause ist ohne Renderer-Abfrage nicht erkennbar.")
             else:
-                track["paused"] = (lv["transport_state"] == "PAUSED_PLAYBACK") if lv["transport_state"] else None
+                track["paused"] = (
+                    (lv["transport_state"] == "PAUSED_PLAYBACK") if lv["transport_state"] else None
+                )
                 if lv["transport_state"] is None:
                     u.add("track.paused", "Renderer meldete keinen Transportstatus")
                 if lv["position_s"] is None:
@@ -704,10 +909,15 @@ class StatusApp:
             if track["duration_s"] is None:
                 u.add("track.duration_s", "Dauer der gesendeten Datei nicht ermittelt")
         else:
-            u.add("track", {"no_queue": "Es lief noch keine Warteschlange in diesem Prozess.",
-                            "preparing": "Warteschlange wird vorbereitet, noch kein Titel gestartet.",
-                            "between_tracks": "Zwischen zwei Titeln.",
-                            "queue_ended": "Warteschlange beendet."}.get(snap["phase"], "kein aktiver Titel"))
+            u.add(
+                "track",
+                {
+                    "no_queue": "Es lief noch keine Warteschlange in diesem Prozess.",
+                    "preparing": "Warteschlange wird vorbereitet, noch kein Titel gestartet.",
+                    "between_tracks": "Zwischen zwei Titeln.",
+                    "queue_ended": "Warteschlange beendet.",
+                }.get(snap["phase"], "kein aktiver Titel"),
+            )
         last_ev = snap["events"][-1] if snap["events"] else None
         last_done = snap["results"][-1] if snap["results"] else None
         q = snap["queue"]
@@ -716,19 +926,48 @@ class StatusApp:
             "phase_meaning": {
                 "no_queue": "noch keine Warteschlange gestartet",
                 "preparing": "Warteschlange laeuft, noch kein Titel gestartet",
-                "track_active": "Player fuehrt einen Titel (Start-Wartezeit, Wiedergabe oder Pause; Details nur mit Live-Abfrage)",
+                "track_active": "Player fuehrt einen Titel (Start-Wartezeit, Wiedergabe oder "
+                                "Pause; Details nur mit Live-Abfrage)",
                 "between_tracks": "Titel beendet, naechster noch nicht gestartet",
                 "queue_ended": "Warteschlange beendet",
             }[snap["phase"]],
-            "queue": ({"n_tracks": q["n_tracks"], "tracks_finished": len(snap["results"]),
-                       "started_at": q["started_at"], "ended_at": (snap["queue_end"] or {}).get("ended_at")}
-                      if q else None),
+            "queue": (
+                {
+                    "n_tracks": q["n_tracks"],
+                    "tracks_finished": len(snap["results"]),
+                    "started_at": q["started_at"],
+                    "ended_at": (snap["queue_end"] or {}).get("ended_at"),
+                }
+                if q
+                else None
+            ),
             "track": track,
-            "last_finished_track": ({k: self._track_summary(last_done, snap, proc=False)[k]
-                                     for k in ("index", "number", "name", "end_reason", "startup_delay_s",
-                                               "gap_before_s", "ended_early")} if last_done else None),
-            "last_event": ({"seq": last_ev["seq"], "event": last_ev["event"], "ts": last_ev["ts"],
-                            "age_s": _round(now - last_ev["mono"])} if last_ev else None),
+            "last_finished_track": (
+                {
+                    k: self._track_summary(last_done, snap, proc=False)[k]
+                    for k in (
+                        "index",
+                        "number",
+                        "name",
+                        "end_reason",
+                        "startup_delay_s",
+                        "gap_before_s",
+                        "ended_early",
+                    )
+                }
+                if last_done
+                else None
+            ),
+            "last_event": (
+                {
+                    "seq": last_ev["seq"],
+                    "event": last_ev["event"],
+                    "ts": last_ev["ts"],
+                    "age_s": _round(now - last_ev["mono"]),
+                }
+                if last_ev
+                else None
+            ),
             "live": {k: v for k, v in live.items() if k != "_res"},
         }
         if not q:
@@ -743,9 +982,18 @@ class StatusApp:
         sink = snap["sink"]
         data: dict = {}
         if r:
-            ident = {"manufacturer": r["manufacturer"], "model_name": r["model_name"], "device_type": r["device_type"]}
+            ident = {
+                "manufacturer": r["manufacturer"],
+                "model_name": r["model_name"],
+                "device_type": r["device_type"],
+            }
             if self.details:
-                ident.update(friendly_name=r["_friendly_name"], host=r["_host"], udn=r["_udn"], location=r["_location"])
+                ident.update(
+                    friendly_name=r["_friendly_name"],
+                    host=r["_host"],
+                    udn=r["_udn"],
+                    location=r["_location"],
+                )
             else:
                 for k in ("friendly_name", "host", "udn", "location"):
                     ident[k] = "redacted"
@@ -760,18 +1008,26 @@ class StatusApp:
         if sink.get("error"):
             data["sink"]["error"] = scrub(sink["error"], self.details)
         if sink["state"] == "not_read":
-            u.add("sink", "Sink-Formate wurden noch nicht gelesen (kommt beim Start der Warteschlange)")
+            u.add(
+                "sink",
+                "Sink-Formate wurden noch nicht gelesen (kommt beim Start der Warteschlange)",
+            )
         elif sink["state"] == "unavailable":
             u.add("sink.mimes", "Renderer lieferte die Sink-Formate nicht")
+
         def has(*names):
             return None if mimes is None else any(m.lower() in names for m in mimes)
+
         data["capabilities"] = {
             "flac_in_sink": has("audio/flac", "audio/x-flac"),
             "wav_in_sink": has("audio/wav", "audio/x-wav", "audio/vnd.wave"),
             "mp3_in_sink": has("audio/mpeg"),
             "note": "Eigenangabe des Geraets (GetProtocolInfo), kein Wiedergabetest.",
         }
-        u.add("capabilities.gapless", "nicht abgefragt (SCPD/SetNextAVTransportURI wird nicht gelesen)")
+        u.add(
+            "capabilities.gapless",
+            "nicht abgefragt (SCPD/SetNextAVTransportURI wird nicht gelesen)",
+        )
         lv = live.get("_res") if live.get("available") else None
         if lv:
             reach = True
@@ -779,20 +1035,35 @@ class StatusApp:
             reach = False
         else:
             reach = None  # ohne Live, ohne Ergebnis oder mit zu altem Ergebnis: nicht behaupten
-        data["connection"] = {"reachable": reach, "source": "live" if live["enabled"] else None,
-                              "last_check_ms": live.get("latency_ms"), "last_check_age_s": live.get("age_s"),
-                              "evidence": {"sink_state": sink["state"], "sink_at": sink.get("at"),
-                                           "tracks_with_error": sum(1 for x in snap["results"]
-                                                                    if x.get("end_reason") not in _OK_END)}}
+        data["connection"] = {
+            "reachable": reach,
+            "source": "live" if live["enabled"] else None,
+            "last_check_ms": live.get("latency_ms"),
+            "last_check_age_s": live.get("age_s"),
+            "evidence": {
+                "sink_state": sink["state"],
+                "sink_at": sink.get("at"),
+                "tracks_with_error": sum(
+                    1 for x in snap["results"] if x.get("end_reason") not in _OK_END
+                ),
+            },
+        }
         if reach is None:
-            u.add("connection.reachable", "nicht ermittelbar: ohne Live-Abfrage (--api-live), ohne Ergebnis oder die letzte "
-                                          "Abfrage ist zu alt; Hinweise nur unter evidence")
+            u.add(
+                "connection.reachable",
+                "nicht ermittelbar: ohne Live-Abfrage (--api-live), ohne Ergebnis oder die letzte "
+                "Abfrage ist zu alt; Hinweise nur unter evidence",
+            )
         data["live"] = {k: v for k, v in live.items() if k != "_res"}
         ms = cfg.get("media_server")
         if ms:
             bind = ms.get("bind")
-            data["media_server"] = {"port": ms.get("port"),
-                                    "bind": bind if (self.details or bind in ("0.0.0.0", "127.0.0.1", "::", None)) else "redacted"}
+            data["media_server"] = {
+                "port": ms.get("port"),
+                "bind": bind
+                if (self.details or bind in ("0.0.0.0", "127.0.0.1", "::", None))
+                else "redacted",
+            }
             if self.details:
                 data["media_server"]["advertise_host"] = ms.get("_advertise_host")
             else:
@@ -805,7 +1076,11 @@ class StatusApp:
         cfg = snap["cfg"]
         q = snap["queue"]
         prof = (q or {}).get("profile") or cfg.get("profile")
-        source = "queue_start-Ereignis" if (q and q.get("profile")) else ("Player-Konfiguration" if prof else None)
+        source = (
+            "queue_start-Ereignis"
+            if (q and q.get("profile"))
+            else ("Player-Konfiguration" if prof else None)
+        )
         data: dict = {"profile": None, "source": source}
         if prof:
             ch = prof.get("channels") or {}
@@ -814,7 +1089,12 @@ class StatusApp:
                 if key in ch:
                     channels[key] = dict(ch[key], defined_in_profile=True)
                 else:
-                    channels[key] = {"gain_db": 0.0, "delay_ms": 0.0, "filters": [], "defined_in_profile": False}
+                    channels[key] = {
+                        "gain_db": 0.0,
+                        "delay_ms": 0.0,
+                        "filters": [],
+                        "defined_in_profile": False,
+                    }
             data["profile"] = {
                 "name": prof.get("name"),
                 "is_neutral": (q or {}).get("profile_neutral", cfg.get("profile_neutral")),
@@ -832,21 +1112,51 @@ class StatusApp:
         for r in snap["results"][-MAX_TRACKS_IN_DIAG:]:
             p = snap["proc"].get(r["index"])
             if p:
-                applied.append({"index": r["index"], "name": _basename(r.get("path")),
-                                **{k: p[k] for k in ("preamp_db", "peak_in_dbfs", "peak_out_dbfs", "guard_gain_db",
-                                                     "elapsed_s")}})
+                applied.append(
+                    {
+                        "index": r["index"],
+                        "name": _basename(r.get("path")),
+                        **{
+                            k: p[k]
+                            for k in (
+                                "preamp_db",
+                                "peak_in_dbfs",
+                                "peak_out_dbfs",
+                                "guard_gain_db",
+                                "elapsed_s",
+                            )
+                        },
+                    }
+                )
         cur = snap["cur"]
         if cur and cur["index"] in snap["proc"]:
             p = snap["proc"][cur["index"]]
-            applied.append({"index": cur["index"], "name": _basename(cur["path"]),
-                            **{k: p[k] for k in ("preamp_db", "peak_in_dbfs", "peak_out_dbfs", "guard_gain_db", "elapsed_s")},
-                            "current": True})
+            applied.append(
+                {
+                    "index": cur["index"],
+                    "name": _basename(cur["path"]),
+                    **{
+                        k: p[k]
+                        for k in (
+                            "preamp_db",
+                            "peak_in_dbfs",
+                            "peak_out_dbfs",
+                            "guard_gain_db",
+                            "elapsed_s",
+                        )
+                    },
+                    "current": True,
+                }
+            )
         data["applied_per_track"] = applied[-50:]
         data["output"] = {k: cfg.get(k) for k in ("fmt", "bits", "dither") if k in cfg}
         if "bits" in cfg and cfg["bits"] is None:
             data["output"]["bits"] = "wie Quelle"
         if not applied:
-            u.add("applied_per_track", "noch kein Titel verarbeitet (bei neutralem Profil wird das Original gesendet)")
+            u.add(
+                "applied_per_track",
+                "noch kein Titel verarbeitet (bei neutralem Profil wird das Original gesendet)",
+            )
         return data, u.map
 
     # -- audio --
@@ -855,34 +1165,58 @@ class StatusApp:
         served = r.get("served_format")
         processed = r.get("processed")
         neutral = (snap["queue"] or {}).get("profile_neutral")
-        out = {"index": r.get("index"), "name": _basename(r.get("path")), "current": current,
-               "mime": r.get("mime"), "mime_in_sink": r.get("mime_in_sink"), "target_format": served}
+        out = {
+            "index": r.get("index"),
+            "name": _basename(r.get("path")),
+            "current": current,
+            "mime": r.get("mime"),
+            "mime_in_sink": r.get("mime_in_sink"),
+            "target_format": served,
+        }
         src = None
         if processed is False:
             src = served
             out["source_format"] = {"value": served, "origin": "gesendete Datei ist das Original"}
         elif processed is True and r.get("path"):
             src, err = self.c.source_info(r["path"])
-            out["source_format"] = {"value": src, "origin": "Kopfdaten der Quelldatei (von der API gelesen)"}
+            out["source_format"] = {
+                "value": src,
+                "origin": "Kopfdaten der Quelldatei (von der API gelesen)",
+            }
             if err:
                 u.add(f"source_format.{r.get('index')}", scrub(err, self.details))
         else:
             out["source_format"] = {"value": None, "origin": None}
-            u.add(f"source_format.{r.get('index')}", "unbekannt (Titel nicht gestartet oder Pfad fehlt)")
+            u.add(
+                f"source_format.{r.get('index')}",
+                "unbekannt (Titel nicht gestartet oder Pfad fehlt)",
+            )
         if processed is None:
             path: dict[str, str | None] = {"mode": None, "description": None}
             u.add(f"processing_path.{r.get('index')}", "unbekannt")
         elif processed is False:
-            path = {"mode": "original",
-                    "description": "Originaldatei unveraendert (bitgenau) ueber den Medienserver an den Renderer"}
+            path = {
+                "mode": "original",
+                "description": "Originaldatei unveraendert (bitgenau) ueber den Medienserver an "
+                               "den Renderer",
+            }
         else:
-            path = {"mode": "dsp" if neutral is False else "convert",
-                    "description": ("Dekodieren, Filter/Pegel/Delay, Kodieren und Senden" if neutral is False
-                                    else "Dekodieren, Umwandeln (Format/Bittiefe), Kodieren und Senden; kein Filter")
-                    if neutral is not None else "verarbeitet (Profilzustand unbekannt)"}
+            path = {
+                "mode": "dsp" if neutral is False else "convert",
+                "description": (
+                    "Dekodieren, Filter/Pegel/Delay, Kodieren und Senden"
+                    if neutral is False
+                    else "Dekodieren, Umwandeln (Format/Bittiefe), Kodieren und Senden; kein Filter"
+                )
+                if neutral is not None
+                else "verarbeitet (Profilzustand unbekannt)",
+            }
         out["processing_path"] = path
         if src and served:
-            out["differs"] = {k: (src.get(k) != served.get(k)) for k in ("format", "samplerate", "channels", "bits")}
+            out["differs"] = {
+                k: (src.get(k) != served.get(k))
+                for k in ("format", "samplerate", "channels", "bits")
+            }
         if self.details and r.get("path"):
             out["path"] = r["path"]
         return out, u.map
@@ -891,9 +1225,21 @@ class StatusApp:
         u = _Unknown()
         cfg = snap["cfg"]
         data: dict = {
-            "serving": {k: cfg.get(k) for k in ("serve_original", "convert_requested", "fmt", "bits", "dither", "plain",
-                                                "mime_override") if k in cfg},
-            "current": None, "recent": [],
+            "serving": {
+                k: cfg.get(k)
+                for k in (
+                    "serve_original",
+                    "convert_requested",
+                    "fmt",
+                    "bits",
+                    "dither",
+                    "plain",
+                    "mime_override",
+                )
+                if k in cfg
+            },
+            "current": None,
+            "recent": [],
         }
         cur = snap["cur"]
         if cur:
@@ -912,7 +1258,10 @@ class StatusApp:
     def _repair_status(self) -> dict:
         sup = self.c.repair
         if sup is None:
-            return {"enabled": False, "reason": "D2 nicht aktiviert (--enable-repair); nur D1-Schattenentscheidungen."}
+            return {
+                "enabled": False,
+                "reason": "D2 nicht aktiviert (--enable-repair); nur D1-Schattenentscheidungen.",
+            }
         try:
             return sup.status()
         except Exception:  # noqa: BLE001
@@ -922,41 +1271,86 @@ class StatusApp:
         u = _Unknown()
         mon = self.c.health
         if mon is None:
-            u.add("monitor", "Gesundheitsueberwachung nicht aktiv (Standard bei 'play'; --no-health schaltet sie ab)")
+            u.add(
+                "monitor",
+                "Gesundheitsueberwachung nicht aktiv (Standard bei 'play'; --no-health schaltet "
+                "sie ab)",
+            )
             return {"enabled": False, "reason": "Gesundheitsueberwachung nicht aktiv."}, u.map
         h = mon.snapshot()
         comps = {}
         for name, r in h["components"].items():
-            ev = {k: v for k, v in (r.get("evidence") or {}).items() if self.details or k in _HEALTH_PUBLIC_EVIDENCE}
-            comps[name] = {"status": r["status"], "category": _COMPONENT_CATEGORY.get(name, "process"),
-                           "error_category": r.get("category"), "message": scrub(r["message"], self.details),
-                           "latency_ms": r.get("latency_ms"), "last_checked_at": r.get("ts"), "since": r.get("since"),
-                           "evidence": ev}
-        data = {"enabled": True, "overall": h["overall"], "monitor": {k: h[k] for k in (
-            "state", "interval_s", "ticks", "errors", "last_tick_at", "last_tick_age_s", "renderer_checks_paused")},
+            ev = {
+                k: v
+                for k, v in (r.get("evidence") or {}).items()
+                if self.details or k in _HEALTH_PUBLIC_EVIDENCE
+            }
+            comps[name] = {
+                "status": r["status"],
+                "category": _COMPONENT_CATEGORY.get(name, "process"),
+                "error_category": r.get("category"),
+                "message": scrub(r["message"], self.details),
+                "latency_ms": r.get("latency_ms"),
+                "last_checked_at": r.get("ts"),
+                "since": r.get("since"),
+                "evidence": ev,
+            }
+        data = {
+            "enabled": True,
+            "overall": h["overall"],
+            "monitor": {
+                k: h[k]
+                for k in (
+                    "state",
+                    "interval_s",
+                    "ticks",
+                    "errors",
+                    "last_tick_at",
+                    "last_tick_age_s",
+                    "renderer_checks_paused",
+                )
+            },
             "components": comps,
             "repair": self._repair_status(),
-            "notes": ["Nur lesende Abfragen (HTTP-GET der Geraetebeschreibung, GetTransportInfo).",
-                      "Waehrend ein Titel spielt, werden keine Renderer-Abfragen gesendet (renderer_checks_paused).",
-                      "Eine blockierende Windows-Firewall ist von hier aus nicht erkennbar."]}
+            "notes": [
+                "Nur lesende Abfragen (HTTP-GET der Geraetebeschreibung, GetTransportInfo).",
+                "Waehrend ein Titel spielt, werden keine Renderer-Abfragen gesendet "
+                "(renderer_checks_paused).",
+                "Eine blockierende Windows-Firewall ist von hier aus nicht erkennbar.",
+            ],
+        }
         if h["last_error"]:
             data["monitor"]["last_error"] = scrub(h["last_error"], self.details)
         return data, u.map
 
     # -- logs --
-    def logs(self, snap: dict, limit: int, since: int, level: str, category: str | None = None) -> tuple[dict, dict]:
+    def logs(
+        self, snap: dict, limit: int, since: int, level: str, category: str | None = None
+    ) -> tuple[dict, dict]:
         u = _Unknown()
         floor = _LEVELS[level]
-        sel = [e for e in snap["events"] if e["seq"] > since and _LEVELS[_level_of(e)] >= floor
-               and (category is None or e.get("category") == category)]
+        sel = [
+            e
+            for e in snap["events"]
+            if e["seq"] > since
+            and _LEVELS[_level_of(e)] >= floor
+            and (category is None or e.get("category") == category)
+        ]
         sel = sel[-limit:]
         evs = snap["events"]
         data = {
-            "events": [self._ev(e) for e in sel], "returned": len(sel), "limit": limit, "since": since, "level": level,
+            "events": [self._ev(e) for e in sel],
+            "returned": len(sel),
+            "limit": limit,
+            "since": since,
+            "level": level,
             "category": category,
-            "newest_seq": snap["seq"], "oldest_seq_in_buffer": evs[0]["seq"] if evs else None,
-            "buffer_size": EVENT_BUFFER, "dropped_total": snap["dropped"],
-            "scope": "nur Ereignisse dieses Prozesses seit Start; keine Zeilen aus alten Protokolldateien",
+            "newest_seq": snap["seq"],
+            "oldest_seq_in_buffer": evs[0]["seq"] if evs else None,
+            "buffer_size": EVENT_BUFFER,
+            "dropped_total": snap["dropped"],
+            "scope": "nur Ereignisse dieses Prozesses seit Start; keine Zeilen aus alten "
+                     "Protokolldateien",
         }
         if not evs:
             u.add("events", "noch keine Ereignisse")
@@ -971,7 +1365,8 @@ class StatusApp:
             "startup_delay_s": _stats(r.get("startup_delay_s") for r in rs),
             "resolution_hint": {
                 "fast_poll_s": cfg.get("fast_poll_s"), "poll_s": cfg.get("poll_s"),
-                "note": "Zeiten sind Abfragezeitpunkte des Players (Auflösung ca. fast_poll_s kurz vor Titelende und "
+                "note": "Zeiten sind Abfragezeitpunkte des Players (Auflösung ca. fast_poll_s "
+                        "kurz vor Titelende und "
                         "beim Start, sonst poll_s) plus SOAP-Latenz. Modellangabe, nicht gemessen.",
             },
         }
@@ -980,81 +1375,199 @@ class StatusApp:
         out: list[dict] = []
 
         def add(level, code, msg, category, ts=None, **ev):
-            # ts: Zeitpunkt des zugrunde liegenden Ereignisses, wenn bekannt; sonst Zeitpunkt der Auswertung
-            queue_scoped = {"track_problem", "ended_early", "mime_not_in_sink", "sink_unavailable",
-                            "stop_failed", "cleanup_failed", "renderer_retries", "clipping_guard"}
+            # ts: Zeitpunkt des zugrunde liegenden Ereignisses, wenn bekannt; sonst Zeitpunkt der
+            # Auswertung
+            queue_scoped = {
+                "track_problem",
+                "ended_early",
+                "mime_not_in_sink",
+                "sink_unavailable",
+                "stop_failed",
+                "cleanup_failed",
+                "renderer_retries",
+                "clipping_guard",
+            }
             scope = "queue" if code in queue_scoped and snap.get("queue") is not None else "process"
             if scope == "queue":
                 ev.setdefault("queue_started_at", snap["queue"].get("started_at"))
-            out.append({"level": level, "code": code, "category": category, "scope": scope, "message": msg,
-                        "ts": ts or snap["now_iso"], "ts_source": "event" if ts else "evaluation", "evidence": ev})
+            out.append(
+                {
+                    "level": level,
+                    "code": code,
+                    "category": category,
+                    "scope": scope,
+                    "message": msg,
+                    "ts": ts or snap["now_iso"],
+                    "ts_source": "event" if ts else "evaluation",
+                    "evidence": ev,
+                }
+            )
 
         for r in snap["results"]:
             name = _basename(r.get("path"))
             if r.get("end_reason") not in _OK_END:
-                add("error", "track_problem", f"Titel {r['index'] + 1} endete mit '{r.get('end_reason')}'.",
-                    _ERROR_CATEGORY.get(r.get("error_category"), "renderer"), r.get("ended_at"), index=r["index"], name=name, end_reason=r.get("end_reason"), error_category=r.get("error_category"),
-                    error=scrub(r["error"], self.details) if r.get("error") else None)
+                add(
+                    "error",
+                    "track_problem",
+                    f"Titel {r['index'] + 1} endete mit '{r.get('end_reason')}'.",
+                    _ERROR_CATEGORY.get(r.get("error_category"), "renderer"),
+                    r.get("ended_at"),
+                    index=r["index"],
+                    name=name,
+                    end_reason=r.get("end_reason"),
+                    error_category=r.get("error_category"),
+                    error=scrub(r["error"], self.details) if r.get("error") else None,
+                )
             elif r.get("ended_early"):
-                add("warn", "ended_early", f"Titel {r['index'] + 1} endete frueher als die Dauer.",
-                    "renderer", r.get("ended_at"), index=r["index"], name=name, last_position_s=r.get("last_position_s"))
+                add(
+                    "warn",
+                    "ended_early",
+                    f"Titel {r['index'] + 1} endete frueher als die Dauer.",
+                    "renderer",
+                    r.get("ended_at"),
+                    index=r["index"],
+                    name=name,
+                    last_position_s=r.get("last_position_s"),
+                )
             if r.get("mime_in_sink") is False:
-                add("warn", "mime_not_in_sink", f"MIME-Typ {r.get('mime')} steht nicht in den Sink-Formaten des Renderers.",
-                    "upnp", r.get("ended_at"), index=r["index"], name=name, mime=r.get("mime"))
+                add(
+                    "warn",
+                    "mime_not_in_sink",
+                    f"MIME-Typ {r.get('mime')} steht nicht in den Sink-Formaten des Renderers.",
+                    "upnp",
+                    r.get("ended_at"),
+                    index=r["index"],
+                    name=name,
+                    mime=r.get("mime"),
+                )
         if snap["sink"]["state"] == "unavailable":
-            add("warn", "sink_unavailable", "Sink-Formate des Renderers waren nicht lesbar.", "upnp", snap["sink"].get("at"),
-                error=scrub(snap["sink"].get("error", ""), self.details))
+            add(
+                "warn",
+                "sink_unavailable",
+                "Sink-Formate des Renderers waren nicht lesbar.",
+                "upnp",
+                snap["sink"].get("at"),
+                error=scrub(snap["sink"].get("error", ""), self.details),
+            )
         # Vor queue_start eingehende Ereignisse behalten die historische Prozess-Sicht;
         # sobald eine Queue existiert, werden nur noch deren Zaehler diagnostiziert.
-        counters = snap.get("queue_counters", {}) if snap.get("queue") is not None else snap["counters"]
-        for key, code, txt, cat in (("stop_failed", "stop_failed", "Stop am Renderer schlug fehl", "renderer"),
-                                    ("cleanup_failed", "cleanup_failed", "Temporaere Datei konnte nicht geloescht werden", "cache")):
+        counters = (
+            snap.get("queue_counters", {}) if snap.get("queue") is not None else snap["counters"]
+        )
+        for key, code, txt, cat in (
+            ("stop_failed", "stop_failed", "Stop am Renderer schlug fehl", "renderer"),
+            (
+                "cleanup_failed",
+                "cleanup_failed",
+                "Temporaere Datei konnte nicht geloescht werden",
+                "cache",
+            ),
+        ):
             n = counters.get(key, 0)
             if n:
                 add("warn", code, f"{txt} ({n}x).", cat, count=n)
         n_retry = counters.get("renderer_retry", 0)
         if n_retry:
             recovered = counters.get("renderer_recovered", 0)
-            add("warn", "renderer_retries", f"Renderer-Aufrufe wurden {n_retry}x wiederholt "
-                f"({recovered}x danach erfolgreich).", "renderer",
-                retries=n_retry, recovered=recovered)
+            add(
+                "warn",
+                "renderer_retries",
+                f"Renderer-Aufrufe wurden {n_retry}x wiederholt ({recovered}x danach erfolgreich).",
+                "renderer",
+                retries=n_retry,
+                recovered=recovered,
+            )
         h = self.c.health.snapshot() if self.c.health is not None else None
         if h is not None:
             for comp, r in h["components"].items():
                 if r["status"] in ("warn", "error"):
-                    add(r["status"], f"health_{comp}", scrub(r["message"], self.details), _COMPONENT_CATEGORY.get(comp, "process"),
-                        r.get("since"), error_category=r.get("category"), latency_ms=r.get("latency_ms"))
+                    add(
+                        r["status"],
+                        f"health_{comp}",
+                        scrub(r["message"], self.details),
+                        _COMPONENT_CATEGORY.get(comp, "process"),
+                        r.get("since"),
+                        error_category=r.get("category"),
+                        latency_ms=r.get("latency_ms"),
+                    )
             if h["state"] == "stalled":
-                add("warn", "health_monitor_stalled", "Die Gesundheitsueberwachung liefert keine aktuellen Werte.",
-                    "diagnostics", last_tick_age_s=h["last_tick_age_s"], errors=h["errors"],
-                    last_error=scrub(h["last_error"] or "", self.details))
-            if h["errors"]:
-                add("warn", "health_monitor_errors",
-                    f"Die Gesundheitsueberwachung hat {h['errors']} interne Fehler registriert.",
-                    "diagnostics", count=h["errors"],
+                add(
+                    "warn",
+                    "health_monitor_stalled",
+                    "Die Gesundheitsueberwachung liefert keine aktuellen Werte.",
+                    "diagnostics",
+                    last_tick_age_s=h["last_tick_age_s"],
+                    errors=h["errors"],
                     last_error=scrub(h["last_error"] or "", self.details),
-                    monitor_state=h["state"])
+                )
+            if h["errors"]:
+                add(
+                    "warn",
+                    "health_monitor_errors",
+                    f"Die Gesundheitsueberwachung hat {h['errors']} interne Fehler registriert.",
+                    "diagnostics",
+                    count=h["errors"],
+                    last_error=scrub(h["last_error"] or "", self.details),
+                    monitor_state=h["state"],
+                )
         guard = [i for i, p in snap["proc"].items() if p.get("guard_gain_db")]
         if guard:
-            add("info", "clipping_guard", f"Clipping-Schutz war bei {len(guard)} Titel(n) aktiv.", "dsp", count=len(guard))
+            add(
+                "info",
+                "clipping_guard",
+                f"Clipping-Schutz war bei {len(guard)} Titel(n) aktiv.",
+                "dsp",
+                count=len(guard),
+            )
         if snap["dropped"]:
-            add("info", "event_buffer_overflow",
-                f"{snap['dropped']} aeltere Ereignisse wurden aus dem Puffer ({EVENT_BUFFER}) verdraengt.", "diagnostics", dropped=snap["dropped"])
+            add(
+                "info",
+                "event_buffer_overflow",
+                f"{snap['dropped']} aeltere Ereignisse wurden aus dem Puffer ({EVENT_BUFFER}) "
+                "verdraengt.",
+                "diagnostics",
+                dropped=snap["dropped"],
+            )
         if snap["counters"].get("malformed_events"):
-            add("warn", "malformed_events", "Ereignisse ohne gueltigen Titelindex wurden im Zustand nicht beruecksichtigt "
-                "(sie stehen weiter unter /logs).", "diagnostics", count=snap["counters"]["malformed_events"])
+            add(
+                "warn",
+                "malformed_events",
+                "Ereignisse ohne gueltigen Titelindex wurden im Zustand nicht beruecksichtigt "
+                "(sie stehen weiter unter /logs).",
+                "diagnostics",
+                count=snap["counters"]["malformed_events"],
+            )
         if snap["counters"].get("hook_errors"):
-            add("warn", "collector_error", "Der Sammler konnte Ereignisse nicht verarbeiten.", "diagnostics",
-                count=snap["counters"]["hook_errors"], last=scrub(snap["hook_error"] or "", self.details))
+            add(
+                "warn",
+                "collector_error",
+                "Der Sammler konnte Ereignisse nicht verarbeiten.",
+                "diagnostics",
+                count=snap["counters"]["hook_errors"],
+                last=scrub(snap["hook_error"] or "", self.details),
+            )
         if snap["api_errors"]:
-            add("warn", "api_error", "Interne Fehler beim Beantworten von API-Anfragen.", "diagnostics",
-                count=snap["api_errors"], last=scrub(snap["api_last_error"] or "", self.details))
+            add(
+                "warn",
+                "api_error",
+                "Interne Fehler beim Beantworten von API-Anfragen.",
+                "diagnostics",
+                count=snap["api_errors"],
+                last=scrub(snap["api_last_error"] or "", self.details),
+            )
         if live["enabled"] and live.get("ok") is False:
-            add("warn", "live_probe_failed", "Die letzte Live-Abfrage des Renderers schlug fehl.", "renderer",
-                error=scrub(live.get("error") or "", self.details))
+            add(
+                "warn",
+                "live_probe_failed",
+                "Die letzte Live-Abfrage des Renderers schlug fehl.",
+                "renderer",
+                error=scrub(live.get("error") or "", self.details),
+            )
         return out
 
-    def diagnostics(self, snap: dict, live: dict, n_events: int = 100, final: bool = False) -> tuple[dict, dict]:
+    def diagnostics(
+        self, snap: dict, live: dict, n_events: int = 100, final: bool = False
+    ) -> tuple[dict, dict]:
         u = _Unknown()
         st, us = self.status(snap, live)
         rn, ur = self.renderer(snap, live)
@@ -1074,10 +1587,16 @@ class StatusApp:
         data = {
             "final": final,
             "summary": {
-                "phase": snap["phase"], "n_tracks_queue": (snap["queue"] or {}).get("n_tracks"),
-                "tracks_finished": len(rs), "end_reasons": dict(reasons),
+                "phase": snap["phase"],
+                "n_tracks_queue": (snap["queue"] or {}).get("n_tracks"),
+                "tracks_finished": len(rs),
+                "end_reasons": dict(reasons),
                 "processed_tracks": sum(1 for r in rs if r.get("processed")),
-                "findings": {"error": counts.get("error", 0), "warn": counts.get("warn", 0), "info": counts.get("info", 0)},
+                "findings": {
+                    "error": counts.get("error", 0),
+                    "warn": counts.get("warn", 0),
+                    "info": counts.get("info", 0),
+                },
                 "findings_by_category": dict(collections.Counter(f["category"] for f in findings)),
                 "findings_by_scope": dict(collections.Counter(f["scope"] for f in findings)),
                 "profile": (ds.get("profile") or {}).get("name"),
@@ -1088,19 +1607,33 @@ class StatusApp:
             "repair_decisions": repair_decisions,
             "health": health_data,
             "timing": self.timing(snap),
-            "status": st, "renderer": rn, "dsp": ds, "audio": au,
-            "tracks": tracks, "tracks_omitted": max(0, len(rs) - len(tracks)),
+            "status": st,
+            "renderer": rn,
+            "dsp": ds,
+            "audio": au,
+            "tracks": tracks,
+            "tracks_omitted": max(0, len(rs) - len(tracks)),
             "events": evs,
             "environment": _environment(),
-            "api": {"live_enabled": live["enabled"], "details_mode": self.details, "event_buffer": EVENT_BUFFER,
-                    "events_total": snap["seq"], "events_dropped": snap["dropped"], "queues_seen": snap["queues_seen"],
-                    "requests": snap["api_requests"], "started_at": snap["started_at"]},
+            "api": {
+                "live_enabled": live["enabled"],
+                "details_mode": self.details,
+                "event_buffer": EVENT_BUFFER,
+                "events_total": snap["seq"],
+                "events_dropped": snap["dropped"],
+                "queues_seen": snap["queues_seen"],
+                "requests": snap["api_requests"],
+                "started_at": snap["started_at"],
+            },
             "notes": [
-                "Alle Werte stammen aus Ereignissen dieses laufenden Prozesses; nichts aus alten Protokolldateien.",
-                "Position, Pause und Transportstatus sind nur mit --api-live bekannt (sonst null, siehe unknown).",
+                "Alle Werte stammen aus Ereignissen dieses laufenden Prozesses; nichts aus alten "
+                "Protokolldateien.",
+                "Position, Pause und Transportstatus sind nur mit --api-live bekannt (sonst "
+                "null, siehe unknown).",
                 "Titel = Dateiname; Tags werden von der API nicht gelesen.",
                 "Zeitwerte haben die Aufloesung der Player-Abfragen (timing.resolution_hint).",
-                "Protokolltexte sind bereinigt (Pfade, IPs, URLs); Best Effort, vor dem Weitergeben pruefen.",
+                "Protokolltexte sind bereinigt (Pfade, IPs, URLs); Best Effort, vor dem "
+                "Weitergeben pruefen.",
             ],
         }
         return data, u.map
@@ -1131,7 +1664,8 @@ def _environment() -> dict:
     return env
 
 
-# ---- Anfragen auswerten (ohne HTTP-Details) --------------------------------------------------------------------
+# ---- Anfragen auswerten (ohne HTTP-Details)
+# --------------------------------------------------------------------
 
 
 class QueryError(ValueError):
@@ -1179,8 +1713,12 @@ def _parse_query(endpoint: str, qs: str) -> dict:
         category = one("category", None)
         if category is not None and category not in CATEGORIES:
             raise QueryError("category muss eine von " + ", ".join(CATEGORIES) + " sein")
-        q.update(limit=integer("limit", 50, 1, MAX_LOG_LIMIT), since=integer("since", 0, 0, 10**9), level=level,
-                 category=category)
+        q.update(
+            limit=integer("limit", 50, 1, MAX_LOG_LIMIT),
+            since=integer("since", 0, 0, 10**9),
+            level=level,
+            category=category,
+        )
     if endpoint == "diagnostics":
         q["events"] = integer("events", 100, 0, MAX_LOG_LIMIT)
     return q
@@ -1190,7 +1728,9 @@ _SHRINK_KEYS = ("tracks", "events", "recent", "applied_per_track")
 
 
 def _shrink(obj, pretty: bool) -> bytes:
-    """Antwort unter MAX_RESPONSE_BYTES halten (PowerShell 5.1). Kuerzt grosse Listen und kennzeichnet es."""
+    """Antwort unter MAX_RESPONSE_BYTES halten (PowerShell 5.1). Kuerzt grosse Listen und
+    kennzeichnet es.
+    """
     body = encode_json(obj, pretty)
     for _ in range(12):
         if len(body) <= MAX_RESPONSE_BYTES:
@@ -1214,8 +1754,14 @@ def _envelope(endpoint: str, data: dict, unknown: dict, snap: dict, details: boo
         "read_only": True,
         "privacy": {
             "mode": "details" if details else "standard",
-            "redacted": [] if details else ["Verzeichnispfade", "Renderer-Name/IP/UDN/URL", "Medienserver-Adresse",
-                                            "IP-Adressen und Pfade in Fehlertexten"],
+            "redacted": []
+            if details
+            else [
+                "Verzeichnispfade",
+                "Renderer-Name/IP/UDN/URL",
+                "Medienserver-Adresse",
+                "IP-Adressen und Pfade in Fehlertexten",
+            ],
             "always_removed": ["URL-Token des Medienservers"],
         },
         "data": data,
@@ -1229,29 +1775,46 @@ INDEX_TEXT = {
     "dsp": "DSP: Profil, Filter, Preamp, Kanalverzoegerungen, angewendete Werte je Titel",
     "audio": "Audio: Quellformat, Zielformat, Verarbeitungspfad",
     "logs": "Letzte Ereignisse und Fehler (limit, since, level)",
-    "diagnostics": "Zusammenfassung fuer die technische Analyse (alle Bereiche, Befunde, Zeitstatistik)",
+    "diagnostics": "Zusammenfassung fuer die technische Analyse (alle Bereiche, Befunde, "
+                   "Zeitstatistik)",
     "health": "Gesundheit: Renderer (HTTP/UPnP), Medienserver, Cache; Zustand und Ueberwachung",
 }
 
 
-def respond(collector: StatusCollector, path: str, query: str = "", final: bool = False) -> tuple[int, bytes]:
-    """Antwort fuer einen Pfad bestimmen. Rueckgabe (HTTP-Status, JSON-Bytes). Wirft nur QueryError."""
+def respond(
+    collector: StatusCollector, path: str, query: str = "", final: bool = False
+) -> tuple[int, bytes]:
+    """Antwort fuer einen Pfad bestimmen. Rueckgabe (HTTP-Status, JSON-Bytes). Wirft nur
+    QueryError.
+    """
     app = StatusApp(collector)
     norm = path.rstrip("/") or "/"
     if norm in ("/", "/api", "/api/v1"):
         endpoint = "index"
-    elif norm.startswith("/api/v1/") and norm[len("/api/v1/"):] in ENDPOINTS:
-        endpoint = norm[len("/api/v1/"):]
+    elif norm.startswith("/api/v1/") and norm[len("/api/v1/") :] in ENDPOINTS:
+        endpoint = norm[len("/api/v1/") :]
     else:
-        return 404, encode_json({"api_version": API_VERSION, "error": {"status": 404, "message": "Unbekannter Pfad"},
-                                 "endpoints": [f"/api/v1/{e}" for e in ENDPOINTS]})
+        return 404, encode_json(
+            {
+                "api_version": API_VERSION,
+                "error": {"status": 404, "message": "Unbekannter Pfad"},
+                "endpoints": [f"/api/v1/{e}" for e in ENDPOINTS],
+            }
+        )
     q = _parse_query(endpoint, query)
     pretty = q["pretty"]
-    live = app._live(not final) if endpoint in ("status", "renderer", "diagnostics") else {"enabled": collector.live is not None}
+    live = (
+        app._live(not final)
+        if endpoint in ("status", "renderer", "diagnostics")
+        else {"enabled": collector.live is not None}
+    )
     snap = collector.snapshot()  # nach der Live-Abfrage: ein Schnappschuss je Antwort
     if endpoint == "index":
-        data = {"endpoints": {f"/api/v1/{e}": INDEX_TEXT[e] for e in ENDPOINTS},
-                "methods": ["GET", "HEAD"], "port_note": "nur 127.0.0.1; ohne Steuerbefehle"}
+        data = {
+            "endpoints": {f"/api/v1/{e}": INDEX_TEXT[e] for e in ENDPOINTS},
+            "methods": ["GET", "HEAD"],
+            "port_note": "nur 127.0.0.1; ohne Steuerbefehle",
+        }
         return 200, _shrink(_envelope("index", data, {}, snap, collector.details), pretty)
     if endpoint == "status":
         data, unk = app.status(snap, live)
@@ -1272,11 +1835,15 @@ def respond(collector: StatusCollector, path: str, query: str = "", final: bool 
 
 def diagnostics_json(collector: StatusCollector, final: bool = True) -> bytes:
     """Diagnoseexport als gut lesbares JSON (ohne neue Renderer-Abfrage, wenn ``final``)."""
-    return respond(collector, "/api/v1/diagnostics", "pretty=1&events=%d" % MAX_LOG_LIMIT, final=final)[1]
+    return respond(
+        collector, "/api/v1/diagnostics", "pretty=1&events=%d" % MAX_LOG_LIMIT, final=final
+    )[1]
 
 
 def write_diag_file(collector: StatusCollector, path) -> str:
-    """Diagnoseexport atomar schreiben (temporaere Datei, dann ersetzen). Wirft OSError bei Schreibproblemen."""
+    """Diagnoseexport atomar schreiben (temporaere Datei, dann ersetzen). Wirft OSError bei
+    Schreibproblemen.
+    """
     path = os.fspath(path)
     tmp = f"{path}.tmp{os.getpid()}"
     try:
@@ -1292,7 +1859,8 @@ def write_diag_file(collector: StatusCollector, path) -> str:
     return path
 
 
-# ---- HTTP-Server -------------------------------------------------------------------------------------------------
+# ---- HTTP-Server
+# -------------------------------------------------------------------------------------------------
 
 
 def _build_503() -> bytes:
@@ -1313,7 +1881,9 @@ _RESPONSE_503 = _build_503()
 
 class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
-    allow_reuse_address = os.name != "nt"  # Windows: SO_REUSEADDR erlaubt Doppelbelegung/Hijacking des Ports
+    allow_reuse_address = (
+        os.name != "nt"
+    )  # Windows: SO_REUSEADDR erlaubt Doppelbelegung/Hijacking des Ports
     request_queue_size = 16
 
     def __init__(self, addr, handler, collector: StatusCollector):
@@ -1322,7 +1892,9 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
         self._reject_sem = threading.BoundedSemaphore(MAX_REJECT_THREADS)
         super().__init__(addr, handler)
 
-    def server_bind(self):  # HTTPServer.server_bind ruft getfqdn() auf: unter Windows teils traege, hier unnoetig
+    def server_bind(
+        self,
+    ):  # HTTPServer.server_bind ruft getfqdn() auf: unter Windows teils traege, hier unnoetig
         socketserver.TCPServer.server_bind(self)
         host, port = self.server_address[:2]
         self.server_name, self.server_port = host, port
@@ -1334,10 +1906,13 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
         super().process_request(request, client_address)
 
     def _reject(self, request) -> None:
-        """Abweisen ohne den Annahme-Thread zu blockieren: 503 in einem kurzlebigen Hilfs-Thread senden.
+        """Abweisen ohne den Annahme-Thread zu blockieren: 503 in einem kurzlebigen Hilfs-Thread
+        senden.
 
-        Der Annahme-Thread (serve_forever) tut hier nichts Blockierendes. Sind auch alle Hilfs-Plaetze belegt
-        (MAX_REJECT_THREADS), wird die Verbindung sofort hart geschlossen: der Dienst bleibt nutzbar, ein Ansturm
+        Der Annahme-Thread (serve_forever) tut hier nichts Blockierendes. Sind auch alle
+        Hilfs-Plaetze belegt
+        (MAX_REJECT_THREADS), wird die Verbindung sofort hart geschlossen: der Dienst bleibt
+        nutzbar, ein Ansturm
         kann weder Threads noch Zeit des Servers binden."""
         if not self._reject_sem.acquire(blocking=False):
             self.shutdown_request(request)
@@ -1350,13 +1925,19 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
             self.shutdown_request(request)
 
     def _reject_worker(self, request) -> None:
-        """503 senden und die Verbindung *geordnet* beenden (Lingering Close), zeitlich und mengenmaessig begrenzt.
+        """503 senden und die Verbindung *geordnet* beenden (Lingering Close), zeitlich und
+        mengenmaessig begrenzt.
 
-        Schliesst ein Server einen Socket, waehrend ungelesene Anfragedaten anstehen, oder bevor die Anfrage beim
-        Server angekommen ist, antwortet sein TCP mit einem Reset (RST). Unter Windows verwirft der Client dann
-        die bereits empfangene Antwort und meldet WSAECONNABORTED/WSAECONNRESET (10053/10054), schon beim Senden
-        oder Lesen. Daher: Antwort senden, Schreibseite per FIN schliessen (der Client sieht das Antwort-Ende) und
-        bis zu REJECT_LINGER_S weiterlesen, bis der Client selbst schliesst, hoechstens REJECT_DRAIN_MAX Bytes.
+        Schliesst ein Server einen Socket, waehrend ungelesene Anfragedaten anstehen, oder bevor
+        die Anfrage beim
+        Server angekommen ist, antwortet sein TCP mit einem Reset (RST). Unter Windows verwirft der
+        Client dann
+        die bereits empfangene Antwort und meldet WSAECONNABORTED/WSAECONNRESET (10053/10054),
+        schon beim Senden
+        oder Lesen. Daher: Antwort senden, Schreibseite per FIN schliessen (der Client sieht das
+        Antwort-Ende) und
+        bis zu REJECT_LINGER_S weiterlesen, bis der Client selbst schliesst, hoechstens
+        REJECT_DRAIN_MAX Bytes.
         Danach wird geschlossen, auch wenn der Client sich nicht kooperativ verhaelt."""
         try:
             deadline = time.monotonic() + REJECT_LINGER_S
@@ -1374,7 +1955,9 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
                     break
                 drained += len(chunk)
         except OSError:
-            pass  # Client weg, Zeit abgelaufen oder Verbindung schon zurueckgesetzt: nichts mehr zu retten
+            # Client weg, Zeit abgelaufen oder Verbindung schon zurueckgesetzt: nichts mehr zu
+            # retten
+            pass
         finally:
             try:
                 self.close_request(request)
@@ -1393,7 +1976,9 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 class _Handler(http.server.BaseHTTPRequestHandler):
     server: _Server
-    protocol_version = "HTTP/1.0"   # eine Antwort je Verbindung: kein Festhalten durch traege Clients
+    protocol_version = (
+        "HTTP/1.0"  # eine Antwort je Verbindung: kein Festhalten durch traege Clients
+    )
     server_version = "kefplayer-status-api"
     sys_version = ""
     timeout = 5.0
@@ -1406,9 +1991,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     # -- Antworten --
     def _write(self, status: int, body: bytes, extra: dict | None = None) -> None:
-        # Nach einer fehlerhaften Request-Zeile bleibt request_version in Python < 3.13 auf dem Vorgabewert
-        # "HTTP/0.9" stehen. http.server unterdrueckt dann Statuszeile und Kopfzeilen und sendet nur den Body.
-        # Diese API antwortet immer mit einer vollstaendigen HTTP/1.0-Antwort (auch auf echte 0.9-Anfragen).
+        # Nach einer fehlerhaften Request-Zeile bleibt request_version in Python < 3.13 auf dem
+        # Vorgabewert
+        # "HTTP/0.9" stehen. http.server unterdrueckt dann Statuszeile und Kopfzeilen und sendet
+        # nur den Body.
+        # Diese API antwortet immer mit einer vollstaendigen HTTP/1.0-Antwort (auch auf echte
+        # 0.9-Anfragen).
         if self.request_version == "HTTP/0.9":
             self.request_version = "HTTP/1.0"
         try:
@@ -1428,12 +2016,18 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.close_connection = True
 
     def _error(self, status: int, message: str, extra: dict | None = None) -> None:
-        body = encode_json({"api_version": API_VERSION, "error": {"status": status, "message": message}})
+        body = encode_json(
+            {"api_version": API_VERSION, "error": {"status": status, "message": message}}
+        )
         self._write(status, body, extra)
 
-    def send_error(self, code, message=None, explain=None):  # JSON statt HTML; unbekannte Methoden -> 405
+    def send_error(
+        self, code, message=None, explain=None
+    ):  # JSON statt HTML; unbekannte Methoden -> 405
         if code == 501:
-            return self._error(405, "Nur GET und HEAD erlaubt (nur lesende API)", {"Allow": "GET, HEAD"})
+            return self._error(
+                405, "Nur GET und HEAD erlaubt (nur lesende API)", {"Allow": "GET, HEAD"}
+            )
         try:
             short = HTTPStatus(code).phrase
         except ValueError:
@@ -1494,9 +2088,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 
 class StatusApiServer:
-    """Startet/stoppt den lokalen Server. Nur 127.0.0.1. ``start()`` wirft OSError, wenn der Port belegt ist."""
+    """Startet/stoppt den lokalen Server. Nur 127.0.0.1. ``start()`` wirft OSError, wenn der Port
+    belegt ist.
+    """
 
-    def __init__(self, collector: StatusCollector, port: int = DEFAULT_PORT, host: str = "127.0.0.1"):
+    def __init__(
+        self, collector: StatusCollector, port: int = DEFAULT_PORT, host: str = "127.0.0.1"
+    ):
         if host != "127.0.0.1":
             raise ValueError("Die Status-API bindet ausschliesslich an 127.0.0.1")
         if not isinstance(port, int) or not 0 <= port <= 65535:
@@ -1519,8 +2117,12 @@ class StatusApiServer:
         if self._httpd is not None:
             return self
         self._httpd = _Server((self.host, self._port), _Handler, self.collector)
-        self._thread = threading.Thread(target=self._httpd.serve_forever, kwargs={"poll_interval": 0.1},
-                                        daemon=True, name="kefplayer-status-api")
+        self._thread = threading.Thread(
+            target=self._httpd.serve_forever,
+            kwargs={"poll_interval": 0.1},
+            daemon=True,
+            name="kefplayer-status-api",
+        )
         self._thread.start()
         return self
 

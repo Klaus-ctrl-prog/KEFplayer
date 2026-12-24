@@ -34,7 +34,8 @@ class FfmpegInfo:
     path: str
     version: str
     sha256: str
-    # Nur fuer Tests: Startpraefix statt [path] (z. B. [python, fake.py, ...]). Produktiv immer [path].
+    # Nur fuer Tests: Startpraefix statt [path] (z. B. [python, fake.py, ...]). Produktiv immer
+    # [path].
     argv_prefix: tuple[str, ...] = field(default=(), compare=False)
 
     def prefix(self) -> list[str]:
@@ -49,26 +50,48 @@ def sha256_file(path: str | os.PathLike) -> str:
     return h.hexdigest()
 
 
-def check_ffmpeg(path: str, *, pin_sha256: str | None = None, timeout_s: float = 10.0,
-                 runner: Callable = subprocess.run) -> FfmpegInfo:
+def check_ffmpeg(
+    path: str,
+    *,
+    pin_sha256: str | None = None,
+    timeout_s: float = 10.0,
+    runner: Callable = subprocess.run,
+) -> FfmpegInfo:
     """Prueft den vom Nutzer angegebenen ffmpeg. Wirft RadioError('decoder_unavailable', ...)."""
     if not path or not os.path.isabs(path):
-        raise RadioError("decoder_unavailable", "ffmpeg-Pfad muss absolut sein (keine PATH-Suche, kein relativer Pfad).")
+        raise RadioError(
+            "decoder_unavailable",
+            "ffmpeg-Pfad muss absolut sein (keine PATH-Suche, kein relativer Pfad).",
+        )
     p = Path(path)
     if not p.is_file():
         raise RadioError("decoder_unavailable", "ffmpeg-Datei nicht gefunden oder keine Datei.")
     try:
         digest = sha256_file(p)
     except OSError as e:
-        raise RadioError("decoder_unavailable", f"ffmpeg nicht lesbar ({type(e).__name__}).") from None
+        raise RadioError(
+            "decoder_unavailable", f"ffmpeg nicht lesbar ({type(e).__name__})."
+        ) from None
     if pin_sha256 is not None and digest.lower() != pin_sha256.strip().lower():
-        raise RadioError("decoder_unavailable", "ffmpeg-Pruefsumme weicht vom angegebenen Pin ab: nicht gestartet.")
+        raise RadioError(
+            "decoder_unavailable",
+            "ffmpeg-Pruefsumme weicht vom angegebenen Pin ab: nicht gestartet.",
+        )
     try:
-        out = runner([str(p), "-hide_banner", "-version"], capture_output=True, text=True,
-                     timeout=timeout_s, check=False, stdin=subprocess.DEVNULL)
+        out = runner(
+            [str(p), "-hide_banner", "-version"],
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+            stdin=subprocess.DEVNULL,
+        )
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise RadioError("decoder_unavailable",
-                         f"ffmpeg nicht startbar ({type(e).__name__}); von Windows Application Control blockiert oder defekt?") from None
+        raise RadioError(
+            "decoder_unavailable",
+            f"ffmpeg nicht startbar ({type(e).__name__}); von Windows Application Control "
+            "blockiert oder defekt?",
+        ) from None
     first = (out.stdout or "").strip().splitlines()[:1]
     if out.returncode != 0 or not first or not first[0].lower().startswith("ffmpeg version"):
         raise RadioError("decoder_unavailable", "Datei meldet sich nicht als ffmpeg (-version).")
@@ -117,12 +140,22 @@ class Decoder:
         else:
             kw["start_new_session"] = True
         try:
-            self._proc = subprocess.Popen(self.info.prefix() + self._args, shell=False,
-                                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                          stderr=subprocess.PIPE, bufsize=0, **kw)
+            self._proc = subprocess.Popen(
+                self.info.prefix() + self._args,
+                shell=False,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                bufsize=0,
+                **kw,
+            )
         except OSError as e:
-            raise RadioError("decoder_unavailable", f"ffmpeg nicht startbar ({type(e).__name__}).") from None
-        self._err_thread = threading.Thread(target=self._drain_stderr, name="decoder-stderr", daemon=True)
+            raise RadioError(
+                "decoder_unavailable", f"ffmpeg nicht startbar ({type(e).__name__})."
+            ) from None
+        self._err_thread = threading.Thread(
+            target=self._drain_stderr, name="decoder-stderr", daemon=True
+        )
         self._err_thread.start()
 
     def _drain_stderr(self) -> None:

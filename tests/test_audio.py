@@ -70,7 +70,9 @@ def test_boost_gets_headroom_and_never_clips(tone_factory, tmp_path):
 
 def test_guard_scales_instead_of_clipping(tone_factory, tmp_path):
     src = tone_factory("loud2", freq=3000, seconds=1.0, fs=48000, subtype="PCM_16", amp=0.95)
-    prof = Profile(preamp_db=0.0, filters=[Filter("peq", 3000, 6.0, 2.0)])  # bewusst zu wenig Headroom
+    prof = Profile(
+        preamp_db=0.0, filters=[Filter("peq", 3000, 6.0, 2.0)]
+    )  # bewusst zu wenig Headroom
     rep = audio.process_file(src, tmp_path / "o", prof)
     assert rep["guard_gain_db"] < -5.0
     assert any("Clipping-Schutz" in w for w in rep["warnings"])
@@ -102,7 +104,9 @@ def test_mono_file_works(tone_factory, tmp_path):
 def test_report_contains_formats_and_warnings(tone_factory, tmp_path):
     src = tone_factory("r", seconds=0.3, fs=96000, subtype="PCM_24")
     rep = audio.process_file(src, tmp_path / "o", Profile(filters=[Filter("peq", 60, 3.0, 5.0)]))
-    assert rep["in"]["samplerate"] == 96000 and rep["in"]["bits"] == 24 and rep["in"]["channels"] == 2
+    assert (
+        rep["in"]["samplerate"] == 96000 and rep["in"]["bits"] == 24 and rep["in"]["channels"] == 2
+    )
     assert rep["out"]["frames"] == rep["in"]["frames"]
     assert any("Bassbereich" in w for w in rep["warnings"])
     assert any("Boost" in w for w in rep["warnings"])
@@ -128,7 +132,12 @@ def test_process_file_classifies_cache_write_oserror(monkeypatch, tone_factory, 
 
     monkeypatch.setattr(audio, "_write", fail_write)
     with pytest.raises(audio.AudioProcessError) as err:
-        audio.process_file(src, tmp_path / "cache", Profile(filters=[dsp.Filter("peq", 1000, -1.0, 1.0)]), classify_errors=True)
+        audio.process_file(
+            src,
+            tmp_path / "cache",
+            Profile(filters=[dsp.Filter("peq", 1000, -1.0, 1.0)]),
+            classify_errors=True,
+        )
     assert err.value.category == "cache_io"
     assert isinstance(err.value.__cause__, OSError)
 
@@ -156,7 +165,9 @@ def _two_same_names(tone_factory, tmp_path):
     return shutil.copy(src, a / "song.flac"), shutil.copy(src, b / "song.flac")
 
 
-def test_f07_cli_gleiche_basisnamen_aus_zwei_ordnern_bricht_vorab_ab(tone_factory, tmp_path, capsys):
+def test_f07_cli_gleiche_basisnamen_aus_zwei_ordnern_bricht_vorab_ab(
+    tone_factory, tmp_path, capsys
+):
     fa, fb = _two_same_names(tone_factory, tmp_path)
     out = tmp_path / "out"
     with pytest.raises(SystemExit) as e:
@@ -200,7 +211,9 @@ def test_f07_process_file_quelle_gleich_ziel_wird_immer_abgelehnt(tone_factory, 
     src = Path(shutil.copy(tone_factory("s", seconds=0.2), tmp_path / "q.flac"))
     before = src.read_bytes()
     with pytest.raises(FileExistsError):
-        audio.process_file(src, tmp_path, Profile(), fmt="FLAC")  # auch mit overwrite=True (Standard)
+        audio.process_file(
+            src, tmp_path, Profile(), fmt="FLAC"
+        )  # auch mit overwrite=True (Standard)
     with pytest.raises(audio.AudioProcessError) as e:
         audio.process_file(src, tmp_path, Profile(), fmt="FLAC", classify_errors=True)
     assert e.value.category == "cache_io"

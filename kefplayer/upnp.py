@@ -32,11 +32,14 @@ UA = "kefplayer/0.1 UPnP/1.0"
 RENDERER_LOCK = threading.RLock()
 DLNA_FLAGS = "01700000000000000000000000000000"
 DLNA_FEATURES = f"DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS={DLNA_FLAGS}"
-# Live-Stream: kein Byte-Seek, kein Zeit-Seek. Die FLAGS sind uebernommen (Annahme, an der Gen1 ungeprueft).
+# Live-Stream: kein Byte-Seek, kein Zeit-Seek. Die FLAGS sind uebernommen (Annahme, an der Gen1
+# ungeprueft).
 DLNA_FEATURES_LIVE = f"DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS={DLNA_FLAGS}"
 
-# Vertrauensgrenze (F-06): nur http, keine Userinfo, Ziele nur auf Host/Port der LOCATION, keine Weiterleitungen,
-# Antwortgroesse begrenzt, Zeitlimit auch als Gesamtfrist (gegen tropfende Antworten). Werte sind Arbeitswerte.
+# Vertrauensgrenze (F-06): nur http, keine Userinfo, Ziele nur auf Host/Port der LOCATION, keine
+# Weiterleitungen,
+# Antwortgroesse begrenzt, Zeitlimit auch als Gesamtfrist (gegen tropfende Antworten). Werte sind
+# Arbeitswerte.
 ALLOWED_SCHEMES = ("http",)
 MAX_RESPONSE_BYTES = 1 << 20  # Geraetebeschreibung und SOAP-Antworten
 
@@ -49,7 +52,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class _Watchdog:
-    """Gesamtfrist je Anfrage (ab bestehender Verbindung): trennt den Socket, auch wenn jede einzelne Leseoperation knapp unter dem Timeout bleibt."""
+    """Gesamtfrist je Anfrage (ab bestehender Verbindung): trennt den Socket, auch wenn jede
+    einzelne Leseoperation knapp unter dem Timeout bleibt.
+    """
 
     def __init__(self, total_s: float):
         self._lock = threading.Lock()
@@ -81,7 +86,10 @@ class _Watchdog:
     def _fire(self) -> None:
         with self._lock:
             self._expired = True
-            if self._sock is not None:  # Verbindungsaufbau selbst bleibt beim Timeout je Operation (Fehlerklasse wie bisher)
+            if (
+                self._sock is not None
+            # Verbindungsaufbau selbst bleibt beim Timeout je Operation (Fehlerklasse wie bisher)
+            ):
                 self.fired = True
                 self._kill(self._sock)
 
@@ -107,10 +115,17 @@ class _TrackedHTTPConnection(http.client.HTTPConnection):
 
 class _TrackingHTTPHandler(urllib.request.HTTPHandler):
     def http_open(self, req):
-        return self.do_open(functools.partial(_TrackedHTTPConnection, _kp_watchdog=getattr(req, "_kp_watchdog", None)), req)
+        return self.do_open(
+            functools.partial(
+                _TrackedHTTPConnection, _kp_watchdog=getattr(req, "_kp_watchdog", None)
+            ),
+            req,
+        )
 
 
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect, _TrackingHTTPHandler)
+_OPENER = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}), _NoRedirect, _TrackingHTTPHandler
+)
 
 
 class UpnpError(Exception):
@@ -132,7 +147,9 @@ def _endpoint(p: urllib.parse.SplitResult) -> tuple[str, int]:
 
 
 def check_url(url: str, *, what: str = "URL", anchor: str | None = None) -> str:
-    """Prueft Schema (nur http), Host, Port und Userinfo. Mit anchor muss Host und Port dem anchor entsprechen."""
+    """Prueft Schema (nur http), Host, Port und Userinfo. Mit anchor muss Host und Port dem
+    anchor entsprechen.
+    """
     if not isinstance(url, str) or not url or any(ord(c) < 33 or ord(c) == 127 for c in url):
         raise UpnpError(None, f"{what} ungueltig (leer oder mit Steuer-/Leerzeichen)")
     try:
@@ -147,7 +164,9 @@ def check_url(url: str, *, what: str = "URL", anchor: str | None = None) -> str:
     if not p.hostname:
         raise UpnpError(None, f"{what}: Host fehlt")
     if anchor is not None and _endpoint(p) != _endpoint(urllib.parse.urlsplit(anchor)):
-        raise UpnpError(None, f"{what} zeigt auf einen anderen Host/Port als die Geraetebeschreibung")
+        raise UpnpError(
+            None, f"{what} zeigt auf einen anderen Host/Port als die Geraetebeschreibung"
+        )
     return url
 
 
@@ -185,8 +204,13 @@ def _fetch(req: _TrackedRequest, timeout: float) -> tuple[int, bytes]:
     try:
         try:
             with _OPENER.open(req, timeout=timeout) as resp:
-                status, data = getattr(resp, "status", None) or 200, _read_limited(resp, MAX_RESPONSE_BYTES)
-            if wd.fired:  # Socket wurde getrennt: Rumpf kann still abgeschnitten sein (http.client meldet das nicht)
+                status, data = (
+                    getattr(resp, "status", None) or 200,
+                    _read_limited(resp, MAX_RESPONSE_BYTES),
+                )
+            # Socket wurde getrennt: Rumpf kann still abgeschnitten sein (http.client meldet das
+            # nicht)
+            if wd.fired:
                 raise TimeoutError(f"Zeitlimit {timeout:g} s ueberschritten (Antwort zu langsam)")
             return status, data
         except urllib.error.HTTPError as e:
@@ -199,7 +223,9 @@ def _fetch(req: _TrackedRequest, timeout: float) -> tuple[int, bytes]:
             return e.code, body
     except (OSError, http.client.HTTPException) as exc:
         if wd.response_timeout(exc):
-            raise TimeoutError(f"Zeitlimit {timeout:g} s ueberschritten (Antwort zu langsam)") from None
+            raise TimeoutError(
+                f"Zeitlimit {timeout:g} s ueberschritten (Antwort zu langsam)"
+            ) from None
         raise
     finally:
         wd.cancel()
@@ -229,8 +255,15 @@ def parse_ssdp_response(data: bytes) -> dict | None:
     return headers
 
 
-def ssdp_search(timeout: float = 3.0, st: str = ST_RENDERER, addr=SSDP_ADDR, bind_ip: str | None = None, mx: int = 2):
-    """Sucht Renderer. Rueckgabe: Liste von Header-Dicts (eindeutig nach LOCATION), plus '_from' (Absender-IP).
+def ssdp_search(
+    timeout: float = 3.0,
+    st: str = ST_RENDERER,
+    addr=SSDP_ADDR,
+    bind_ip: str | None = None,
+    mx: int = 2,
+):
+    """Sucht Renderer. Rueckgabe: Liste von Header-Dicts (eindeutig nach LOCATION), plus '_from'
+    (Absender-IP).
 
     bind_ip: Schnittstelle waehlen (bei mehreren Netzwerkkarten unter Windows oft noetig).
     """
@@ -338,7 +371,11 @@ def parse_description(xml_bytes: bytes, location: str) -> DeviceInfo:
         if d.get("serviceType") and d.get("controlURL"):
 
             def join(key, service=d):
-                return check_url(urllib.parse.urljoin(base, service[key]), what=key, anchor=location) if service.get(key) else None
+                return (
+                    check_url(urllib.parse.urljoin(base, service[key]), what=key, anchor=location)
+                    if service.get(key)
+                    else None
+                )
 
             info.services[d["serviceType"]] = Service(
                 type=d["serviceType"],
@@ -360,7 +397,10 @@ def parse_fault(data: bytes, http_status: int) -> UpnpError:
         if err is not None:
             code = err.find("{*}errorCode")
             desc = err.find("{*}errorDescription")
-            return UpnpError(int(code.text) if code is not None and code.text else None, (desc.text or "") if desc is not None else "")
+            return UpnpError(
+                int(code.text) if code is not None and code.text else None,
+                (desc.text or "") if desc is not None else "",
+            )
     except ET.ParseError:
         pass
     return UpnpError(None, f"HTTP {http_status}: {data[:200].decode('utf-8', 'replace')}")
@@ -425,8 +465,11 @@ def ext_for_format(fmt: str | None) -> str | None:
     return _EXT_BY_FORMAT.get((fmt or "").upper())
 
 
-def pick_mime(ext: str, sink_mimes: list[str] | None = None, fmt: str | None = None) -> tuple[str, bool | None]:
-    """MIME-Typ nach Dateiinhalt (fmt, vom Header gelesen), sonst nach Endung. Meldet der Renderer Sink-Typen,
+def pick_mime(
+    ext: str, sink_mimes: list[str] | None = None, fmt: str | None = None
+) -> tuple[str, bool | None]:
+    """MIME-Typ nach Dateiinhalt (fmt, vom Header gelesen), sonst nach Endung. Meldet der Renderer
+    Sink-Typen,
     wird einer davon bevorzugt.
 
     Rueckgabe: (mime, in_sink) mit in_sink=None, wenn keine Sink-Liste vorliegt.
@@ -474,7 +517,9 @@ def build_didl(
         attrs.append(f'size="{size}"')
     extra = ""
     if artist:
-        extra += f"<upnp:artist>{escape(artist)}</upnp:artist><dc:creator>{escape(artist)}</dc:creator>"
+        extra += (
+            f"<upnp:artist>{escape(artist)}</upnp:artist><dc:creator>{escape(artist)}</dc:creator>"
+        )
     if album:
         extra += f"<upnp:album>{escape(album)}</upnp:album>"
     item_class = (
@@ -503,7 +548,9 @@ class Renderer:
 
     @classmethod
     def from_location(cls, location: str, timeout: float = 8.0) -> "Renderer":
-        check_url(location, what="Renderer-URL")  # auch die direkt gewaehlte URL: nur http, keine Userinfo
+        check_url(
+            location, what="Renderer-URL"
+        )  # auch die direkt gewaehlte URL: nur http, keine Userinfo
         info = parse_description(http_get(location, timeout), location)
         return cls(info, timeout)
 
@@ -513,7 +560,9 @@ class Renderer:
             raise UpnpError(None, f"Dienst {service_type} fehlt in der Geraetebeschreibung")
         return svc
 
-    def soap(self, service_type: str, action: str, args: dict[str, str] | None = None) -> dict[str, str]:
+    def soap(
+        self, service_type: str, action: str, args: dict[str, str] | None = None
+    ) -> dict[str, str]:
         svc = self._svc(service_type)
         check_url(svc.control_url, what="controlURL", anchor=self.info.location or None)
         req = _TrackedRequest(
@@ -538,7 +587,11 @@ class Renderer:
 
     # AVTransport
     def set_uri(self, uri: str, didl: str = "") -> None:
-        self.soap(SVC_AVT, "SetAVTransportURI", {"InstanceID": "0", "CurrentURI": uri, "CurrentURIMetaData": didl})
+        self.soap(
+            SVC_AVT,
+            "SetAVTransportURI",
+            {"InstanceID": "0", "CurrentURI": uri, "CurrentURIMetaData": didl},
+        )
 
     def play(self) -> None:
         self.soap(SVC_AVT, "Play", {"InstanceID": "0", "Speed": "1"})

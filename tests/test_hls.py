@@ -1,4 +1,6 @@
-"""HLS (.m3u8) fuer E1b: Variantenwahl, Messung aus den Nutzdaten, Urteil E-6, Sicherheit, CLI. Kein Internet, kein ffmpeg."""
+"""HLS (.m3u8) fuer E1b: Variantenwahl, Messung aus den Nutzdaten, Urteil E-6, Sicherheit, CLI.
+Kein Internet, kein ffmpeg.
+"""
 import json
 import sys
 from pathlib import Path
@@ -8,8 +10,17 @@ import pytest
 from kefplayer import cli, decoder, hls, quality, radio, radio_supervisor
 from kefplayer.decoder import FfmpegInfo
 from kefplayer.radio import RadioError
-from hls_helpers import (FakeHls, MPEGURL, adts_es, master_playlist, media_playlist, mp4_init, mp4_segment,
-                         standard_routes, ts_segment)
+from hls_helpers import (
+    FakeHls,
+    MPEGURL,
+    adts_es,
+    master_playlist,
+    media_playlist,
+    mp4_init,
+    mp4_segment,
+    standard_routes,
+    ts_segment,
+)
 from mock_renderer import MockRenderer
 
 FAKE = str(Path(__file__).with_name("fake_decoder.py"))
@@ -23,21 +34,37 @@ def _gate(routes, path="/live/master.m3u8", **kw):
 
 # ------------------------------------------------------------------ Playlist-Auswertung
 
+
 def test_variantenwahl_hoechste_stufe():
-    txt = master_playlist([("lo.m3u8", 70000, "mp4a.40.5"), ("hi.m3u8", 210000, "mp4a.40.2"), ("mid.m3u8", 140000, "mp4a.40.2")])
+    txt = master_playlist(
+        [
+            ("lo.m3u8", 70000, "mp4a.40.5"),
+            ("hi.m3u8", 210000, "mp4a.40.2"),
+            ("mid.m3u8", 140000, "mp4a.40.2"),
+        ]
+    )
     kind, vs = hls.parse_playlist(txt, "http://h.example/a/master.m3u8")
     assert kind == "master" and len(vs) == 3
     best = hls.select_variant(vs)
-    assert best.url == "http://h.example/a/hi.m3u8"      # relative URI korrekt aufgeloest
+    assert best.url == "http://h.example/a/hi.m3u8"  # relative URI korrekt aufgeloest
 
 
 def test_variantenwahl_schliesst_mp3_video_und_fremdcodecs_aus():
-    txt = "\n".join(["#EXTM3U",
-                     '#EXT-X-STREAM-INF:BANDWIDTH=999000,CODECS="mp4a.40.34"', "mp3.m3u8",
-                     '#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS="mp4a.69"', "mp3b.m3u8",
-                     '#EXT-X-STREAM-INF:BANDWIDTH=800000,CODECS="avc1.4d401f,mp4a.40.2",RESOLUTION=640x360', "video.m3u8",
-                     '#EXT-X-STREAM-INF:BANDWIDTH=700000,CODECS="ec-3"', "eac3.m3u8",
-                     '#EXT-X-STREAM-INF:BANDWIDTH=130000,CODECS="mp4a.40.2"', "aac.m3u8"])
+    txt = "\n".join(
+        [
+            "#EXTM3U",
+            '#EXT-X-STREAM-INF:BANDWIDTH=999000,CODECS="mp4a.40.34"',
+            "mp3.m3u8",
+            '#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS="mp4a.69"',
+            "mp3b.m3u8",
+            '#EXT-X-STREAM-INF:BANDWIDTH=800000,CODECS="avc1.4d401f,mp4a.40.2",RESOLUTION=640x360',
+            "video.m3u8",
+            '#EXT-X-STREAM-INF:BANDWIDTH=700000,CODECS="ec-3"',
+            "eac3.m3u8",
+            '#EXT-X-STREAM-INF:BANDWIDTH=130000,CODECS="mp4a.40.2"',
+            "aac.m3u8",
+        ]
+    )
     _, vs = hls.parse_playlist(txt, "http://h.example/m.m3u8")
     assert hls.select_variant(vs).url.endswith("aac.m3u8")
     with pytest.raises(RadioError) as ei:
@@ -55,8 +82,16 @@ def test_keine_playlist_wird_abgelehnt():
         hls.parse_playlist("<html>nein</html>", "http://h.example/x.m3u8")
 
 
-@pytest.mark.parametrize("ref", ["file:///etc/passwd", "ftp://h.example/a.ts", "javascript:alert(1)",
-                                 "http://user:pw@h.example/a.ts", "http://h.example:99999/a.ts"])
+@pytest.mark.parametrize(
+    "ref",
+    [
+        "file:///etc/passwd",
+        "ftp://h.example/a.ts",
+        "javascript:alert(1)",
+        "http://user:pw@h.example/a.ts",
+        "http://h.example:99999/a.ts",
+    ],
+)
 def test_playlist_urls_nur_http_ohne_zugangsdaten(ref):
     txt = media_playlist([ref])
     with pytest.raises(RadioError) as ei:
@@ -68,22 +103,30 @@ def test_https_playlist_darf_nicht_auf_http_verweisen():
     with pytest.raises(RadioError) as ei:
         hls.parse_playlist(media_playlist(["http://h.example/a.ts"]), "https://h.example/m.m3u8")
     assert "unverschluesselte" in str(ei.value)
-    hls.parse_playlist(media_playlist(["https://h.example/a.ts"]), "http://h.example/m.m3u8")   # http -> https ist ok
+    hls.parse_playlist(
+        media_playlist(["https://h.example/a.ts"]), "http://h.example/m.m3u8"
+    )  # http -> https ist ok
 
 
 def test_segment_analyse_erkennt_container():
     es = adts_es(192, 6)
     ts = hls.analyze_segment(ts_segment(es))
-    assert (ts.codec, ts.profile, ts.sample_rate) == ("aac", "LC", 44100) and ts.audio_s == pytest.approx(6.0, abs=0.03)
-    assert hls.analyze_segment(es).codec == "aac"                                  # nacktes ADTS
+    assert (ts.codec, ts.profile, ts.sample_rate) == (
+        "aac",
+        "LC",
+        44100,
+    ) and ts.audio_s == pytest.approx(6.0, abs=0.03)
+    assert hls.analyze_segment(es).codec == "aac"  # nacktes ADTS
     id3 = b"ID3\x03\x00\x00\x00\x00\x00\x05" + bytes(5)
-    assert hls.analyze_segment(id3 + es).codec == "aac"                            # gepacktes Audio mit ID3
+    assert hls.analyze_segment(id3 + es).codec == "aac"  # gepacktes Audio mit ID3
     assert hls.analyze_segment(ts_segment(es, 0x03)).codec == "mp3"
     assert hls.analyze_segment(ts_segment(es, 0x81)).codec == "other"
     assert hls.analyze_segment(mp4_segment(192, 6), mp4_init()).codec == "aac"
     assert hls.analyze_segment(mp4_segment(192, 6), mp4_init(oti=0x6B)).codec == "mp3"
     assert hls.analyze_segment(mp4_segment(192, 6), mp4_init("flac")).codec == "flac"
-    assert hls.analyze_segment(mp4_segment(192, 6)).codec == "unknown"              # ohne Init: nie als gut werten
+    assert (
+        hls.analyze_segment(mp4_segment(192, 6)).codec == "unknown"
+    )  # ohne Init: nie als gut werten
     assert hls.analyze_segment(b"\x00" * 5000).codec == "unknown"
     assert hls.analyze_segment(b"").codec == "unknown"
 
@@ -99,11 +142,15 @@ def test_192_wird_voll_und_hoechste_variante_gewaehlt(container):
     routes = standard_routes({"lo": 64, "mid": 128, "hi": 192}, container=container)
     (info, rep, verdict), srv = _gate(routes)
     assert verdict.level == "full" and verdict.ok
-    assert info.url.split("?")[0].endswith("/hi.m3u8") and info.hls_master.endswith("master.m3u8?token=" + SECRET)
+    assert info.url.split("?")[0].endswith("/hi.m3u8") and info.hls_master.endswith(
+        "master.m3u8?token=" + SECRET
+    )
     assert info.mime == hls.HLS_MIME and info.ext == ".m3u8"
     assert rep.codec == "aac" and rep.measured_kbps == pytest.approx(192, rel=0.03)
     fetched = [p.split("?")[0] for p in srv.requests]
-    assert not any(p.endswith(("lo_0.ts", "mid_0.ts", "lo_0.m4s", "mid_0.m4s")) for p in fetched)   # nur die gewaehlte Variante gemessen
+    assert not any(
+        p.endswith(("lo_0.ts", "mid_0.ts", "lo_0.m4s", "mid_0.m4s")) for p in fetched
+    )  # nur die gewaehlte Variante gemessen
 
 
 def test_128_ist_reduziert():
@@ -146,7 +193,10 @@ def test_codecs_angabe_allein_genuegt_nie():
 
 def test_fmp4_ohne_init_ist_unverifiziert():
     routes = standard_routes({"hi": 192}, container="fmp4")
-    routes["/live/hi.m3u8"] = (MPEGURL, media_playlist([f"hi_{i}.m4s" for i in range(3)], 6.0).encode())   # EXT-X-MAP entfernt
+    routes["/live/hi.m3u8"] = (
+        MPEGURL,
+        media_playlist([f"hi_{i}.m4s" for i in range(3)], 6.0).encode(),
+    )  # EXT-X-MAP entfernt
     (_, _, verdict), _ = _gate(routes)
     assert not verdict.ok
 
@@ -168,11 +218,17 @@ def test_he_aac_laut_codecs_wird_gekennzeichnet_und_bei_strict_lc_abgelehnt():
 
 def test_verschluesselt_wird_nicht_geprueft_und_abgelehnt():
     routes = standard_routes({"hi": 192})
-    routes["/live/hi.m3u8"] = (MPEGURL, media_playlist([f"hi_{i}.ts" for i in range(3)], 6.0,
-                                                       extra='#EXT-X-KEY:METHOD=AES-128,URI="key.bin"').encode())
+    routes["/live/hi.m3u8"] = (
+        MPEGURL,
+        media_playlist(
+            [f"hi_{i}.ts" for i in range(3)], 6.0, extra='#EXT-X-KEY:METHOD=AES-128,URI="key.bin"'
+        ).encode(),
+    )
     (_, _, verdict), srv = _gate(routes)
     assert not verdict.ok and verdict.category == "stream_quality_unverified"
-    assert not any(p.split("?")[0].endswith((".ts", "key.bin")) for p in srv.requests)   # nichts geladen
+    assert not any(
+        p.split("?")[0].endswith((".ts", "key.bin")) for p in srv.requests
+    )  # nichts geladen
 
 
 def test_media_playlist_direkt_ohne_master():
@@ -239,7 +295,8 @@ def test_verschachtelte_master_playlist_nicht_unterstuetzt():
     assert not verdict.ok
 
 
-# ------------------------------------------------------------------ quality_gate-Einbindung (E1 unveraendert)
+# ------------------------------------------------------------------ quality_gate-Einbindung (E1
+# unveraendert)
 
 def test_ohne_hls_ok_bleibt_hls_abgelehnt_e1():
     with FakeHls(standard_routes({"hi": 192})) as srv:
@@ -251,7 +308,7 @@ def test_ohne_hls_ok_bleibt_hls_abgelehnt_e1():
 
 def test_mit_hls_ok_endung_und_inhaltstyp_erkannt():
     routes = standard_routes({"hi": 192})
-    routes["/live/stream"] = routes["/live/master.m3u8"]          # ohne .m3u8, nur am Inhaltstyp erkennbar
+    routes["/live/stream"] = routes["/live/master.m3u8"]  # ohne .m3u8, nur am Inhaltstyp erkennbar
     with FakeHls(routes) as srv:
         for path in ("/live/master.m3u8", "/live/stream"):
             info, rep, verdict = radio.quality_gate(srv.url(path), hls_ok=True, window_s=10.0)
@@ -286,8 +343,25 @@ def _fake_ffmpeg(monkeypatch, tmp_path, frames=9600):
 
 
 def _args(tmp_path, mock, target, extra=()):
-    return ["radio", target, "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1",
-            "--port", "0", "--poll", "0.02", "--log", str(tmp_path / "r.jsonl"), "--quality-window", "10", *extra]
+    return [
+        "radio",
+        target,
+        "--renderer",
+        mock.location,
+        "--host-ip",
+        "127.0.0.1",
+        "--bind",
+        "127.0.0.1",
+        "--port",
+        "0",
+        "--poll",
+        "0.02",
+        "--log",
+        str(tmp_path / "r.jsonl"),
+        "--quality-window",
+        "10",
+        *extra,
+    ]
 
 
 def test_cli_ffmpeg_bekommt_gepruefte_variante_nicht_master(tmp_path, monkeypatch, capsys):
@@ -320,10 +394,16 @@ def test_cli_hls_ohne_ffmpeg_abgelehnt(tmp_path, capsys):
     assert mock.fetched == []
 
 
-def test_cli_reconnect_prueft_hls_erneut_und_nutzt_gepruefte_variante(tmp_path, monkeypatch, capsys):
+def test_cli_reconnect_prueft_hls_erneut_und_nutzt_gepruefte_variante(
+    tmp_path, monkeypatch, capsys
+):
     exe, urls = _fake_ffmpeg(monkeypatch, tmp_path, frames=96000)
     real = radio_supervisor.ReconnectBudget
-    monkeypatch.setattr(radio_supervisor, "ReconnectBudget", lambda: real(backoff=(0.05,), max_total=1, stable_s=999))
+    monkeypatch.setattr(
+        radio_supervisor,
+        "ReconnectBudget",
+        lambda: real(backoff=(0.05,), max_total=1, stable_s=999),
+    )
     with FakeHls(standard_routes({"lo": 64, "hi": 192})) as srv, MockRenderer(speedup=5.0) as mock:
         rc = cli.main(_args(tmp_path, mock, srv.url(), ["--ffmpeg", exe]))
         reqs = [p.split("?")[0] for p in srv.requests]
@@ -339,7 +419,17 @@ def test_radio_check_hls_flag(tmp_path, capsys):
         assert cli.main(["radio-check", str(fav), "--hls", "--json"]) == 0
         out = capsys.readouterr().out
         assert '"level": "full"' in out
-        cli.main(["radio-check", str(fav), "--json", "--quality-warmup", "0.1", "--quality-window", "0.2"])
+        cli.main(
+            [
+                "radio-check",
+                str(fav),
+                "--json",
+                "--quality-warmup",
+                "0.1",
+                "--quality-window",
+                "0.2",
+            ]
+        )
         out2 = capsys.readouterr().out
     assert "stream_format_unsupported" in out2
 

@@ -67,8 +67,9 @@ def test_success_replaces_monitor_and_records_success():
     old = FakeMon("stalled")
     new = FakeMon()
     new._auto_ticks = 1
-    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
-                                       clock=c, sleep=c.sleep)
+    active, result = X.restart_monitor(
+        old, lambda: new, busy=lambda: False, budget=budget, emit=emit, clock=c, sleep=c.sleep
+    )
     assert result == "success" and active is new
     assert old.stopped == 1 and new.started == 1
     assert ("repair_result",) == (events[-1][0][0],)
@@ -79,8 +80,9 @@ def test_success_replaces_monitor_and_records_success():
 def test_running_monitor_is_not_touched():
     c, budget, events, emit = _env()
     old = FakeMon("running", ticks=5)
-    active, result = X.restart_monitor(old, lambda: FakeMon(), busy=lambda: False, budget=budget, emit=emit,
-                                       clock=c, sleep=c.sleep)
+    active, result = X.restart_monitor(
+        old, lambda: FakeMon(), busy=lambda: False, budget=budget, emit=emit, clock=c, sleep=c.sleep
+    )
     assert result == "not_triggered" and active is old and old.stopped == 0
     assert events == []
 
@@ -88,9 +90,13 @@ def test_running_monitor_is_not_touched():
 def test_start_error_keeps_old_and_records_failure():
     c, budget, events, emit = _env()
     old = FakeMon("stalled")
+
     def boom():
         return FakeMon(start_error=RuntimeError("port belegt"))
-    active, result = X.restart_monitor(old, boom, busy=lambda: False, budget=budget, emit=emit, clock=c, sleep=c.sleep)
+
+    active, result = X.restart_monitor(
+        old, boom, busy=lambda: False, budget=budget, emit=emit, clock=c, sleep=c.sleep
+    )
     assert result == "failed" and active is old
     assert events[-1][1]["reason"] == "start_error"
     assert len(budget.attempts[X.ACTION_R5]) == 1
@@ -101,8 +107,16 @@ def test_unverified_new_monitor_is_stopped_again_and_marked_failed():
     old = FakeMon("stalled")
     new = FakeMon()
     new._auto_ticks = 0  # startet, macht aber nie einen Takt
-    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
-                                       clock=c, sleep=c.sleep, verify_timeout_s=1.0)
+    active, result = X.restart_monitor(
+        old,
+        lambda: new,
+        busy=lambda: False,
+        budget=budget,
+        emit=emit,
+        clock=c,
+        sleep=c.sleep,
+        verify_timeout_s=1.0,
+    )
     assert result == "failed" and active is old
     assert new.stopped == 1
     assert events[-1][1]["reason"] == "not_verified"
@@ -113,8 +127,15 @@ def test_budget_blocks_without_stopping_or_starting():
     budget.record_attempt(X.ACTION_R5, succeeded=False)  # Cooldown aktiv
     old = FakeMon("stalled")
     created = []
-    active, result = X.restart_monitor(old, lambda: created.append(1) or FakeMon(),
-                                       busy=lambda: False, budget=budget, emit=emit, clock=c, sleep=c.sleep)
+    active, result = X.restart_monitor(
+        old,
+        lambda: created.append(1) or FakeMon(),
+        busy=lambda: False,
+        budget=budget,
+        emit=emit,
+        clock=c,
+        sleep=c.sleep,
+    )
     assert result == "blocked" and active is old
     assert old.stopped == 0 and created == []
     assert events[-1][0][0] == "repair_blocked" and events[-1][1]["reason"] == "cooldown"
@@ -125,8 +146,9 @@ def test_stop_error_on_old_does_not_prevent_restart():
     old = FakeMon("stalled", stop_error=RuntimeError("haengt"))
     new = FakeMon()
     new._auto_ticks = 1
-    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
-                                       clock=c, sleep=c.sleep)
+    active, result = X.restart_monitor(
+        old, lambda: new, busy=lambda: False, budget=budget, emit=emit, clock=c, sleep=c.sleep
+    )
     assert result == "success" and active is new
 
 
@@ -139,7 +161,17 @@ def test_one_attempt_per_call_no_retry_loop():
         m = FakeMon()
         m._auto_ticks = 0
         return m
-    X.restart_monitor(old, make, busy=lambda: False, budget=budget, emit=emit, clock=c, sleep=c.sleep, verify_timeout_s=0.5)
+
+    X.restart_monitor(
+        old,
+        make,
+        busy=lambda: False,
+        budget=budget,
+        emit=emit,
+        clock=c,
+        sleep=c.sleep,
+        verify_timeout_s=0.5,
+    )
     assert len(calls) == 1
 
 
@@ -181,8 +213,20 @@ def test_repair_never_blocks_or_takes_renderer_lock():
     assert held.wait(2)
     old, new = FakeMon("stalled"), FakeMon()
     done = []
-    th = threading.Thread(target=lambda: done.append(X.restart_monitor(
-        old, lambda: new, busy=lambda: False, budget=budget, emit=emit, clock=c, sleep=c.sleep)), daemon=True)
+    th = threading.Thread(
+        target=lambda: done.append(
+            X.restart_monitor(
+                old,
+                lambda: new,
+                busy=lambda: False,
+                budget=budget,
+                emit=emit,
+                clock=c,
+                sleep=c.sleep,
+            )
+        ),
+        daemon=True,
+    )
     th.start()
     th.join(2)
     release.set()
@@ -194,8 +238,16 @@ def test_supervisor_swaps_monitor_and_notifies_api_and_history():
     c, budget, events, emit = _env()
     old, new = FakeMon("stalled"), FakeMon()
     swapped = []
-    sup = X.RepairSupervisor(old, lambda: new, busy=lambda: False, emit=emit, on_swap=swapped.append,
-                             budget=budget, clock=c, sleep=c.sleep)
+    sup = X.RepairSupervisor(
+        old,
+        lambda: new,
+        busy=lambda: False,
+        emit=emit,
+        on_swap=swapped.append,
+        budget=budget,
+        clock=c,
+        sleep=c.sleep,
+    )
     assert sup.tick() == "success"
     assert sup.monitor is new and swapped == [new]
     names = [h["event"] for h in sup.status()["recent"]]
@@ -220,7 +272,9 @@ def test_supervisor_thread_starts_and_stops_and_respects_busy():
 
 
 class _StalledView(HealthMonitor):
-    """Echter, laufender Monitor, der sich als 'stalled' meldet, solange er nicht gestoppt wurde (Ausloeser fuer R5)."""
+    """Echter, laufender Monitor, der sich als 'stalled' meldet, solange er nicht gestoppt wurde
+    (Ausloeser fuer R5).
+    """
 
     def snapshot(self):
         snap = super().snapshot()
@@ -252,15 +306,26 @@ def test_f11_fehlgeschlagener_neustart_laesst_alten_monitor_lebendig_und_funktio
     ticks_before = old.snapshot()["ticks"]
     new_holder = []
     try:
+
         def make():
             m = _NeverTicks(lambda *a, **k: None, interval_s=15.0)
             new_holder.append(m)
             return m
-        active, result = X.restart_monitor(old, make, busy=lambda: False, budget=budget,
-                                           emit=lambda *a, **k: events.append((a, k)),
-                                           clock=time.monotonic, sleep=time.sleep, verify_timeout_s=0.3)
+
+        active, result = X.restart_monitor(
+            old,
+            make,
+            busy=lambda: False,
+            budget=budget,
+            emit=lambda *a, **k: events.append((a, k)),
+            clock=time.monotonic,
+            sleep=time.sleep,
+            verify_timeout_s=0.3,
+        )
         assert result == "failed" and active is old
-        assert old._thread.is_alive() and not old._stop.is_set(), "alter Monitor wurde trotz fehlgeschlagenem Neustart gestoppt"
+        assert old._thread.is_alive() and not old._stop.is_set(), (
+            "alter Monitor wurde trotz fehlgeschlagenem Neustart gestoppt"
+        )
         assert old.snapshot()["state"] != "stopped"
         old.tick()
         assert old.snapshot()["ticks"] == ticks_before + 1
@@ -278,14 +343,27 @@ def test_f11_erfolgreicher_neustart_genau_ein_lebender_monitor_thread():
     time.sleep(0.2)
     new = None
     try:
+
         def make():
             return HealthMonitor(lambda *a, **k: None, interval_s=15.0)
-        active, result = X.restart_monitor(old, make, busy=lambda: False, budget=budget,
-                                           emit=lambda *a, **k: events.append((a, k)),
-                                           clock=time.monotonic, sleep=time.sleep, verify_timeout_s=3.0)
+
+        active, result = X.restart_monitor(
+            old,
+            make,
+            busy=lambda: False,
+            budget=budget,
+            emit=lambda *a, **k: events.append((a, k)),
+            clock=time.monotonic,
+            sleep=time.sleep,
+            verify_timeout_s=3.0,
+        )
         new = active
         assert result == "success" and active is not old
-        assert active._thread.is_alive() and active.snapshot()["state"] == "running" and active.snapshot()["ticks"] >= 1
+        assert (
+            active._thread.is_alive()
+            and active.snapshot()["state"] == "running"
+            and active.snapshot()["ticks"] >= 1
+        )
         assert not old._thread.is_alive() and old.snapshot()["state"] == "stopped"
         assert len(_health_threads()) == 1
         assert events[-1][1]["result"] == "success" and "old_monitor_stopped" not in events[-1][1]
@@ -298,8 +376,15 @@ def test_f11_erfolgreicher_neustart_genau_ein_lebender_monitor_thread():
 def test_f11_start_fehler_beruehrt_den_alten_monitor_nicht():
     c, budget, events, emit = _env()
     old = FakeMon("stalled")
-    active, result = X.restart_monitor(old, lambda: FakeMon(start_error=RuntimeError("x")), busy=lambda: False,
-                                       budget=budget, emit=emit, clock=c, sleep=c.sleep)
+    active, result = X.restart_monitor(
+        old,
+        lambda: FakeMon(start_error=RuntimeError("x")),
+        busy=lambda: False,
+        budget=budget,
+        emit=emit,
+        clock=c,
+        sleep=c.sleep,
+    )
     assert result == "failed" and active is old and old.stopped == 0
 
 
@@ -307,8 +392,9 @@ def test_f11_alter_monitor_haengt_wird_gemeldet_nicht_verschwiegen():
     c, budget, events, emit = _env()
     old = FakeMon("stalled", stop_error=RuntimeError("haengt"))
     new = FakeMon()
-    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
-                                       clock=c, sleep=c.sleep)
+    active, result = X.restart_monitor(
+        old, lambda: new, busy=lambda: False, budget=budget, emit=emit, clock=c, sleep=c.sleep
+    )
     assert result == "success" and active is new
     assert events[-1][1].get("old_monitor_stopped") is False
 
@@ -322,9 +408,18 @@ def test_snapshot_error_of_new_monitor_is_failed_not_raised():
 
     def kaputt():
         raise RuntimeError("snapshot defekt")
+
     new.snapshot = kaputt
-    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
-                                       clock=c, sleep=c.sleep, verify_timeout_s=1.0)
+    active, result = X.restart_monitor(
+        old,
+        lambda: new,
+        busy=lambda: False,
+        budget=budget,
+        emit=emit,
+        clock=c,
+        sleep=c.sleep,
+        verify_timeout_s=1.0,
+    )
     assert result == "failed" and active is old
     assert new.stopped == 1 and old.stopped == 0
     assert events[-1][1]["reason"] == "snapshot_error"
@@ -338,8 +433,10 @@ def test_invalid_ticks_never_replace_monitor(ticks):
     old = FakeMon("stalled")
     new = FakeMon()
     new._auto_ticks = ticks
-    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
-                                       clock=c, sleep=c.sleep, verify_timeout_s=0.1)
+    active, result = X.restart_monitor(
+        old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
+        clock=c, sleep=c.sleep, verify_timeout_s=0.1,
+    )
     assert result == "failed" and active is old
     assert new.stopped == 1 and old.stopped == 0
     assert len(budget.attempts[X.ACTION_R5]) == 1
@@ -351,7 +448,15 @@ def test_non_dict_snapshot_counts_as_unverified():
     old = FakeMon("stalled")
     new = FakeMon()
     new.snapshot = lambda: None
-    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
-                                       clock=c, sleep=c.sleep, verify_timeout_s=1.0)
+    active, result = X.restart_monitor(
+        old,
+        lambda: new,
+        busy=lambda: False,
+        budget=budget,
+        emit=emit,
+        clock=c,
+        sleep=c.sleep,
+        verify_timeout_s=1.0,
+    )
     assert result == "failed" and active is old
     assert events[-1][1]["reason"] == "not_verified"

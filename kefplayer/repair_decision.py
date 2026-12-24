@@ -91,7 +91,9 @@ def _groups(findings: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]] | 
     result: dict[str, list[dict[str, Any]] | None] = {}
     for (code, track_category), items in grouped.items():
         components = {
-            _CATEGORY_COMPONENTS.get(category, "process") if isinstance(category, str) else "process"
+            _CATEGORY_COMPONENTS.get(category, "process")
+            if isinstance(category, str)
+            else "process"
             for category in (item.get("category") for item in items)
         }
         component = next(iter(components)) if len(components) == 1 else "playback"
@@ -215,42 +217,78 @@ def decide_repairs(
             continue
         diagnosis_id = diagnosis.get("diagnosis_id")
         hypotheses = diagnosis.get("cause_hypotheses")
-        causes = [
-            h["cause"] for h in hypotheses
-            if isinstance(h, dict) and isinstance(h.get("cause"), str) and h.get("cause")
-        ] if isinstance(hypotheses, list) else []
+        causes = (
+            [
+                h["cause"]
+                for h in hypotheses
+                if isinstance(h, dict) and isinstance(h.get("cause"), str) and h.get("cause")
+            ]
+            if isinstance(hypotheses, list)
+            else []
+        )
         base = {"diagnosis_id": diagnosis_id, "simulated": True, "repair_executed": False}
 
         if not causes:
-            decisions.append({**base, "status": "suppressed",
-                              "reason": "no_supported_d0_hypothesis", "scope": "unknown",
-                              "finding_count": 0})
+            decisions.append(
+                {
+                    **base,
+                    "status": "suppressed",
+                    "reason": "no_supported_d0_hypothesis",
+                    "scope": "unknown",
+                    "finding_count": 0,
+                }
+            )
             continue
 
-        if isinstance(diagnosis_id, str) and diagnosis_id in grouped and grouped[diagnosis_id] is None:
-            decisions.append({**base, "status": "deferred",
-                              "reason": "finding_group_collision", "scope": "unknown",
-                              "finding_count": 0})
+        if (
+            isinstance(diagnosis_id, str)
+            and diagnosis_id in grouped
+            and grouped[diagnosis_id] is None
+        ):
+            decisions.append(
+                {
+                    **base,
+                    "status": "deferred",
+                    "reason": "finding_group_collision",
+                    "scope": "unknown",
+                    "finding_count": 0,
+                }
+            )
             continue
         matched = grouped.get(diagnosis_id) if isinstance(diagnosis_id, str) else None
         if not matched:
-            decisions.append({**base, "status": "deferred",
-                              "reason": "finding_scope_unresolved", "scope": "unknown",
-                              "finding_count": 0})
+            decisions.append(
+                {
+                    **base,
+                    "status": "deferred",
+                    "reason": "finding_scope_unresolved",
+                    "scope": "unknown",
+                    "finding_count": 0,
+                }
+            )
             continue
 
         scope, correlation_error = _correlate_evidence(diagnosis, matched)
         if correlation_error:
-            decisions.append({**base, "status": "deferred",
-                              "reason": correlation_error, "scope": "unknown",
-                              "finding_count": len(matched)})
+            decisions.append(
+                {
+                    **base,
+                    "status": "deferred",
+                    "reason": correlation_error,
+                    "scope": "unknown",
+                    "finding_count": len(matched),
+                }
+            )
             continue
 
-        decisions.append({
-            **base,
-            "status": "deferred",
-            "reason": _health_reason(causes, diagnosis, health) or "no_repair_action_approved_in_d1",
-            "scope": scope,
-            "finding_count": len(matched),
-        })
+        decisions.append(
+            {
+                **base,
+                "status": "deferred",
+                "reason": _health_reason(causes, diagnosis, health)
+                or "no_repair_action_approved_in_d1",
+                "scope": scope,
+                "finding_count": len(matched),
+            }
+        )
     return decisions
