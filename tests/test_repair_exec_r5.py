@@ -314,6 +314,22 @@ def test_f11_alter_monitor_haengt_wird_gemeldet_nicht_verschwiegen():
     assert events[-1][1].get("old_monitor_stopped") is False
 
 
+def test_snapshot_error_in_verify_stops_new_monitor_and_counts_attempt():
+    class BrokenSnapshot(FakeMon):
+        def snapshot(self):
+            if self.started:
+                raise RuntimeError("snapshot kaputt")
+            return super().snapshot()
+
+    c, budget, events, emit = _env()
+    old, new = FakeMon("stalled"), BrokenSnapshot()
+    active, result = X.restart_monitor(old, lambda: new, busy=lambda: False, budget=budget, emit=emit,
+                                       clock=c, sleep=c.sleep)
+    assert result == "failed" and active is old
+    assert new.stopped == 1
+    assert len(budget.attempts[X.ACTION_R5]) == 1
+
+
 def test_snapshot_error_of_new_monitor_is_failed_not_raised():
     """Wirft snapshot() des neuen Monitors, entweicht keine Ausnahme: neuer Monitor wird gestoppt,
     Versuch im Budget verbucht, alter Monitor bleibt aktiv."""
