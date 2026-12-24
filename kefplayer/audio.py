@@ -25,7 +25,15 @@ class AudioProcessError(Exception):
         self.category = category
 
 
-_BITS = {"PCM_S8": 8, "PCM_U8": 8, "PCM_16": 16, "PCM_24": 24, "PCM_32": 32, "FLOAT": 32, "DOUBLE": 64}
+_BITS = {
+    "PCM_S8": 8,
+    "PCM_U8": 8,
+    "PCM_16": 16,
+    "PCM_24": 24,
+    "PCM_32": 32,
+    "FLOAT": 32,
+    "DOUBLE": 64,
+}
 
 
 @dataclass(frozen=True)
@@ -56,7 +64,9 @@ def probe(path: str | Path) -> AudioInfo:
 
 
 def read_audio(path: str | Path):
-    """Rueckgabe: (data float64 (frames, channels), samplerate, AudioInfo). PCM wird exakt skaliert."""
+    """Rueckgabe: (data float64 (frames, channels), samplerate, AudioInfo). PCM wird exakt
+    skaliert.
+    """
     info = probe(path)
     if info.subtype.startswith("PCM"):
         raw, fs = sf.read(str(path), dtype="int32", always_2d=True)
@@ -69,7 +79,9 @@ def read_audio(path: str | Path):
 
 def _check_samples(data: np.ndarray) -> None:
     if not np.isfinite(data).all():
-        raise AudioProcessError("source_format", "Audiodatei enthält nicht endliche Samples (NaN/Inf)")
+        raise AudioProcessError(
+            "source_format", "Audiodatei enthält nicht endliche Samples (NaN/Inf)"
+        )
 
 
 def check_float_original(path: Path) -> None:
@@ -121,14 +133,17 @@ def _write(path: Path, data: np.ndarray, fs: int, subtype: str, fmt: str, dither
     sf.write(str(path), arr, fs, subtype=subtype, format=fmt)
 
 
-def output_path(src: str | Path, dst_dir: str | Path, fmt: str = "FLAC", stem: str | None = None) -> Path:
+def output_path(
+    src: str | Path, dst_dir: str | Path, fmt: str = "FLAC", stem: str | None = None
+) -> Path:
     """Zieldatei, die process_file fuer src schreiben wuerde (fuer Vorabpruefungen)."""
     src = Path(src)
     return Path(dst_dir) / f"{stem or src.stem}.{fmt.lower()}"
 
 
 def process_target_problems(files, targets, *, overwrite: bool) -> list[str]:
-    """Vorabpruefung (F-07): eindeutige Zielnamen (ohne Gross-/Kleinschreibung, wie unter Windows), Quelle != Ziel,
+    """Vorabpruefung (F-07): eindeutige Zielnamen (ohne Gross-/Kleinschreibung, wie unter Windows),
+    Quelle != Ziel,
     vorhandene Zieldateien nur mit overwrite."""
     problems: list[str] = []
     seen: dict[str, Path] = {}
@@ -171,8 +186,10 @@ def process_file(
 ) -> dict:
     """Filtert eine Datei und schreibt sie nach dst_dir. Rueckgabe: Protokoll-Dict.
 
-    Geschrieben wird in eine temporaere Datei im Zielordner, die erst nach erfolgreicher Pruefung die Zieldatei
-    ersetzt (bei Fehlern bleibt keine halbe Datei). Quelle == Ziel wird immer abgelehnt; overwrite=False lehnt
+    Geschrieben wird in eine temporaere Datei im Zielordner, die erst nach erfolgreicher Pruefung
+    die Zieldatei
+    ersetzt (bei Fehlern bleibt keine halbe Datei). Quelle == Ziel wird immer abgelehnt;
+    overwrite=False lehnt
     eine vorhandene Zieldatei ab (FileExistsError bzw. AudioProcessError 'cache_io').
     """
     t0 = time.perf_counter()
@@ -241,8 +258,12 @@ def process_file(
         try:
             _write(tmp, out, fs, subtype, fmt.upper(), use_dither, seed)
             out_info = probe(tmp)
-            if not overwrite and dst.exists():  # erneut pruefen: Datei kann waehrend der Verarbeitung entstanden sein
-                raise FileExistsError(f"Ausgabedatei existiert bereits (nicht ueberschrieben): {dst}")
+            if (
+                not overwrite and dst.exists()
+            ):  # erneut pruefen: Datei kann waehrend der Verarbeitung entstanden sein
+                raise FileExistsError(
+                    f"Ausgabedatei existiert bereits (nicht ueberschrieben): {dst}"
+                )
             os.replace(tmp, dst)
         finally:
             try:

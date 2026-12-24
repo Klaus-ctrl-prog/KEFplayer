@@ -77,16 +77,29 @@ def test_minus_one_is_representable_and_bit_exact(tmp_path, bits):
 
 def test_apo_fraction_and_g4():
     p = dsp.parse_apo("Preamp: -.5 dB\nFilter 1: ON PK Fc 63,5 Hz Gain -.5 dB Q 2")
-    assert (p.preamp_db, p.filters[0].fc, p.filters[0].gain_db) == (-.5, 63.5, -.5)
-    assert dsp.parse_apo("Preamp: 0 dB\nFilter 1: ON PK Fc 1000 Hz Gain -10 dB Q 4").filters[0].fc == 1000
+    assert (p.preamp_db, p.filters[0].fc, p.filters[0].gain_db) == (-0.5, 63.5, -0.5)
+    assert (
+        dsp.parse_apo("Preamp: 0 dB\nFilter 1: ON PK Fc 1000 Hz Gain -10 dB Q 4").filters[0].fc
+        == 1000
+    )
 
 
-@pytest.mark.parametrize("text", [
-    "Delay: -.5 ms", "Delay: 1e1 ms", "Preamp: -1 dbx", "Preamp: 3 dB\nPreamp: -1 dB",
-    "Channel: L\nPreamp: -6 dB", "Channel: ALL X", "Filter 1: ON PK Fc 1,000 Hz Gain -5 dB Q 2",
-    "Filter 1: ON PK Fc 1e3 Hz Gain -5 dB Q 2", "Filter 1: ON PK Fc 63 Hz Q 2",
-    "Filter 1: ON PK Fc 63 Hz Gain -1 dB Q 2junk", "Filter 1: ON PK Fc 63 Hz Gain -1 dB Q 2 Q 3",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Delay: -.5 ms",
+        "Delay: 1e1 ms",
+        "Preamp: -1 dbx",
+        "Preamp: 3 dB\nPreamp: -1 dB",
+        "Channel: L\nPreamp: -6 dB",
+        "Channel: ALL X",
+        "Filter 1: ON PK Fc 1,000 Hz Gain -5 dB Q 2",
+        "Filter 1: ON PK Fc 1e3 Hz Gain -5 dB Q 2",
+        "Filter 1: ON PK Fc 63 Hz Q 2",
+        "Filter 1: ON PK Fc 63 Hz Gain -1 dB Q 2junk",
+        "Filter 1: ON PK Fc 63 Hz Gain -1 dB Q 2 Q 3",
+    ],
+)
 def test_no_partial_or_ambiguous_numbers(text):
     with pytest.raises(ValueError, match="Zeile"):
         dsp.parse_apo(text)

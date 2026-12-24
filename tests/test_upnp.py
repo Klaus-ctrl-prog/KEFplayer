@@ -48,11 +48,17 @@ def test_didl_is_wellformed_and_escapes():
 def test_didl_survives_soap_escaping():
     # DIDL wird als Argument noch einmal escaped; Gegenseite muss das Original zurueckbekommen
     didl = upnp.build_didl("A & B", "http://h/x.flac", "audio/flac")
-    env = upnp.build_envelope(upnp.SVC_AVT, "SetAVTransportURI", {"InstanceID": "0", "CurrentURI": "http://h/x.flac", "CurrentURIMetaData": didl})
+    env = upnp.build_envelope(
+        upnp.SVC_AVT,
+        "SetAVTransportURI",
+        {"InstanceID": "0", "CurrentURI": "http://h/x.flac", "CurrentURIMetaData": didl},
+    )
     root = ET.fromstring(env)
     meta = root.find(".//CurrentURIMetaData")
     assert meta.text == didl
-    assert ET.fromstring(meta.text).find(".//{http://purl.org/dc/elements/1.1/}title").text == "A & B"
+    assert (
+        ET.fromstring(meta.text).find(".//{http://purl.org/dc/elements/1.1/}title").text == "A & B"
+    )
 
 
 def test_ssdp_response_parsing():
@@ -64,9 +70,12 @@ def test_ssdp_response_parsing():
 
 
 def test_parse_fault_and_response():
-    fault = (b'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><detail>'
-             b'<UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>714</errorCode>'
-             b'<errorDescription>Illegal MIME-type</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>')
+    fault = (
+        b'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><detail>'
+        b'<UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>714</errorCode>'
+        b'<errorDescription>Illegal '
+        b'MIME-type</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>'
+    )
     e = upnp.parse_fault(fault, 500)
     assert e.code == 714 and "MIME" in e.description
     e2 = upnp.parse_fault(b"<html>boom", 500)
@@ -83,12 +92,16 @@ def test_description_and_actions_against_mock():
         r = upnp.Renderer.from_location(mock.location)
         assert r.info.friendly_name == "Mock KEF"
         assert set(r.info.services) >= {upnp.SVC_AVT, upnp.SVC_CM}
-        assert r.info.services[upnp.SVC_AVT].control_url == f"http://127.0.0.1:{mock.port}/avt/control"
+        assert (
+            r.info.services[upnp.SVC_AVT].control_url == f"http://127.0.0.1:{mock.port}/avt/control"
+        )
         assert r.transport_state() == "NO_MEDIA_PRESENT"
         assert "audio/flac" in r.sink_mimes()
         assert r.sink_protocol_infos()[0] == "http-get:*:audio/flac:*"
         with pytest.raises(upnp.UpnpError) as ei:
-            r.soap("urn:schemas-upnp-org:service:RenderingControl:1", "SetVolume", {"InstanceID": "0"})
+            r.soap(
+                "urn:schemas-upnp-org:service:RenderingControl:1", "SetVolume", {"InstanceID": "0"}
+            )
         assert ei.value.code == 401
         with pytest.raises(upnp.UpnpError, match="Dienst"):
             r.soap("urn:schemas-upnp-org:service:Nope:1", "X")
@@ -193,8 +206,15 @@ def test_server_head_has_no_body(served):
 
 def test_server_only_registered_tokens(served, tmp_path):
     srv, url, token, payload = served
-    for bad in ["/m/deadbeef/x.flac", f"/m/{token}", f"/m/{token}/a/b.flac", "/m/../../etc/passwd", "/", f"/x/{token}/a.flac",
-                f"/m/{token}/..%2F..%2Fetc%2Fpasswd/x"]:
+    for bad in [
+        "/m/deadbeef/x.flac",
+        f"/m/{token}",
+        f"/m/{token}/a/b.flac",
+        "/m/../../etc/passwd",
+        "/",
+        f"/x/{token}/a.flac",
+        f"/m/{token}/..%2F..%2Fetc%2Fpasswd/x",
+    ]:
         r, _ = _req(srv, bad)
         assert r.status == 404, bad
     srv.unregister(token)
@@ -221,7 +241,10 @@ def test_server_request_log(served):
     _req(srv, path, headers={"Range": "bytes=0-9"})
     wait_done(2)
     log = srv.requests_for(token)
-    assert [(x["method"], x["status"], x["bytes_sent"]) for x in log] == [("HEAD", 200, 0), ("GET", 206, 10)]
+    assert [(x["method"], x["status"], x["bytes_sent"]) for x in log] == [
+        ("HEAD", 200, 0),
+        ("GET", 206, 10),
+    ]
     assert log[1]["range"] == "bytes=0-9" and log[0]["client"] == "127.0.0.1"
 
 
@@ -279,7 +302,9 @@ class _RawServer:
         except OSError:
             pass
         finally:
-            try:  # sauberes Schliessen: ungelesene Request-Daten wuerden unter Windows ein RST ausloesen, das die Antwort ueberholt
+            # sauberes Schliessen: ungelesene Request-Daten wuerden unter Windows ein RST
+            # ausloesen, das die Antwort ueberholt
+            try:
                 c.shutdown(_socket.SHUT_WR)
                 c.settimeout(0.2)
                 while c.recv(65536):
@@ -297,7 +322,13 @@ class _RawServer:
 
 def _reply(body: bytes, status="200 OK", extra=b""):
     def h(c):
-        c.sendall(f"HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\nConnection: close\r\n".encode() + extra + b"\r\n" + body)
+        c.sendall(
+            f"HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\nConnection: close\r\n".encode()
+            + extra
+            + b"\r\n"
+            + body
+        )
+
     return h
 
 
@@ -310,7 +341,9 @@ def _desc(control="/ctl", urlbase=None):
 
 @pytest.fixture
 def foreign():
-    """Fremder Zielhost: 127.0.0.2 (anderer Host als 127.0.0.1). Muss nach jedem Test 0 Verbindungen haben."""
+    """Fremder Zielhost: 127.0.0.2 (anderer Host als 127.0.0.1). Muss nach jedem Test 0
+    Verbindungen haben.
+    """
     try:
         srv = _RawServer(_reply(b"x"), host="127.0.0.2")
     except OSError:
@@ -348,7 +381,9 @@ def test_f06_ssdp_location_passend_zum_absender_bleibt():
 
 @pytest.mark.parametrize("kind", ["urlbase", "control_abs"])
 def test_f06_beschreibung_mit_fremdem_ziel_wird_abgelehnt(foreign, kind):
-    body = _desc(urlbase=foreign.url("/")) if kind == "urlbase" else _desc(control=foreign.url("/ctl"))
+    body = (
+        _desc(urlbase=foreign.url("/")) if kind == "urlbase" else _desc(control=foreign.url("/ctl"))
+    )
     own = _RawServer(_reply(body))
     try:
         with pytest.raises(upnp.UpnpError):
@@ -405,7 +440,9 @@ def test_f06_ungueltige_renderer_url_ohne_verbindung(url):
 
 def test_f06_file_schema_wird_nicht_gelesen(tmp_path):
     f = tmp_path / "d.xml"
-    f.write_bytes(_desc(control="http://127.0.0.1:1/ctl"))  # gueltige Beschreibung: ohne Pruefung wuerde sie gelesen
+    f.write_bytes(
+        _desc(control="http://127.0.0.1:1/ctl")
+    )  # gueltige Beschreibung: ohne Pruefung wuerde sie gelesen
     with pytest.raises(upnp.UpnpError, match="Schema"):
         upnp.Renderer.from_location(f.as_uri(), timeout=2)
     with pytest.raises(upnp.UpnpError, match="Schema"):

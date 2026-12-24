@@ -24,17 +24,73 @@ def attached():
 
 def _run_with_problems():
     c = attached()
-    feed(c, ev("queue_start", tracks=["a", "b", "c", "d"], profile={"name": "p"}, profile_neutral=False, renderer="r", poll_s=0.5),
-         ev("sink_unavailable", error="boom"),
-         ev("track_start", index=0, path="a.flac", served="a.flac", processed=False, mime="audio/x-weird", mime_in_sink=False,
-            served_format=dict(SERVED)),
-         ev("track_end", index=0, path="a.flac", end_reason="ended", ended_early=True, last_position_s=3.0, requests=[]),
-         ev("track_end", index=1, path="b.flac", end_reason="never_started", error="kein Start", requests=[],
-            error_category="renderer_never_fetched"),
-         ev("track_end", index=2, path="c.flac", end_reason="prepare_error", error="kaputt", error_category="source_format"),
-         ev("track_end", index=3, path="d.flac", end_reason="error", error="weg", error_category="renderer_unreachable"),
-         ev("renderer_retry", action="play", attempt=1, of=3, category="renderer_timeout", error="t", wait_s=0.5),
-         ev("stop_failed", error="x"), ev("cleanup_failed", error="y", path="t"))
+    feed(
+        c,
+        ev(
+            "queue_start",
+            tracks=["a", "b", "c", "d"],
+            profile={"name": "p"},
+            profile_neutral=False,
+            renderer="r",
+            poll_s=0.5,
+        ),
+        ev("sink_unavailable", error="boom"),
+        ev(
+            "track_start",
+            index=0,
+            path="a.flac",
+            served="a.flac",
+            processed=False,
+            mime="audio/x-weird",
+            mime_in_sink=False,
+            served_format=dict(SERVED),
+        ),
+        ev(
+            "track_end",
+            index=0,
+            path="a.flac",
+            end_reason="ended",
+            ended_early=True,
+            last_position_s=3.0,
+            requests=[],
+        ),
+        ev(
+            "track_end",
+            index=1,
+            path="b.flac",
+            end_reason="never_started",
+            error="kein Start",
+            requests=[],
+            error_category="renderer_never_fetched",
+        ),
+        ev(
+            "track_end",
+            index=2,
+            path="c.flac",
+            end_reason="prepare_error",
+            error="kaputt",
+            error_category="source_format",
+        ),
+        ev(
+            "track_end",
+            index=3,
+            path="d.flac",
+            end_reason="error",
+            error="weg",
+            error_category="renderer_unreachable",
+        ),
+        ev(
+            "renderer_retry",
+            action="play",
+            attempt=1,
+            of=3,
+            category="renderer_timeout",
+            error="t",
+            wait_s=0.5,
+        ),
+        ev("stop_failed", error="x"),
+        ev("cleanup_failed", error="y", path="t"),
+    )
     return c
 
 
@@ -50,12 +106,28 @@ def test_every_finding_has_category_ts_and_valid_values():
 
 def test_process_findings_keep_process_scope_before_first_queue():
     c = attached()
-    feed(c, ev("sink_unavailable", error="pre-queue failure"),
-         ev("renderer_retry", action="play", attempt=1, of=2, category="renderer_timeout", error="t", wait_s=0.5))
+    feed(
+        c,
+        ev("sink_unavailable", error="pre-queue failure"),
+        ev(
+            "renderer_retry",
+            action="play",
+            attempt=1,
+            of=2,
+            category="renderer_timeout",
+            error="t",
+            wait_s=0.5,
+        ),
+    )
     app = api.StatusApp(c)
-    findings = app.findings(c.snapshot(), {
-        "enabled": True, "ok": False, "error": "probe failed",
-    })
+    findings = app.findings(
+        c.snapshot(),
+        {
+            "enabled": True,
+            "ok": False,
+            "error": "probe failed",
+        },
+    )
     by_code = {item["code"]: item for item in findings}
 
     assert by_code["sink_unavailable"]["scope"] == "process"
@@ -79,7 +151,10 @@ def test_track_findings_use_error_category_and_event_time():
 def test_counter_findings_are_evaluation_time_and_categorised():
     c = _run_with_problems()
     by = {x["code"]: x for x in body(c, "/api/v1/diagnostics")["data"]["findings"]}
-    assert by["stop_failed"]["category"] == "renderer" and by["stop_failed"]["ts_source"] == "evaluation"
+    assert (
+        by["stop_failed"]["category"] == "renderer"
+        and by["stop_failed"]["ts_source"] == "evaluation"
+    )
     assert by["cleanup_failed"]["category"] == "cache"
     assert by["renderer_retries"]["category"] == "renderer"
     assert by["sink_unavailable"]["category"] == "upnp"
@@ -116,7 +191,9 @@ def test_logs_category_filter():
     allv = body(c, "/api/v1/logs", "limit=300")["data"]
     assert allv["category"] is None and len(allv["events"]) > len(d["events"])
     both = body(c, "/api/v1/logs", "category=renderer&level=warn&limit=300")["data"]["events"]
-    assert both and all(e["category"] == "renderer" and e["level"] in ("warn", "error") for e in both)
+    assert both and all(
+        e["category"] == "renderer" and e["level"] in ("warn", "error") for e in both
+    )
 
 
 def test_logs_unknown_category_is_rejected():
@@ -154,11 +231,30 @@ def test_live_probe_error_is_scrubbed_in_findings():
 
 def test_many_track_errors_keep_findings_and_bound_repeated_diagnosis_evidence():
     c = attached()
-    feed(c, ev("queue_start", tracks=[f"{i}.flac" for i in range(400)], profile={"name": "p"},
-               profile_neutral=False, renderer="r", poll_s=0.5))
+    feed(
+        c,
+        ev(
+            "queue_start",
+            tracks=[f"{i}.flac" for i in range(400)],
+            profile={"name": "p"},
+            profile_neutral=False,
+            renderer="r",
+            poll_s=0.5,
+        ),
+    )
     for i in range(400):
-        feed(c, ev("track_end", index=i, path=f"{i}.flac", end_reason="error", error="renderer timeout",
-                   error_category="renderer_timeout", requests=[]))
+        feed(
+            c,
+            ev(
+                "track_end",
+                index=i,
+                path=f"{i}.flac",
+                end_reason="error",
+                error="renderer timeout",
+                error_category="renderer_timeout",
+                requests=[],
+            ),
+        )
 
     status, raw = api.respond(c, "/api/v1/diagnostics", "events=0")
     assert status == 200
@@ -226,25 +322,63 @@ def test_simultaneous_media_server_and_cache_health_findings_remain_independent(
     assert all(item["decision"] == "shadow_propose" for item in diagnoses)
     assert all(item["proposed_action"] is None for item in diagnoses)
 
+
 def test_operational_findings_do_not_leak_across_playback_queues():
     c = attached()
-    feed(c,
-         ev("queue_start", tracks=["a"], profile={"name": "p"}, profile_neutral=False, renderer="r", poll_s=0.5),
-         ev("renderer_retry", action="play", attempt=1, of=2, category="renderer_timeout", error="t", wait_s=0.5),
-         ev("renderer_recovered", action="play", attempt=2, of=2, category="renderer_timeout", error="t"),
-         ev("stop_failed", error="stop"),
-         ev("cleanup_failed", error="cleanup", path="temp"))
+    feed(
+        c,
+        ev(
+            "queue_start",
+            tracks=["a"],
+            profile={"name": "p"},
+            profile_neutral=False,
+            renderer="r",
+            poll_s=0.5,
+        ),
+        ev(
+            "renderer_retry",
+            action="play",
+            attempt=1,
+            of=2,
+            category="renderer_timeout",
+            error="t",
+            wait_s=0.5,
+        ),
+        ev(
+            "renderer_recovered",
+            action="play",
+            attempt=2,
+            of=2,
+            category="renderer_timeout",
+            error="t",
+        ),
+        ev("stop_failed", error="stop"),
+        ev("cleanup_failed", error="cleanup", path="temp"),
+    )
     first = body(c, "/api/v1/diagnostics")["data"]
     first_by_code = {item["code"]: item for item in first["findings"]}
     assert first_by_code["renderer_retries"]["evidence"]["retries"] == 1
     assert first_by_code["renderer_retries"]["evidence"]["recovered"] == 1
     assert first_by_code["stop_failed"]["evidence"]["count"] == 1
     assert first_by_code["cleanup_failed"]["evidence"]["count"] == 1
-    assert all(item["evidence"]["queue_started_at"] for item in first["findings"]
-               if item["code"] in {"renderer_retries", "stop_failed", "cleanup_failed"})
+    assert all(
+        item["evidence"]["queue_started_at"]
+        for item in first["findings"]
+        if item["code"] in {"renderer_retries", "stop_failed", "cleanup_failed"}
+    )
 
-    feed(c, ev("queue_end", played=1, reasons=[]),
-         ev("queue_start", tracks=["b"], profile={"name": "p"}, profile_neutral=False, renderer="r", poll_s=0.5))
+    feed(
+        c,
+        ev("queue_end", played=1, reasons=[]),
+        ev(
+            "queue_start",
+            tracks=["b"],
+            profile={"name": "p"},
+            profile_neutral=False,
+            renderer="r",
+            poll_s=0.5,
+        ),
+    )
     second = body(c, "/api/v1/diagnostics")["data"]
     second_codes = {item["code"] for item in second["findings"]}
     assert not ({"renderer_retries", "stop_failed", "cleanup_failed"} & second_codes)
@@ -252,30 +386,91 @@ def test_operational_findings_do_not_leak_across_playback_queues():
 
 def test_retry_recovery_counts_are_not_combined_across_playback_queues():
     c = attached()
-    feed(c,
-         ev("queue_start", tracks=["a"], profile={"name": "p"}, profile_neutral=False, renderer="r", poll_s=0.5),
-         ev("renderer_retry", action="play", attempt=1, of=2, category="renderer_timeout", error="t", wait_s=0.5),
-         ev("renderer_recovered", action="play", attempt=2, of=2, category="renderer_timeout", error="t"),
-         ev("queue_end", played=1, reasons=[]),
-         ev("queue_start", tracks=["b"], profile={"name": "p"}, profile_neutral=False, renderer="r", poll_s=0.5),
-         ev("renderer_retry", action="play", attempt=1, of=2, category="renderer_timeout", error="t", wait_s=0.5))
+    feed(
+        c,
+        ev(
+            "queue_start",
+            tracks=["a"],
+            profile={"name": "p"},
+            profile_neutral=False,
+            renderer="r",
+            poll_s=0.5,
+        ),
+        ev(
+            "renderer_retry",
+            action="play",
+            attempt=1,
+            of=2,
+            category="renderer_timeout",
+            error="t",
+            wait_s=0.5,
+        ),
+        ev(
+            "renderer_recovered",
+            action="play",
+            attempt=2,
+            of=2,
+            category="renderer_timeout",
+            error="t",
+        ),
+        ev("queue_end", played=1, reasons=[]),
+        ev(
+            "queue_start",
+            tracks=["b"],
+            profile={"name": "p"},
+            profile_neutral=False,
+            renderer="r",
+            poll_s=0.5,
+        ),
+        ev(
+            "renderer_retry",
+            action="play",
+            attempt=1,
+            of=2,
+            category="renderer_timeout",
+            error="t",
+            wait_s=0.5,
+        ),
+    )
     data = body(c, "/api/v1/diagnostics")["data"]
     retry = next(item for item in data["findings"] if item["code"] == "renderer_retries")
     assert retry["evidence"]["retries"] == 1
     assert retry["evidence"]["recovered"] == 0
     diagnosis = next(item for item in data["diagnoses"] if item["symptom"] == "renderer_retries")
-    assert diagnosis["cause_hypotheses"][0]["cause"] == "renderer_command_retry_without_recorded_recovery"
+    assert (
+        diagnosis["cause_hypotheses"][0]["cause"]
+        == "renderer_command_retry_without_recorded_recovery"
+    )
+
 
 def test_sink_failure_from_previous_queue_is_not_reused_in_new_queue():
     c = attached()
-    feed(c,
-         ev("queue_start", tracks=["a"], profile={"name": "p"}, profile_neutral=False, renderer="r", poll_s=0.5),
-         ev("sink_unavailable", error="old failure"))
+    feed(
+        c,
+        ev(
+            "queue_start",
+            tracks=["a"],
+            profile={"name": "p"},
+            profile_neutral=False,
+            renderer="r",
+            poll_s=0.5,
+        ),
+        ev("sink_unavailable", error="old failure"),
+    )
     first = body(c, "/api/v1/diagnostics")["data"]["findings"]
     assert any(item["code"] == "sink_unavailable" for item in first)
 
-    feed(c, ev("queue_end", played=0, reasons=[]),
-         ev("queue_start", tracks=["b"], profile={"name": "p"}, profile_neutral=False, renderer="r", poll_s=0.5))
+    feed(
+        c,
+        ev("queue_end", played=0, reasons=[]),
+        ev(
+            "queue_start",
+            tracks=["b"],
+            profile={"name": "p"},
+            profile_neutral=False,
+            renderer="r",
+            poll_s=0.5,
+        ),
+    )
     second = body(c, "/api/v1/diagnostics")["data"]["findings"]
     assert not any(item["code"] == "sink_unavailable" for item in second)
-

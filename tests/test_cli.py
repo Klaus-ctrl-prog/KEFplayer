@@ -11,7 +11,10 @@ from mock_renderer import MockRenderer
 
 def write_profile(tmp_path, d=None):
     p = tmp_path / "prof.json"
-    p.write_text(json.dumps(d or {"filters": [{"type": "peq", "fc": 2000, "gain_db": -3, "q": 2}]}), encoding="utf-8")
+    p.write_text(
+        json.dumps(d or {"filters": [{"type": "peq", "fc": 2000, "gain_db": -3, "q": 2}]}),
+        encoding="utf-8",
+    )
     return p
 
 
@@ -36,13 +39,25 @@ def test_process_command(tone_factory, tmp_path, capsys):
     src = tone_factory("x", seconds=0.5, fs=48000, subtype="PCM_24")
     prof = write_profile(tmp_path)
     log = tmp_path / "p.jsonl"
-    rc = cli.main(["process", str(src), "--out", str(tmp_path / "out"), "--profile", str(prof), "--log", str(log)])
+    rc = cli.main(
+        [
+            "process",
+            str(src),
+            "--out",
+            str(tmp_path / "out"),
+            "--profile",
+            str(prof),
+            "--log",
+            str(log),
+        ]
+    )
     assert rc == 0
     out = capsys.readouterr()
     assert "FLAC 48000 Hz 24 Bit" in out.out
     assert (tmp_path / "out" / "x.flac").is_file()
     assert json.loads(log.read_text(encoding="utf-8").splitlines()[0])["event"] == "process"
-    # Projektregel: auch ein Cut oberhalb 150 Hz bekommt den Hinweis auf Mittelung, aber keinen Boost-Hinweis
+    # Projektregel: auch ein Cut oberhalb 150 Hz bekommt den Hinweis auf Mittelung, aber keinen
+    # Boost-Hinweis
     assert "gemittelt" in out.err
     assert "Boost" not in out.err
 
@@ -93,7 +108,9 @@ def test_response_shows_both_channels(tmp_path, capsys):
     header = [line for line in out.splitlines() if "f/Hz" in line][0]
     assert header.split() == ["f/Hz", "L", "R"]
     row = [line for line in out.splitlines() if line.strip().startswith("1000")][0].split()
-    assert float(row[1]) == pytest.approx(0.0, abs=0.01) and float(row[2]) == pytest.approx(-2.0, abs=0.01)
+    assert float(row[1]) == pytest.approx(0.0, abs=0.01) and float(row[2]) == pytest.approx(
+        -2.0, abs=0.01
+    )
 
 
 def test_probe_and_discover_against_mock(capsys):
@@ -108,13 +125,17 @@ def test_probe_and_discover_against_mock(capsys):
 
 def test_discover_nothing_found(capsys):
     with MockRenderer(ssdp=False) as mock:
-        assert cli.main(["discover", "--ssdp-addr", f"127.0.0.1:{mock.port}", "--timeout", "0.4"]) == 1
+        assert (
+            cli.main(["discover", "--ssdp-addr", f"127.0.0.1:{mock.port}", "--timeout", "0.4"]) == 1
+        )
 
 
 def test_resolve_renderer_nothing_found_message():
     with MockRenderer(ssdp=False) as mock:
         with pytest.raises(SystemExit) as ei:
-            cli.main(["probe", "--ssdp-addr", f"127.0.0.1:{mock.port}", "--discover-timeout", "0.4"])
+            cli.main(
+                ["probe", "--ssdp-addr", f"127.0.0.1:{mock.port}", "--discover-timeout", "0.4"]
+            )
         assert "Kein Renderer gefunden" in str(ei.value)
 
 
@@ -123,8 +144,25 @@ def test_play_command_end_to_end(tone_factory, tmp_path, capsys):
     b = tone_factory("b", seconds=1.0, fs=48000, subtype="PCM_24")
     log = tmp_path / "run.jsonl"
     with MockRenderer() as mock:
-        rc = cli.main(["play", str(a), str(b), "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1",
-                       "--port", "0", "--poll", "0.02", "--log", str(log)])
+        rc = cli.main(
+            [
+                "play",
+                str(a),
+                str(b),
+                "--renderer",
+                mock.location,
+                "--host-ip",
+                "127.0.0.1",
+                "--bind",
+                "127.0.0.1",
+                "--port",
+                "0",
+                "--poll",
+                "0.02",
+                "--log",
+                str(log),
+            ]
+        )
         assert rc == 0
         assert len(mock.fetched) == 2 and mock.fetched[0]["data"] == a.read_bytes()
     out = capsys.readouterr().out
@@ -138,8 +176,24 @@ def test_play_command_end_to_end(tone_factory, tmp_path, capsys):
 def test_play_command_reports_problems_with_exit_code(tone_factory, tmp_path, capsys):
     a = tone_factory("a", seconds=0.8)
     with MockRenderer(reject_mimes=["audio/flac"]) as mock:
-        rc = cli.main(["play", str(a), "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1",
-                       "--port", "0", "--poll", "0.02", "--log", str(tmp_path / "r.jsonl")])
+        rc = cli.main(
+            [
+                "play",
+                str(a),
+                "--renderer",
+                mock.location,
+                "--host-ip",
+                "127.0.0.1",
+                "--bind",
+                "127.0.0.1",
+                "--port",
+                "0",
+                "--poll",
+                "0.02",
+                "--log",
+                str(tmp_path / "r.jsonl"),
+            ]
+        )
     assert rc == 1
     assert "1 mit Problemen" in capsys.readouterr().out
 

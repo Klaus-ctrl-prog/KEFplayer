@@ -1,6 +1,8 @@
-"""tkinter/ttk-Hauptfenster. Reine View: alle Befehle gehen an den Controller, Meldungen kommen per Queue (after-Polling).
+"""tkinter/ttk-Hauptfenster. Reine View: alle Befehle gehen an den Controller, Meldungen kommen per
+Queue (after-Polling).
 
-Tk-Objekte werden nur im Hauptthread benutzt. Dialoge sind austauschbar (``Dialogs``), damit Tests ohne Benutzer laufen.
+Tk-Objekte werden nur im Hauptthread benutzt. Dialoge sind austauschbar (``Dialogs``), damit Tests
+ohne Benutzer laufen.
 """
 
 from __future__ import annotations
@@ -24,19 +26,29 @@ class Dialogs:
     """Echte Dialoge. Tests ersetzen diese Klasse durch eine Attrappe."""
 
     def open_files(self, parent):
-        return filedialog.askopenfilenames(parent=parent, title="Audiodateien waehlen",
-                                           filetypes=[("Audiodateien", AUDIO_PATTERN), ("Alle Dateien", "*.*")])
+        return filedialog.askopenfilenames(
+            parent=parent,
+            title="Audiodateien waehlen",
+            filetypes=[("Audiodateien", AUDIO_PATTERN), ("Alle Dateien", "*.*")],
+        )
 
     def open_folder(self, parent):
         return filedialog.askdirectory(parent=parent, title="Ordner waehlen", mustexist=True)
 
     def open_profile(self, parent):
-        return filedialog.askopenfilename(parent=parent, title="Profil laden",
-                                          filetypes=[("Profil (JSON oder Equalizer-APO/REW-Text)", "*.json *.txt"),
-                                                     ("Alle Dateien", "*.*")])
+        return filedialog.askopenfilename(
+            parent=parent,
+            title="Profil laden",
+            filetypes=[
+                ("Profil (JSON oder Equalizer-APO/REW-Text)", "*.json *.txt"),
+                ("Alle Dateien", "*.*"),
+            ],
+        )
 
     def confirm_quit(self, parent) -> bool:
-        return messagebox.askokcancel("KEFplayer", "Die Wiedergabe laeuft noch. Stoppen und beenden?", parent=parent)
+        return messagebox.askokcancel(
+            "KEFplayer", "Die Wiedergabe laeuft noch. Stoppen und beenden?", parent=parent
+        )
 
 
 class MainWindow:
@@ -59,18 +71,27 @@ class MainWindow:
         self._wrap = int(720 * self.ui_scale)
         self._build()
         root.update_idletasks()
-        w, h, minw, minh = vm.window_size(root.winfo_reqwidth(), root.winfo_reqheight(), self.ui_scale,
-                                          root.winfo_screenwidth(), root.winfo_screenheight())
+        w, h, minw, minh = vm.window_size(
+            root.winfo_reqwidth(),
+            root.winfo_reqheight(),
+            self.ui_scale,
+            root.winfo_screenwidth(),
+            root.winfo_screenheight(),
+        )
         root.geometry(f"{w}x{h}")
         root.minsize(minw, minh)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
-        self._log("Protokolldatei der Wiedergabe: " + os.path.abspath(self.c.settings.log_path or "(keine)"))
+        self._log(
+            "Protokolldatei der Wiedergabe: "
+            + os.path.abspath(self.c.settings.log_path or "(keine)")
+        )
         self.refresh_profile()
         self.refresh_queue()
         self.refresh_buttons()
         self._after_id = root.after(POLL_MS, self._poll)
 
-    # ---- Aufbau -----------------------------------------------------------------------------------
+    # ---- Aufbau
+    # -----------------------------------------------------------------------------------
     def _build(self) -> None:
         r = self.root
         r.columnconfigure(0, weight=1)
@@ -95,22 +116,37 @@ class MainWindow:
         self.btn_url = ttk.Button(dev, text="Adresse verbinden", command=self.on_connect_url)
         self.btn_url.grid(row=1, column=2, padx=4, pady=(0, 4))
         self.device_var = tk.StringVar(value="Kein Geraet verbunden.")
-        ttk.Label(dev, textvariable=self.device_var).grid(row=2, column=0, columnspan=3, sticky="w", padx=4, pady=(0, 4))
+        ttk.Label(dev, textvariable=self.device_var).grid(
+            row=2, column=0, columnspan=3, sticky="w", padx=4, pady=(0, 4)
+        )
 
         # Warteschlange
         q = ttk.LabelFrame(r, text="Warteschlange")
         q.grid(row=1, column=0, sticky="nsew", padx=padx, pady=pady)
         q.columnconfigure(0, weight=1)
         q.rowconfigure(0, weight=1)
-        # Zeilenhoehe der Tabelle folgt der Schrift (Tk setzt sie fest in Pixeln, bei 200 % wuerden Zeilen abgeschnitten)
-        ttk.Style(r).configure("Treeview", rowheight=tkfont.nametofont("TkDefaultFont").metrics("linespace")
-                               + int(6 * self.ui_scale))
+        # Zeilenhoehe der Tabelle folgt der Schrift (Tk setzt sie fest in Pixeln, bei 200 % wuerden
+        # Zeilen abgeschnitten)
+        ttk.Style(r).configure(
+            "Treeview",
+            rowheight=tkfont.nametofont("TkDefaultFont").metrics("linespace")
+            + int(6 * self.ui_scale),
+        )
         cols = ("nr", "file", "fmt", "status")
         self.tree = ttk.Treeview(q, columns=cols, show="headings", selectmode="browse", height=7)
-        for key, title, width, anchor in (("nr", "Nr.", 50, "e"), ("file", "Datei", 300, "w"),
-                                       ("fmt", "Format", 170, "w"), ("status", "Status", 190, "w")):
+        for key, title, width, anchor in (
+            ("nr", "Nr.", 50, "e"),
+            ("file", "Datei", 300, "w"),
+            ("fmt", "Format", 170, "w"),
+            ("status", "Status", 190, "w"),
+        ):
             self.tree.heading(key, text=title)
-            self.tree.column(key, width=int(width * self.ui_scale), anchor="e" if anchor == "e" else "w", stretch=(key == "file"))
+            self.tree.column(
+                key,
+                width=int(width * self.ui_scale),
+                anchor="e" if anchor == "e" else "w",
+                stretch=(key == "file"),
+            )
         self.tree.grid(row=0, column=0, sticky="nsew", padx=(4, 0), pady=4)
         sb = ttk.Scrollbar(q, orient="vertical", command=self.tree.yview)
         sb.grid(row=0, column=1, sticky="ns", pady=4)
@@ -118,9 +154,14 @@ class MainWindow:
         bf = ttk.Frame(q)
         bf.grid(row=1, column=0, columnspan=2, sticky="w", padx=4, pady=(0, 4))
         self.queue_buttons = []
-        for text, cmd in (("Dateien hinzufuegen", self.on_add_files), ("Ordner hinzufuegen", self.on_add_folder),
-                          ("Entfernen", self.on_remove), ("Nach oben", lambda: self.on_move(-1)),
-                          ("Nach unten", lambda: self.on_move(1)), ("Leeren", self.on_clear)):
+        for text, cmd in (
+            ("Dateien hinzufuegen", self.on_add_files),
+            ("Ordner hinzufuegen", self.on_add_folder),
+            ("Entfernen", self.on_remove),
+            ("Nach oben", lambda: self.on_move(-1)),
+            ("Nach unten", lambda: self.on_move(1)),
+            ("Leeren", self.on_clear),
+        ):
             b = ttk.Button(bf, text=text, command=cmd)
             b.pack(side="left", padx=(0, 4))
             self.queue_buttons.append(b)
@@ -131,21 +172,31 @@ class MainWindow:
         p.columnconfigure(0, weight=1)
         self.profile_var = tk.StringVar()
         ttk.Label(p, textvariable=self.profile_var, wraplength=self._wrap, justify="left").grid(
-            row=0, column=0, sticky="w", padx=4, pady=(4, 0))
+            row=0, column=0, sticky="w", padx=4, pady=(4, 0)
+        )
         self.profile_detail_var = tk.StringVar()
-        ttk.Label(p, textvariable=self.profile_detail_var, wraplength=self._wrap, justify="left").grid(
-            row=1, column=0, sticky="w", padx=4)
+        ttk.Label(
+            p, textvariable=self.profile_detail_var, wraplength=self._wrap, justify="left"
+        ).grid(row=1, column=0, sticky="w", padx=4)
         pbf = ttk.Frame(p)
         pbf.grid(row=0, column=1, rowspan=2, sticky="ne", padx=4, pady=4)
         self.btn_profile = ttk.Button(pbf, text="Profil laden ...", command=self.on_load_profile)
         self.btn_profile.pack(fill="x", pady=2)
         self.btn_neutral = ttk.Button(pbf, text="Neutral", command=self.on_neutral)
         self.btn_neutral.pack(fill="x", pady=2)
-        self.warn_text = tk.Text(p, height=5, wrap="word", state="disabled", relief="flat",
-                                 font="TkDefaultFont", background=ttk.Style().lookup("TFrame", "background") or "#ececec")
+        self.warn_text = tk.Text(
+            p,
+            height=5,
+            wrap="word",
+            state="disabled",
+            relief="flat",
+            font="TkDefaultFont",
+            background=ttk.Style().lookup("TFrame", "background") or "#ececec",
+        )
         self.warn_text.grid(row=2, column=0, columnspan=2, sticky="ew", padx=4, pady=2)
         ttk.Label(p, text=texts.SIGNALPATH_HINT, wraplength=self._wrap, justify="left").grid(
-            row=3, column=0, columnspan=2, sticky="w", padx=4, pady=(0, 4))
+            row=3, column=0, columnspan=2, sticky="w", padx=4, pady=(0, 4)
+        )
 
         # Wiedergabe + Protokoll
         w = ttk.LabelFrame(r, text="Wiedergabe")
@@ -161,7 +212,9 @@ class MainWindow:
         for b in (self.btn_play, self.btn_pause, self.btn_skip, self.btn_stop):
             b.pack(side="left", padx=3)
         self.now_var = tk.StringVar(value=vm.now_text(None, None, pause_requested=False))
-        ttk.Label(w, textvariable=self.now_var, wraplength=self._wrap, justify="left").grid(row=1, column=0, sticky="w", padx=4)
+        ttk.Label(w, textvariable=self.now_var, wraplength=self._wrap, justify="left").grid(
+            row=1, column=0, sticky="w", padx=4
+        )
         lf = ttk.Frame(w)
         lf.grid(row=2, column=0, sticky="nsew", padx=4, pady=4)
         lf.columnconfigure(0, weight=1)
@@ -180,7 +233,8 @@ class MainWindow:
         ttk.Label(sf, textvariable=self.state_var, width=18).grid(row=0, column=0, sticky="w")
         ttk.Label(sf, text=texts.VOLUME_HINT).grid(row=0, column=1, sticky="e")
 
-    # ---- Protokoll -------------------------------------------------------------------------------------
+    # ---- Protokoll
+    # -------------------------------------------------------------------------------------
     def _log(self, line: str) -> None:
         t = self.log_text
         t.configure(state="normal")
@@ -194,7 +248,8 @@ class MainWindow:
     def log_contents(self) -> str:
         return self.log_text.get("1.0", "end-1c")
 
-    # ---- Aktualisieren -----------------------------------------------------------------------------------
+    # ---- Aktualisieren
+    # -----------------------------------------------------------------------------------
     def refresh_queue(self) -> None:
         sel = self.selected_index()
         self.tree.delete(*self.tree.get_children())
@@ -211,14 +266,19 @@ class MainWindow:
 
     def refresh_profile(self, info: dict | None = None) -> None:
         info = info or self.c.profile_info()
-        self.profile_var.set(info["summary"] + (f"  Datei: {info['path']}" if info.get("path") else ""))
+        self.profile_var.set(
+            info["summary"] + (f"  Datei: {info['path']}" if info.get("path") else "")
+        )
         n_f = len(info["filters"]) + sum(len(c["filters"]) for c in info["channels"].values())
         preamp = info["preamp"]
         preamp_text = "auto" if preamp == "auto" else f"{preamp:+g} dB"
         self.profile_detail_var.set(
-            f"Preamp: {preamp_text}"
-            f" | Filter: {n_f} | Kanaele mit eigenen Werten: {', '.join(info['channels']) or 'keine'}")
-        lines = ["Hinweis (Import): " + n for n in info["notes"]] + ["Warnung: " + w for w in info["warnings"]]
+            f"Preamp: {preamp_text} | Filter: {n_f} | Kanaele mit eigenen Werten: "
+            f"{', '.join(info['channels']) or 'keine'}"
+        )
+        lines = ["Hinweis (Import): " + n for n in info["notes"]] + [
+            "Warnung: " + w for w in info["warnings"]
+        ]
         w = self.warn_text
         w.configure(state="normal")
         w.delete("1.0", "end")
@@ -226,7 +286,9 @@ class MainWindow:
         w.configure(state="disabled")
 
     def refresh_buttons(self) -> None:
-        st = vm.button_states(self.c.state, has_device=self.c.renderer is not None, n_playable=len(self.c.playable()))
+        st = vm.button_states(
+            self.c.state, has_device=self.c.renderer is not None, n_playable=len(self.c.playable())
+        )
         on = lambda b, flag: b.state(["!disabled"] if flag else ["disabled"])  # noqa: E731
         on(self.btn_search, st["search"])
         on(self.btn_connect, st["connect"])
@@ -241,7 +303,8 @@ class MainWindow:
         on(self.btn_stop, st["stop"])
         self.state_var.set(vm.STATE_TEXT.get(self.c.state, self.c.state))
 
-    # ---- Meldungen -----------------------------------------------------------------------------------------
+    # ---- Meldungen
+    # -----------------------------------------------------------------------------------------
     def _poll(self) -> None:
         self._after_id = None
         if self._closing:
@@ -252,7 +315,9 @@ class MainWindow:
     def pump(self) -> None:
         for m in self.c.drain():
             self._handle(m)
-        self.now_var.set(vm.now_text(self._now, self._started_ts, pause_requested=self._pause_requested))
+        self.now_var.set(
+            vm.now_text(self._now, self._started_ts, pause_requested=self._pause_requested)
+        )
         self.refresh_buttons()
 
     def _handle(self, m: ctl.Msg) -> None:
@@ -298,7 +363,8 @@ class MainWindow:
             if self.tree.exists(str(i)):
                 self.tree.set(str(i), "status", text)
 
-    # ---- Befehle ------------------------------------------------------------------------------------------------
+    # ---- Befehle
+    # ----------------------------------------------------------------------------------------
     def on_search(self) -> None:
         self._log("Suche laeuft ...")
         self.c.search()
@@ -368,7 +434,8 @@ class MainWindow:
     def on_stop(self) -> None:
         self.c.stop()
 
-    # ---- Beenden ----------------------------------------------------------------------------------------------------
+    # ---- Beenden
+    # ----------------------------------------------------------------------------------------
     def on_close(self) -> None:
         if self._closing:
             return

@@ -1,7 +1,9 @@
 """Reconnect-Supervisor fuer Radio (E1b Schritt 4, E-11: Standard an, nur Upstream).
 
-Nur Logik: Zustand, Budget, Backoff, Qualitaetspruefung vor JEDEM Versuch, Ereignisse. Beruehrt weder den
-Renderer noch RENDERER_LOCK. Zahlenwerte sind ARBEITSWERTE, nicht gemessen (docs/radio-e1b-design.md, Abschnitt 8).
+Nur Logik: Zustand, Budget, Backoff, Qualitaetspruefung vor JEDEM Versuch, Ereignisse. Beruehrt
+weder den
+Renderer noch RENDERER_LOCK. Zahlenwerte sind ARBEITSWERTE, nicht gemessen
+(docs/radio-e1b-design.md, Abschnitt 8).
 """
 from __future__ import annotations
 
@@ -17,12 +19,12 @@ if TYPE_CHECKING:
     from .decoder import Decoder
     from .quality import Verdict
 
-BACKOFF_S = (2.0, 5.0, 10.0, 30.0, 60.0)   # Arbeitswert; danach bleibt es bei 60 s
-WINDOW_S = 600.0                            # gleitendes Fenster
-MAX_PER_WINDOW = 5                          # Arbeitswert: Versuche je Fenster
-MAX_TOTAL = 30                              # Arbeitswert: Versuche je Sitzung
-STALL_S = 10.0                              # Arbeitswert: so lange ohne PCM gilt der Strom als haengend
-STABLE_S = 60.0                             # so lange ohne Abbruch setzt den Backoff zurueck
+BACKOFF_S = (2.0, 5.0, 10.0, 30.0, 60.0)  # Arbeitswert; danach bleibt es bei 60 s
+WINDOW_S = 600.0  # gleitendes Fenster
+MAX_PER_WINDOW = 5  # Arbeitswert: Versuche je Fenster
+MAX_TOTAL = 30  # Arbeitswert: Versuche je Sitzung
+STALL_S = 10.0  # Arbeitswert: so lange ohne PCM gilt der Strom als haengend
+STABLE_S = 60.0  # so lange ohne Abbruch setzt den Backoff zurueck
 
 
 @dataclass
@@ -38,7 +40,9 @@ class ReconnectBudget:
     consecutive: int = 0
 
     def next_delay(self) -> tuple[float | None, str | None]:
-        """(Wartezeit, None) oder (None, Grund), wenn kein weiterer Versuch erlaubt ist. Schreibt nichts."""
+        """(Wartezeit, None) oder (None, Grund), wenn kein weiterer Versuch erlaubt ist. Schreibt
+        nichts.
+        """
         now = self.clock()
         while self._times and now - self._times[0] > self.window_s:
             self._times.popleft()
@@ -69,15 +73,28 @@ class SupervisorStats:
 
 
 class RadioSupervisor:
-    def __init__(self, url: str, *, pipeline, gate: Callable[[str], Verdict], make_decoder: Callable[[str], Decoder],
-                 budget: ReconnectBudget | None = None, emit: Callable[..., None] | None = None,
-                 reconnect: bool = True, stall_s: float = STALL_S, retry_initial: bool = False,
-                 poll_s: float = 0.1, clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        url: str,
+        *,
+        pipeline,
+        gate: Callable[[str], Verdict],
+        make_decoder: Callable[[str], Decoder],
+        budget: ReconnectBudget | None = None,
+        emit: Callable[..., None] | None = None,
+        reconnect: bool = True,
+        stall_s: float = STALL_S,
+        retry_initial: bool = False,
+        poll_s: float = 0.1,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.url = url
         self.url_masked = mask_url(url)
         self.pipeline = pipeline
-        self.gate = gate                    # url -> Verdict (quality_gate-Ergebnis, bereits ausgewertet); RadioError moeglich
-        self.make_decoder = make_decoder    # url -> gestarteter Decoder; RadioError moeglich
+        self.gate = (
+            gate  # url -> Verdict (quality_gate-Ergebnis, bereits ausgewertet); RadioError moeglich
+        )
+        self.make_decoder = make_decoder  # url -> gestarteter Decoder; RadioError moeglich
         self.budget = budget or ReconnectBudget()
         self.emit = emit or (lambda *a, **k: None)
         self.reconnect = reconnect
@@ -99,9 +116,15 @@ class RadioSupervisor:
         self._thread.start()
 
     def wait_ready(self, timeout: float) -> bool:
-        """True, sobald der erste Decoder laeuft; False bei Zeitablauf oder endgueltigem Fehler vorher."""
+        """True, sobald der erste Decoder laeuft; False bei Zeitablauf oder endgueltigem Fehler
+        vorher.
+        """
         self._ready.wait(timeout)
-        return self._ready.is_set() and self.stats().state in ("streaming", "reconnecting", "connecting")
+        return self._ready.is_set() and self.stats().state in (
+            "streaming",
+            "reconnecting",
+            "connecting",
+        )
 
     def stop(self) -> None:
         self._stop.set()
@@ -131,7 +154,9 @@ class RadioSupervisor:
         self.pipeline.finish()
 
     def _connect_once(self) -> str | None:
-        """Ein Versuch: Qualitaetspruefung (E-6) -> Decoder. None = laeuft, sonst Fehlerkategorie (und Meldung in last_error)."""
+        """Ein Versuch: Qualitaetspruefung (E-6) -> Decoder. None = laeuft, sonst Fehlerkategorie
+        (und Meldung in last_error).
+        """
         self._set(state="connecting")
         try:
             verdict = self.gate(self.url)
@@ -139,7 +164,8 @@ class RadioSupervisor:
             self._set(last_category=e.category, last_error=str(e))
             return e.category
         if self._stop.is_set():
-            return "stopped"  # Stopp kam waehrend der (nicht abbrechbaren) Pruefung: keinen Decoder mehr starten
+            # Stopp kam waehrend der (nicht abbrechbaren) Pruefung: keinen Decoder mehr starten
+            return "stopped"
         if not verdict.ok:
             # Qualitaet ungenuegend: kein Wiederholen aendert das, daher endgueltig
             self._set(last_category=verdict.category, last_error="; ".join(verdict.reasons))
@@ -164,7 +190,12 @@ class RadioSupervisor:
         first = True
         try:
             while not self._stop.is_set():
-                self.emit("radio_connect", source=self.url_masked, attempt=self._stats.attempts + 1, initial=first)
+                self.emit(
+                    "radio_connect",
+                    source=self.url_masked,
+                    attempt=self._stats.attempts + 1,
+                    initial=first,
+                )
                 self._set(attempts=self._stats.attempts + 1)
                 err = self._connect_once()
                 if self._stop.is_set():
@@ -183,13 +214,26 @@ class RadioSupervisor:
                         return
                     self.budget.record_stable(self.clock() - t_up)
                     if reason == "failed":
-                        self._fail("decoder_failed", f"Verarbeitungsfehler in der Pipeline ({self.pipeline.stats().error_type or 'unbekannt'}).")
+                        self._fail(
+                            "decoder_failed",
+                            "Verarbeitungsfehler in der Pipeline "
+                            f"({self.pipeline.stats().error_type or 'unbekannt'}).",
+                        )
                         return
                     rc, tail = self._decoder_diag()
                     if rc not in (None, 0):
-                        self._set(last_category="decoder_failed",
-                                  last_error=f"Decoder beendet mit Exitcode {rc}" + (f": {tail}" if tail else ""))
-                    self.emit("radio_gap", source=self.url_masked, reason=reason, decoder_exit=rc, decoder_stderr=tail)
+                        self._set(
+                            last_category="decoder_failed",
+                            last_error=f"Decoder beendet mit Exitcode {rc}"
+                            + (f": {tail}" if tail else ""),
+                        )
+                    self.emit(
+                        "radio_gap",
+                        source=self.url_masked,
+                        reason=reason,
+                        decoder_exit=rc,
+                        decoder_stderr=tail,
+                    )
                 elif first and not self.retry_initial:
                     self._fail(err, self.stats().last_error or err)
                     return
@@ -197,23 +241,39 @@ class RadioSupervisor:
                 if not self.reconnect:
                     st = self.stats()
                     cat = st.last_category
-                    detail = st.last_error if cat == "decoder_failed" and st.last_error else "Strom beendet, Reconnect ist abgeschaltet."
-                    self._fail(cat if cat in ("stream_stalled", "decoder_failed") else "stream_ended", detail)
+                    detail = (
+                        st.last_error
+                        if cat == "decoder_failed" and st.last_error
+                        else "Strom beendet, Reconnect ist abgeschaltet."
+                    )
+                    self._fail(
+                        cat if cat in ("stream_stalled", "decoder_failed") else "stream_ended",
+                        detail,
+                    )
                     return
                 delay, why = self.budget.next_delay()
                 if delay is None:
-                    self._fail("stream_reconnect_exhausted", f"Reconnect-Budget erschoepft ({why}).")
+                    self._fail(
+                        "stream_reconnect_exhausted", f"Reconnect-Budget erschoepft ({why})."
+                    )
                     return
                 self.budget.record_attempt()
                 self._set(state="reconnecting", reconnects=self._stats.reconnects + 1)
-                self.emit("radio_reconnect_wait", source=self.url_masked, delay_s=delay, attempt=self.budget.total)
+                self.emit(
+                    "radio_reconnect_wait",
+                    source=self.url_masked,
+                    delay_s=delay,
+                    attempt=self.budget.total,
+                )
                 if self._stop.wait(delay):
                     return
         except Exception as e:  # noqa: BLE001 - Supervisor darf nie unbemerkt sterben
             self._fail("decoder_failed", f"Supervisor-Fehler: {type(e).__name__}")
 
     def _decoder_diag(self) -> tuple[int | None, str]:
-        """Exitcode und letzte stderr-Zeile (bereits URL-bereinigt) des zuletzt angehaengten Decoders."""
+        """Exitcode und letzte stderr-Zeile (bereits URL-bereinigt) des zuletzt angehaengten
+        Decoders.
+        """
         dec = self.pipeline.decoder
         if dec is None:
             return None, ""

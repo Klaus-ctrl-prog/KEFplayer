@@ -1,7 +1,9 @@
-"""Radio-Pipeline E1b Schritt 3: Decoder (PCM f32le) -> StreamingProfile -> WAV 24 Bit -> Ringpuffer -> Quelle fuer den MediaServer.
+"""Radio-Pipeline E1b Schritt 3: Decoder (PCM f32le) -> StreamingProfile -> WAV 24 Bit ->
+Ringpuffer -> Quelle fuer den MediaServer.
 
 Ohne Supervisor (``supervised=False``): Endet der Decoder, endet der Strom.
-Mit Supervisor (E1b Schritt 4): Endet der Decoder, bleibt der Strom offen (Zustand ``gap``, Verbraucher bekommt
+Mit Supervisor (E1b Schritt 4): Endet der Decoder, bleibt der Strom offen (Zustand ``gap``,
+Verbraucher bekommt
 Stille) bis ``attach_decoder`` einen neuen Decoder liefert oder ``stop``/``finish`` aufgerufen wird.
 Beruehrt weder Renderer noch RENDERER_LOCK.
 Unterlauf: Der Verbraucher bekommt Stille (ANNAHME: die KEF Gen1 bleibt dann verbunden; ungeprueft).
@@ -32,8 +34,10 @@ FALLBACK_RATE = 48000
 def choose_rate(sender_rate: int | None, override: int | None = None) -> int:
     """E-17: Senderrate ohne unnoetiges Resampling; Rueckfall 48 kHz.
 
-    Raten unter 32 kHz oder unbekannte Raten gelten als nicht belastbar (bei HE-AAC meldet der ADTS-Kopf nur die
-    halbe Kernrate; ein Resampling dorthin wuerde die Hoehen abschneiden) -> Rueckfall. ``override`` gewinnt immer.
+    Raten unter 32 kHz oder unbekannte Raten gelten als nicht belastbar (bei HE-AAC meldet der
+    ADTS-Kopf nur die
+    halbe Kernrate; ein Resampling dorthin wuerde die Hoehen abschneiden) -> Rueckfall.
+    ``override`` gewinnt immer.
     """
     if override is not None:
         return int(override)
@@ -57,13 +61,24 @@ class PipelineStats:
     underruns: int = 0
     overrun_bytes: int = 0
     buffered_bytes: int = 0
-    error_type: str | None = None  # nur Klassenname der Ausnahme bei state=failed (keine Meldung, keine URL)
+    error_type: str | None = (
+        None  # nur Klassenname der Ausnahme bei state=failed (keine Meldung, keine URL)
+    )
     warnings: list[str] = field(default_factory=list)
 
 
 class RadioPipeline:
-    def __init__(self, decoder: _DecoderLike | None, profile: Profile, *, rate: int = 48000, channels: int = 2,
-                 buffer_seconds: float = 2.0, block_frames: int = BLOCK_FRAMES, supervised: bool = False):
+    def __init__(
+        self,
+        decoder: _DecoderLike | None,
+        profile: Profile,
+        *,
+        rate: int = 48000,
+        channels: int = 2,
+        buffer_seconds: float = 2.0,
+        block_frames: int = BLOCK_FRAMES,
+        supervised: bool = False,
+    ):
         self.decoder = decoder
         self.supervised = supervised
         self.last_data = time.monotonic()
@@ -75,7 +90,9 @@ class RadioPipeline:
         self.channels = channels
         self.block_frames = block_frames
         self.dsp = StreamingProfile(profile, rate, channels)
-        self.ring = ByteRing(max(1, int(buffer_seconds * rate * channels * 3)), frame_bytes=channels * 3)  # F-03: ganze PCM-Frames
+        self.ring = ByteRing(
+            max(1, int(buffer_seconds * rate * channels * 3)), frame_bytes=channels * 3
+        )  # F-03: ganze PCM-Frames
         self._stats = PipelineStats(warnings=list(self.dsp.warnings))
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
@@ -92,7 +109,9 @@ class RadioPipeline:
         self._thread.start()
 
     def attach_decoder(self, decoder: _DecoderLike) -> None:
-        """Neuen (bereits gestarteten) Decoder uebernehmen. Filterzustand wird geloescht (kein Nachklingen)."""
+        """Neuen (bereits gestarteten) Decoder uebernehmen. Filterzustand wird geloescht (kein
+        Nachklingen).
+        """
         with self._lock:
             if self._stats.state in ("failed", "ended", "stopped"):
                 raise RuntimeError("Pipeline beendet")
@@ -105,7 +124,9 @@ class RadioPipeline:
         self._attach.set()
 
     def finish(self) -> None:
-        """Strom regulaer beenden (z. B. Supervisor gibt auf): Verbraucher bekommt nach dem Rest EOF."""
+        """Strom regulaer beenden (z. B. Supervisor gibt auf): Verbraucher bekommt nach dem Rest
+        EOF.
+        """
         with self._lock:
             if self._stats.state in ("streaming", "gap"):
                 self._stats.state = "ended"
@@ -129,7 +150,9 @@ class RadioPipeline:
             n_frames = len(data) // frame_bytes  # angefangenes Frame am Ende verwerfen
             if n_frames == 0:
                 return "eof"
-            block = np.frombuffer(data[: n_frames * frame_bytes], dtype="<f4").reshape(n_frames, self.channels)
+            block = np.frombuffer(data[: n_frames * frame_bytes], dtype="<f4").reshape(
+                n_frames, self.channels
+            )
             out = self.dsp.process(block.astype(np.float64))
             raw, clipped, bad = pack_s24le(out)
             self.ring.put(raw)
@@ -148,7 +171,8 @@ class RadioPipeline:
             while not self._stop.is_set():
                 if not self._attach.wait(0.1):
                     continue
-                self._attach.clear()  # erst loeschen, dann lesen: ein gleichzeitiges attach geht nicht verloren
+                # erst loeschen, dann lesen: ein gleichzeitiges attach geht nicht verloren
+                self._attach.clear()
                 with self._lock:
                     dec = self.decoder
                 if dec is None or dec is last:

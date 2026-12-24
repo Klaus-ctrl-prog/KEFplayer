@@ -1,7 +1,10 @@
-"""Lifecycle-Untersuchung Player / UPnP / MediaServer / Radio (Stand main 857ef60, Simulator, kein echtes KEF/ffmpeg).
+"""Lifecycle-Untersuchung Player / UPnP / MediaServer / Radio (Stand main 857ef60, Simulator, kein
+echtes KEF/ffmpeg).
 
-Jeder Test beschreibt ein SOLL-Verhalten und ist xfail(strict=True), solange der Befund offen ist. Wird ein Befund
-behoben, schlaegt der Test als XPASS an: dann die Markierung entfernen. Die Befund-Nummern (L-1 ...) stehen im Bericht.
+Jeder Test beschreibt ein SOLL-Verhalten und ist xfail(strict=True), solange der Befund offen ist.
+Wird ein Befund
+behoben, schlaegt der Test als XPASS an: dann die Markierung entfernen. Die Befund-Nummern (L-1
+...) stehen im Bericht.
 """
 import http.client
 import threading
@@ -30,7 +33,9 @@ class _Resp:
 
 
 def _patch_transport_info(monkeypatch, make, from_call=2):
-    """Ab dem from_call-ten GetTransportInfo antwortet 'der Renderer' mit make() (HTTP 200, aber kaputt)."""
+    """Ab dem from_call-ten GetTransportInfo antwortet 'der Renderer' mit make() (HTTP 200, aber
+    kaputt).
+    """
     real, cnt = upnp._OPENER.open, {"n": 0}
 
     def fake(req, timeout=None):
@@ -46,7 +51,8 @@ def _patch_transport_info(monkeypatch, make, from_call=2):
 BAD_BODIES = [b"<html><body>busy</body>", b"", b"kein xml"]
 
 
-# ---- L-1: kaputte SOAP-Antworten muessen als UpnpError ankommen (classify_error kennt 'renderer_bad_response') ----
+# ---- L-1: kaputte SOAP-Antworten muessen als UpnpError ankommen (classify_error kennt
+# 'renderer_bad_response') ----
 
 @pytest.mark.parametrize("body", BAD_BODIES)
 def test_l1_parse_response_kaputtes_xml_ist_upnperror(body):
@@ -61,7 +67,11 @@ def test_l1_parse_description_kaputtes_xml_ist_upnperror():
 
 def test_l1_abgeschnittene_antwort_ist_upnperror_oder_oserror(rig, monkeypatch):
     mock, server, player = rig()
-    monkeypatch.setattr(upnp._OPENER, "open", lambda req, timeout=None: _Resp(exc=http.client.IncompleteRead(b"<s:Env", 100)))
+    monkeypatch.setattr(
+        upnp._OPENER,
+        "open",
+        lambda req, timeout=None: _Resp(exc=http.client.IncompleteRead(b"<s:Env", 100)),
+    )
     with pytest.raises((upnp.UpnpError, OSError)):
         player.renderer.transport_state()
 
@@ -77,7 +87,8 @@ def test_l1_kaputte_antwort_bricht_queue_nicht_ab(rig, tone_factory, monkeypatch
     assert any(act == "Stop" for act, _ in mock.actions), "Renderer wurde nicht gestoppt"
 
 
-# ---- L-2: unerwartete Ausnahme -> Aufraeumen (Token abmelden, Renderer stoppen), egal ob sie weiterlaeuft ----
+# ---- L-2: unerwartete Ausnahme -> Aufraeumen (Token abmelden, Renderer stoppen), egal ob sie
+# weiterlaeuft ----
 
 def test_l2_queue_raeumt_bei_unerwarteter_ausnahme_auf(rig, tone_factory, monkeypatch):
     mock, server, player = rig()
@@ -134,17 +145,24 @@ def test_l2_stream_raeumt_bei_unerwarteter_ausnahme_auf(rig, monkeypatch):
 def test_l3_decoder_nach_pipeline_stop_wird_gestoppt():
     pipe, sup, events, made, gate_calls = build([FakeDec(5000, hold=True)])
     pipe.start()
-    pipe.stop()  # wie cmd_radio: sup.stop() hat nach 10 s aufgegeben, pipe.stop() lief, der Supervisor-Thread ist noch im Gate
+    # wie cmd_radio: sup.stop() hat nach 10 s aufgegeben, pipe.stop() lief, der Supervisor-Thread
+    # ist noch im Gate
+    pipe.stop()
     err = sup._connect_once()  # liefert danach den Decoder (wie make_decoder nach dem langen Gate)
     assert made, "Decoder wurde nicht erzeugt (Annahme des Tests verletzt)"
     assert err is not None or made[0].stopped.is_set()
     assert made[0].stopped.is_set(), "Decoder laeuft weiter, obwohl die Pipeline beendet ist"
 
 
-# ---- L-5: cmd_radio muss enden, wenn die Quelle endgueltig beendet ist, auch wenn der Renderer PLAYING meldet ----
+# ---- L-5: cmd_radio muss enden, wenn die Quelle endgueltig beendet ist, auch wenn der Renderer
+# PLAYING meldet ----
 
-def test_l5_cmd_radio_endet_wenn_quelle_beendet_ist_auch_bei_haengendem_renderer(tmp_path, monkeypatch):  # F-14 (behoben)
+
+def test_l5_cmd_radio_endet_wenn_quelle_beendet_ist_auch_bei_haengendem_renderer(
+    tmp_path, monkeypatch
+):  # F-14 (behoben)
     from kefplayer import player as _player
+
     monkeypatch.setattr(_player, "EOF_GRACE_S", 0.5)
     from conftest import make_tone
     from mock_renderer import MockRenderer
@@ -154,7 +172,9 @@ def test_l5_cmd_radio_endet_wenn_quelle_beendet_ist_auch_bei_haengendem_renderer
     from kefplayer import cli
 
     class Sticky(MockRenderer):
-        """Holt den Strom bis EOF und bleibt danach PLAYING (Modell eines Renderers, der EOF nicht als Ende meldet)."""
+        """Holt den Strom bis EOF und bleibt danach PLAYING (Modell eines Renderers, der EOF
+        nicht als Ende meldet).
+        """
 
         def _run(self, gen, uri):
             time.sleep(self.start_delay)
@@ -167,7 +187,12 @@ def test_l5_cmd_radio_endet_wenn_quelle_beendet_ist_auch_bei_haengendem_renderer
             with self._lock:
                 if gen != self._gen:
                     return
-                self._duration, self._pos, self._t_ref, self._state = 0.0, 0.0, time.perf_counter(), "PLAYING"
+                self._duration, self._pos, self._t_ref, self._state = (
+                    0.0,
+                    0.0,
+                    time.perf_counter(),
+                    "PLAYING",
+                )
             while not self._closed:
                 time.sleep(0.01)
                 with self._lock:
@@ -179,8 +204,11 @@ def test_l5_cmd_radio_endet_wenn_quelle_beendet_ist_auch_bei_haengendem_renderer
     out = {}
     with FakeStation(body=body, content_type="audio/flac") as st, Sticky(speedup=5.0) as mock:
         th = threading.Thread(
-            target=lambda: out.update(rc=cli.main(_args(tmp_path, mock, st.url, ["--ffmpeg", exe, "--no-reconnect"]))),
-            daemon=True)
+            target=lambda: out.update(
+                rc=cli.main(_args(tmp_path, mock, st.url, ["--ffmpeg", exe, "--no-reconnect"]))
+            ),
+            daemon=True,
+        )
         th.start()
         th.join(5.0)
         hing = th.is_alive()

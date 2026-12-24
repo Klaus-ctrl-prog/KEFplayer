@@ -1,9 +1,12 @@
 """Unabhaengige Referenzrechnung fuer die DSP-Tests (T5, T9, T10).
 
-Nichts hier ist aus kefplayer abgeleitet. Die Biquad-Koeffizienten werden NICHT mit den RBJ-Formeln aus dsp.py
+Nichts hier ist aus kefplayer abgeleitet. Die Biquad-Koeffizienten werden NICHT mit den RBJ-Formeln
+aus dsp.py
 berechnet, sondern aus dem analogen Prototyp (Audio EQ Cookbook, Mittenfrequenz w0 = 1 rad/s) und
-scipy.signal.bilinear mit Vorverzerrung bei fc. Beide Wege sind mathematisch gleichwertig, der Rechenweg ist ein
-anderer. Gemessene Uebereinstimmung mit Filter.sos im moderaten Bereich: 1,1e-14 (siehe test_numeric_stability.py).
+scipy.signal.bilinear mit Vorverzerrung bei fc. Beide Wege sind mathematisch gleichwertig, der
+Rechenweg ist ein
+anderer. Gemessene Uebereinstimmung mit Filter.sos im moderaten Bereich: 1,1e-14 (siehe
+test_numeric_stability.py).
 """
 import math
 
@@ -34,14 +37,20 @@ def ref_sos(ftype, fc, gain_db, q, fs):
 
 
 def chain_sos(filters, fs):
-    """Kette aus Filter-Dicts ({'type', 'fc', 'gain_db' (optional), 'q'}) als SOS-Matrix; None bei leerer Kette."""
+    """Kette aus Filter-Dicts ({'type', 'fc', 'gain_db' (optional), 'q'}) als SOS-Matrix; None
+    bei leerer Kette.
+    """
     if not filters:
         return None
-    return np.vstack([ref_sos(f["type"], f["fc"], f.get("gain_db", 0.0), f["q"], fs) for f in filters])
+    return np.vstack(
+        [ref_sos(f["type"], f["fc"], f.get("gain_db", 0.0), f["q"], fs) for f in filters]
+    )
 
 
 def chain_spec(todict, ch):
-    """Filterliste (Dicts) und Pegel (dB) eines Kanals (0 = L, 1 = R) aus einem Profile.to_dict()."""
+    """Filterliste (Dicts) und Pegel (dB) eines Kanals (0 = L, 1 = R) aus einem
+    Profile.to_dict().
+    """
     filters = list(todict.get("filters", []))
     spec = todict.get("channels", {}).get({0: "L", 1: "R"}[ch], {})
     return filters + list(spec.get("filters", [])), float(spec.get("gain_db", 0.0))

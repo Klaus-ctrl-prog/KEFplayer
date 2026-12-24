@@ -1,4 +1,6 @@
-"""CLI Radio E1b (--ffmpeg): Anbindung im Simulator. Kein echtes ffmpeg: check_ffmpeg wird ersetzt, der Decoder ist ein Fake-Skript."""
+"""CLI Radio E1b (--ffmpeg): Anbindung im Simulator. Kein echtes ffmpeg: check_ffmpeg wird
+ersetzt, der Decoder ist ein Fake-Skript.
+"""
 import json
 import sys
 from pathlib import Path
@@ -26,25 +28,61 @@ def _fake_ffmpeg(monkeypatch, tmp_path, frames=2400, mode="sine"):
 
     def fake_check(path, *, pin_sha256=None, **kw):
         seen["path"], seen["pin"] = path, pin_sha256
-        return FfmpegInfo(path=path, version="ffmpeg version fake-1.0", sha256="ab" * 32,
-                          argv_prefix=(sys.executable, FAKE, "--mode", mode, "--frames", str(frames)))
+        return FfmpegInfo(
+            path=path,
+            version="ffmpeg version fake-1.0",
+            sha256="ab" * 32,
+            argv_prefix=(sys.executable, FAKE, "--mode", mode, "--frames", str(frames)),
+        )
 
     monkeypatch.setattr(decoder, "check_ffmpeg", fake_check)
     return str(exe), seen
 
 
 def _args(tmp_path, mock, target, extra=()):
-    return ["radio", target, "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1",
-            "--port", "0", "--poll", "0.02", "--log", str(tmp_path / "r.jsonl"), *extra]
+    return [
+        "radio",
+        target,
+        "--renderer",
+        mock.location,
+        "--host-ip",
+        "127.0.0.1",
+        "--bind",
+        "127.0.0.1",
+        "--port",
+        "0",
+        "--poll",
+        "0.02",
+        "--log",
+        str(tmp_path / "r.jsonl"),
+        *extra,
+    ]
 
 
 def test_e1b_ende_zu_ende_wav_mit_eq_und_pin(tmp_path, monkeypatch, capsys):
     exe, seen = _fake_ffmpeg(monkeypatch, tmp_path, frames=96000)
     prof = tmp_path / "p.json"
     prof.write_text(json.dumps({"name": "t", "preamp_db": -6.0, "filters": []}), encoding="utf-8")
-    with FakeStation(body=_flac(tmp_path), content_type="audio/flac") as st, MockRenderer(speedup=5.0) as mock:
-        rc = cli.main(_args(tmp_path, mock, st.url, ["--ffmpeg", exe, "--ffmpeg-sha256", "ab" * 32,
-                                                      "--profile", str(prof), "--no-reconnect"]))
+    with (
+        FakeStation(body=_flac(tmp_path), content_type="audio/flac") as st,
+        MockRenderer(speedup=5.0) as mock,
+    ):
+        rc = cli.main(
+            _args(
+                tmp_path,
+                mock,
+                st.url,
+                [
+                    "--ffmpeg",
+                    exe,
+                    "--ffmpeg-sha256",
+                    "ab" * 32,
+                    "--profile",
+                    str(prof),
+                    "--no-reconnect",
+                ],
+            )
+        )
     out = capsys.readouterr().out
     assert rc == 0, out
     assert seen == {"path": exe, "pin": "ab" * 32}
@@ -75,7 +113,10 @@ def test_e1b_relativer_ffmpeg_pfad_vor_jedem_renderer_kontakt(tmp_path, capsys):
 
 def test_e1b_mp3_wird_vor_dem_decoder_abgelehnt(tmp_path, monkeypatch, capsys):
     exe, _ = _fake_ffmpeg(monkeypatch, tmp_path)
-    with FakeStation(body=b"\xff\xfb" * 200, content_type="audio/mpeg") as st, MockRenderer() as mock:
+    with (
+        FakeStation(body=b"\xff\xfb" * 200, content_type="audio/mpeg") as st,
+        MockRenderer() as mock,
+    ):
         rc = cli.main(_args(tmp_path, mock, st.url, ["--ffmpeg", exe]))
     assert rc == 2 and mock.fetched == []
 
@@ -83,8 +124,15 @@ def test_e1b_mp3_wird_vor_dem_decoder_abgelehnt(tmp_path, monkeypatch, capsys):
 def test_e1b_reconnect_standard_an_und_budget_erschoepft(tmp_path, monkeypatch, capsys):
     exe, _ = _fake_ffmpeg(monkeypatch, tmp_path, frames=96000)
     real = radio_supervisor.ReconnectBudget
-    monkeypatch.setattr(radio_supervisor, "ReconnectBudget", lambda: real(backoff=(0.05,), max_total=1, stable_s=999))
-    with FakeStation(body=_flac(tmp_path), content_type="audio/flac") as st, MockRenderer(speedup=5.0) as mock:
+    monkeypatch.setattr(
+        radio_supervisor,
+        "ReconnectBudget",
+        lambda: real(backoff=(0.05,), max_total=1, stable_s=999),
+    )
+    with (
+        FakeStation(body=_flac(tmp_path), content_type="audio/flac") as st,
+        MockRenderer(speedup=5.0) as mock,
+    ):
         rc = cli.main(_args(tmp_path, mock, st.url, ["--ffmpeg", exe]))
     cap = capsys.readouterr()
     assert rc == 1
@@ -98,8 +146,16 @@ def test_e1b_reconnect_standard_an_und_budget_erschoepft(tmp_path, monkeypatch, 
 def test_e1b_decoder_startet_nicht(tmp_path, monkeypatch, capsys):
     exe = tmp_path / "ff"
     exe.write_bytes(b"x")
-    monkeypatch.setattr(decoder, "check_ffmpeg", lambda p, **k: FfmpegInfo(
-        path=p, version="ffmpeg version fake", sha256="0" * 64, argv_prefix=(str(tmp_path / "gibtsnicht"),)))
+    monkeypatch.setattr(
+        decoder,
+        "check_ffmpeg",
+        lambda p, **k: FfmpegInfo(
+            path=p,
+            version="ffmpeg version fake",
+            sha256="0" * 64,
+            argv_prefix=(str(tmp_path / "gibtsnicht"),),
+        ),
+    )
     with FakeStation(body=_flac(tmp_path), content_type="audio/flac") as st, MockRenderer() as mock:
         rc = cli.main(_args(tmp_path, mock, st.url, ["--ffmpeg", str(exe)]))
     assert rc == 2 and "decoder_unavailable" in capsys.readouterr().err

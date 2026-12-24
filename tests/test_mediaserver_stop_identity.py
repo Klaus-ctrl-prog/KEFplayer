@@ -16,7 +16,9 @@ def _reachable(port: int) -> bool:
 
 
 def test_late_stop_does_not_clear_newly_started_server():
-    """Ein verspaeteter Stop des alten Servers darf den inzwischen neu gestarteten nicht austragen."""
+    """Ein verspaeteter Stop des alten Servers darf den inzwischen neu gestarteten nicht
+    austragen.
+    """
     s = MediaServer(bind="127.0.0.1", port=0)
     s.start()
     old = s._httpd

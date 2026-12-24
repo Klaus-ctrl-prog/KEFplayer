@@ -61,7 +61,10 @@ def env(tmp_path):
         settings_kw.setdefault("poll_s", 0.02)
         settings_kw.setdefault("log_path", str(tmp_path / "gui_log.jsonl"))
         settings_kw.setdefault("player_extra", {"end_tolerance_s": 1.0})
-        c = Controller(Settings(**settings_kw), ssdp_search=lambda **kw: [{"location": mock.location, "_from": "127.0.0.1"}])
+        c = Controller(
+            Settings(**settings_kw),
+            ssdp_search=lambda **kw: [{"location": mock.location, "_from": "127.0.0.1"}],
+        )
         col = Collector(c)
         made.append((mock, c))
         return mock, c, col
@@ -159,7 +162,11 @@ def test_load_profile_shows_warnings_not_blocking(env, tmp_path):
 def test_load_profile_error_keeps_previous(env, tmp_path):
     _, c, col = env()
     good = tmp_path / "ok.json"
-    good.write_text(json.dumps({"name": "gut", "filters": [{"type": "peq", "fc": 3000, "gain_db": -2.0, "q": 3.0}]}))
+    good.write_text(
+        json.dumps(
+            {"name": "gut", "filters": [{"type": "peq", "fc": 3000, "gain_db": -2.0, "q": 3.0}]}
+        )
+    )
     bad = tmp_path / "bad.json"
     bad.write_text("{kein json")
     assert c.load_profile(str(good))
@@ -174,11 +181,15 @@ def test_load_apo_profile_notes_and_delay_limit(env, tmp_path):
     _, c, col = env()
     p = tmp_path / "apo.txt"
     p.write_text("Preamp: -3 dB\nFilter 1: ON PK Fc 100 Hz Gain -2 dB Q 2\nDelay: 100 ms\n")
-    assert not c.load_profile(str(p))  # Delay ausserhalb 0..50 ms wird abgelehnt (wie im Kern seit 0.2.1)
+    assert not c.load_profile(
+        str(p)
+    )  # Delay ausserhalb 0..50 ms wird abgelehnt (wie im Kern seit 0.2.1)
     assert "Delay" in col.of("error")[-1]["text"]
 
 
-# ---- Geraet -----------------------------------------------------------------------------------------
+# ---- Geraet
+# -----------------------------------------------------------------------------------------
+
 
 def test_search_connect_probe(env):
     mock, c, col = env()
@@ -216,7 +227,8 @@ def test_connect_unreachable_reports_error_and_returns_to_idle(env):
     assert c.renderer is None
 
 
-# ---- Start-Voraussetzungen -----------------------------------------------------------------------------
+# ---- Start-Voraussetzungen
+# -----------------------------------------------------------------------------
 
 def test_start_requires_device_and_playable_files(env, tone_factory, tmp_path):
     mock, c, col = env()
@@ -229,14 +241,23 @@ def test_start_requires_device_and_playable_files(env, tone_factory, tmp_path):
     bad.write_bytes(b"x")
     c.add_paths([bad])
     assert not c.start()  # nur ungueltige Eintraege
-    assert c.state == ctl.STATE_IDLE and mock.actions == [] or all(a != "Play" for a, _ in mock.actions)
+    assert (
+        c.state == ctl.STATE_IDLE
+        and mock.actions == []
+        or all(a != "Play" for a, _ in mock.actions)
+    )
 
 
-# ---- Wiedergabe -----------------------------------------------------------------------------------------
+# ---- Wiedergabe
+# -----------------------------------------------------------------------------------------
+
 
 def test_play_neutral_sends_original_and_returns_idle(env, tone_factory, tmp_path):
     mock, c, col = env()
-    src = [tone_factory("a", seconds=1.0), tone_factory("b", seconds=1.0, subtype="PCM_24", fs=48000)]
+    src = [
+        tone_factory("a", seconds=1.0),
+        tone_factory("b", seconds=1.0, subtype="PCM_24", fs=48000),
+    ]
     connect(c, col, mock)
     c.add_paths(src)
     assert c.start()
@@ -250,10 +271,16 @@ def test_play_neutral_sends_original_and_returns_idle(env, tone_factory, tmp_pat
     kinds = col.kinds()
     assert kinds.index("state") < kinds.index("player_event") < kinds.index("playback_done")
     states = [d["state"] for d in col.of("state")]
-    assert states[states.index(ctl.STATE_PLAYING):] == [ctl.STATE_PLAYING, ctl.STATE_IDLE]
+    assert states[states.index(ctl.STATE_PLAYING) :] == [ctl.STATE_PLAYING, ctl.STATE_IDLE]
     # Protokolldatei der GUI-Einstellung
-    lines = [json.loads(line) for line in Path(c.settings.log_path).read_text(encoding="utf-8").splitlines()]
-    assert [x["event"] for x in lines if x["event"] in ("queue_start", "queue_end")] == ["queue_start", "queue_end"]
+    lines = [
+        json.loads(line)
+        for line in Path(c.settings.log_path).read_text(encoding="utf-8").splitlines()
+    ]
+    assert [x["event"] for x in lines if x["event"] in ("queue_start", "queue_end")] == [
+        "queue_start",
+        "queue_end",
+    ]
     assert c.now["total"] == 2 and c.now["name"] == "b.flac"
 
 
@@ -261,7 +288,11 @@ def test_play_with_profile_processes_and_matches_cli_function(env, tone_factory,
     mock, c, col = env()
     src = tone_factory("a", seconds=1.0)
     p = tmp_path / "tief.json"
-    p.write_text(json.dumps({"name": "tief", "filters": [{"type": "lowpass", "fc": 500, "gain_db": 0, "q": 0.7071}]}))
+    p.write_text(
+        json.dumps(
+            {"name": "tief", "filters": [{"type": "lowpass", "fc": 500, "gain_db": 0, "q": 0.7071}]}
+        )
+    )
     connect(c, col, mock)
     assert c.load_profile(str(p))
     c.add_paths([src])
@@ -370,11 +401,15 @@ def test_rejected_track_gives_hint_and_queue_continues(env, tone_factory):
     assert c.start() and col.wait_kind("playback_done")
     done = col.of("playback_done")[-1]
     assert done["problems"] == 1
-    assert any("nicht gespielt" in w["text"] or "protocolInfo" in w["text"] for w in col.of("warning"))
+    assert any(
+        "nicht gespielt" in w["text"] or "protocolInfo" in w["text"] for w in col.of("warning")
+    )
 
 
 def test_never_started_without_requests_hints_firewall(env, tone_factory):
-    mock, c, col = env(mock_kw={"stall": True}, player_extra={"end_tolerance_s": 1.0, "start_timeout_s": 0.5})
+    mock, c, col = env(
+        mock_kw={"stall": True}, player_extra={"end_tolerance_s": 1.0, "start_timeout_s": 0.5}
+    )
     connect(c, col, mock)
     c.add_paths([tone_factory("a", seconds=0.6)])
     assert c.start() and col.wait_kind("playback_done", timeout=30.0)
@@ -393,18 +428,27 @@ def test_shutdown_while_playing_stops_in_time(env, tone_factory):
     assert c.state == ctl.STATE_IDLE
 
 
-# ---- Verarbeiten --------------------------------------------------------------------------------------------
+# ---- Verarbeiten
+# --------------------------------------------------------------------------------------------
+
 
 def test_process_per_file_continues_after_error_and_matches_core(env, tone_factory, tmp_path):
     _, c, col = env()
-    a, b = tone_factory("a", seconds=0.5), tone_factory("b", seconds=0.5, fs=48000, subtype="PCM_24")
+    a, b = (
+        tone_factory("a", seconds=0.5),
+        tone_factory("b", seconds=0.5, fs=48000, subtype="PCM_24"),
+    )
     c.add_paths([a, b])
     # Datei nach dem Hinzufuegen beschaedigen: Vorab-Pruefung war ok, die Verarbeitung scheitert
     bad = tone_factory("c", seconds=0.5)
     c.add_paths([bad])
     bad.write_bytes(b"zerstoert")
     p = tmp_path / "tief.json"
-    p.write_text(json.dumps({"name": "tief", "filters": [{"type": "lowpass", "fc": 500, "gain_db": 0, "q": 0.7071}]}))
+    p.write_text(
+        json.dumps(
+            {"name": "tief", "filters": [{"type": "lowpass", "fc": 500, "gain_db": 0, "q": 0.7071}]}
+        )
+    )
     assert c.load_profile(str(p))
     out = tmp_path / "out"
     assert c.process(str(out), fmt="wav", bits=24, numbered=True)
@@ -429,17 +473,25 @@ def test_process_without_items_or_while_busy_refused(env, tone_factory, tmp_path
     assert "keine abspielbaren" in col.of("error")[-1]["text"]
 
 
-# ---- Abgrenzung ---------------------------------------------------------------------------------------------------
+# ---- Abgrenzung
+# --------------------------------------------------------------------------------------------
+
 
 def test_controller_does_not_import_tkinter_and_cli_does_not_import_gui():
     root = str(Path(__file__).resolve().parents[1])
     pre = f"import sys; sys.path.insert(0, {root!r}); "
-    code1 = (pre + "import kefplayer.gui.controller; "
-             "sys.exit(1 if any(m == 'tkinter' or m == '_tkinter' for m in sys.modules) else 0)")
-    code2 = (pre + "import kefplayer.cli; "
-             "sys.exit(1 if any(m.startswith('kefplayer.gui') for m in sys.modules) else 0)")
+    code1 = (
+        pre + "import kefplayer.gui.controller; "
+        "sys.exit(1 if any(m == 'tkinter' or m == '_tkinter' for m in sys.modules) else 0)"
+    )
+    code2 = (
+        pre + "import kefplayer.cli; "
+        "sys.exit(1 if any(m.startswith('kefplayer.gui') for m in sys.modules) else 0)"
+    )
     for code in (code1, code2):
-        r = subprocess.run([sys.executable, "-I", "-c", code], cwd=root, capture_output=True, text=True)
+        r = subprocess.run(
+            [sys.executable, "-I", "-c", code], cwd=root, capture_output=True, text=True
+        )
         assert r.returncode == 0, r.stderr
 
 

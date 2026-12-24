@@ -47,7 +47,9 @@ class RepairBudget:
             return False, "global_budget_exhausted"
         return True, None
 
-    def record_attempt(self, action: str, *, succeeded: bool, trigger: str | None = None) -> str | None:
+    def record_attempt(
+        self, action: str, *, succeeded: bool, trigger: str | None = None
+    ) -> str | None:
         """Nur aufrufen, wenn die Aktion tatsaechlich ausgefuehrt wurde.
 
         Gibt einen Sperrgrund zurueck, falls durch diesen Versuch gesperrt wird.

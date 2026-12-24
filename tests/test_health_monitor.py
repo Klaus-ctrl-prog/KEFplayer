@@ -1,4 +1,6 @@
-"""Phase C3: HealthMonitor (Leerlaufueberwachung), Anbindung an Sammler/API/CLI. Simulierter Renderer."""
+"""Phase C3: HealthMonitor (Leerlaufueberwachung), Anbindung an Sammler/API/CLI. Simulierter
+Renderer.
+"""
 
 import json
 import threading
@@ -44,11 +46,17 @@ def _changes(events):
 
 # ---- Zustandswechsel ----
 
+
 def test_first_tick_reports_each_component_once_then_silence(env):
     m = _mon(env)
     m.tick()
     ch = _changes(env[4])
-    assert sorted(c["component"] for c in ch) == ["cache", "media_server", "renderer_http", "renderer_upnp"]
+    assert sorted(c["component"] for c in ch) == [
+        "cache",
+        "media_server",
+        "renderer_http",
+        "renderer_upnp",
+    ]
     assert all(c["previous"] is None and c["status"] == "ok" for c in ch)
     m.tick()
     m.tick()
@@ -116,8 +124,18 @@ def test_no_monitor_requests_to_renderer_during_track(env, tmp_path, tone_factor
     mock, server, info, tmp, events, emit = env
     stamps = []
     real = health.check_renderer_http
-    monkeypatch.setattr(health, "check_renderer_http", lambda *a, **k: (stamps.append(time.perf_counter()), real(*a, **k))[1])
-    player = Player(upnp.Renderer.from_location(mock.location), server, log=RunLog(None), poll_s=0.02, end_tolerance_s=1.0)
+    monkeypatch.setattr(
+        health,
+        "check_renderer_http",
+        lambda *a, **k: (stamps.append(time.perf_counter()), real(*a, **k))[1],
+    )
+    player = Player(
+        upnp.Renderer.from_location(mock.location),
+        server,
+        log=RunLog(None),
+        poll_s=0.02,
+        end_tolerance_s=1.0,
+    )
     span = {}
 
     def hook(rec):
@@ -127,8 +145,15 @@ def test_no_monitor_requests_to_renderer_during_track(env, tmp_path, tone_factor
             span["b"] = time.perf_counter()
 
     player.on_event = hook
-    m = health.HealthMonitor(emit, info=info, server=server, cache_dir=tmp, busy=player.track_active.is_set,
-                             interval_s=0.05, timeout_s=1.0)
+    m = health.HealthMonitor(
+        emit,
+        info=info,
+        server=server,
+        cache_dir=tmp,
+        busy=player.track_active.is_set,
+        interval_s=0.05,
+        timeout_s=1.0,
+    )
     m.start()
     wait_for(lambda: m.snapshot()["ticks"] >= 2)
     mock.speedup = 1.0
@@ -137,7 +162,9 @@ def test_no_monitor_requests_to_renderer_during_track(env, tmp_path, tone_factor
     m.stop()
     assert "a" in span and "b" in span
     during = [t for t in stamps if span["a"] + 0.15 < t < span["b"]]
-    assert span["b"] - span["a"] >= 0.5  # der Titel lief lange genug, um viele Runden (Intervall 0,05 s) zu umfassen
+    assert (
+        span["b"] - span["a"] >= 0.5
+    )  # der Titel lief lange genug, um viele Runden (Intervall 0,05 s) zu umfassen
     assert during == []
     assert len(stamps) >= 2  # vor dem Titel wurde geprueft
     n = len(stamps)
@@ -158,9 +185,19 @@ def test_renderer_soap_calls_share_one_lock(env, monkeypatch):
             if threading.current_thread().name == "soap-first":
                 entered.set()
                 assert release.wait(2)
-            return (b'<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:GetTransportInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><CurrentTransportState>STOPPED</CurrentTransportState></u:GetTransportInfoResponse></s:Body></s:Envelope>')
+            return (
+                b'<?xml version="1.0"?><s:Envelope '
+                b'xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:'
+                b'GetTransportInfoResponse '
+                b'xmlns:u="urn:schemas-upnp-org:service:AVTransport:'
+                b'1"><CurrentTransportState>STOPPED</CurrentTransportState></u:'
+                b'GetTransportInfoResponse></s:Body></s:Envelope>'
+            )
+
     class Opener:
-        def open(self, *args, **kwargs): return Response()
+        def open(self, *args, **kwargs):
+            return Response()
+
     monkeypatch.setattr(upnp, "_OPENER", Opener())
     r1 = upnp.Renderer(env[2])
     r2 = upnp.Renderer(env[2])
@@ -195,7 +232,12 @@ def test_health_skips_renderer_when_shared_lock_is_held(env):
         m.tick()
         snap = m.snapshot()
         assert snap["renderer_checks_paused"] is True
-        assert sorted(snap["components"]) == ["cache", "media_server", "renderer_http", "renderer_upnp"]
+        assert sorted(snap["components"]) == [
+            "cache",
+            "media_server",
+            "renderer_http",
+            "renderer_upnp",
+        ]
         assert snap["components"]["renderer_http"]["status"] == "unknown"
         assert snap["components"]["renderer_upnp"]["status"] == "unknown"
     finally:
@@ -206,7 +248,9 @@ def test_health_skips_renderer_when_shared_lock_is_held(env):
     assert "renderer_upnp" in m.snapshot()["components"]
 
 
-def test_player_start_and_health_check_transition_are_serialized(env, tmp_path, tone_factory, monkeypatch):
+def test_player_start_and_health_check_transition_are_serialized(
+    env, tmp_path, tone_factory, monkeypatch
+):
     mock, server, info, tmp, events, emit = env
     entered = threading.Event()
     release = threading.Event()
@@ -252,7 +296,10 @@ def test_player_start_and_health_check_transition_are_serialized(env, tmp_path, 
     assert not player_thread.is_alive()
     assert len(result) == 1 and not player.track_active.is_set()
 
-def test_player_waits_for_inflight_health_check_before_sink_protocol_info(env, tmp_path, tone_factory, monkeypatch):
+
+def test_player_waits_for_inflight_health_check_before_sink_protocol_info(
+    env, tmp_path, tone_factory, monkeypatch
+):
     mock, server, info, tmp, events, emit = env
     entered = threading.Event()
     release = threading.Event()
@@ -312,11 +359,15 @@ def test_player_track_active_flag(rig, tone_factory):
 
 # ---- Thread, Intervall, Robustheit ----
 
+
 def test_interval_defaults_are_30_s_with_15_s_minimum():
     assert health.DEFAULT_INTERVAL_S == 30.0 and health.MIN_INTERVAL_S == 15.0
     assert health.HealthMonitor(lambda *a, **k: None).interval_s == 30.0
     assert health.HealthMonitor(lambda *a, **k: None, interval_s=5).interval_s == 15.0
-    assert cli.build_parser().parse_args(["play", "x.flac"]).health_interval == health.DEFAULT_INTERVAL_S
+    assert (
+        cli.build_parser().parse_args(["play", "x.flac"]).health_interval
+        == health.DEFAULT_INTERVAL_S
+    )
 
 
 def test_interval_has_minimum_by_default(tmp_path):
@@ -387,7 +438,9 @@ def test_emit_failure_does_not_stop_monitor(env):
     def bad_emit(*a, **k):
         raise ValueError("empfaenger kaputt")
 
-    m = health.HealthMonitor(bad_emit, info=env[2], server=env[1], cache_dir=env[3], interval_s=0.05, timeout_s=1.0)
+    m = health.HealthMonitor(
+        bad_emit, info=env[2], server=env[1], cache_dir=env[3], interval_s=0.05, timeout_s=1.0
+    )
     m.tick()
     snap = m.snapshot()
     assert snap["errors"] >= 1 and snap["ticks"] == 1 and "emit" in snap["last_error"]
@@ -395,8 +448,15 @@ def test_emit_failure_does_not_stop_monitor(env):
 
 def test_stalled_state_when_ticks_stop_arriving(env):
     now = {"t": 0.0}
-    m = health.HealthMonitor(lambda *a, **k: None, info=env[2], server=env[1], cache_dir=env[3], interval_s=0.05,
-                             timeout_s=1.0, clock=lambda: now["t"])
+    m = health.HealthMonitor(
+        lambda *a, **k: None,
+        info=env[2],
+        server=env[1],
+        cache_dir=env[3],
+        interval_s=0.05,
+        timeout_s=1.0,
+        clock=lambda: now["t"],
+    )
     m._thread = threading.current_thread()  # lebender Thread, der keine Runden mehr liefert
     m._started_mono = 0.0
     now["t"] = 1.0
@@ -436,8 +496,13 @@ def test_health_endpoint_with_monitor_and_privacy(env):
     assert d["enabled"] is True and d["overall"] == "ok"
     comps = d["components"]
     assert sorted(comps) == ["cache", "media_server", "renderer_http", "renderer_upnp"]
-    assert comps["renderer_upnp"]["category"] == "upnp" and comps["renderer_upnp"]["evidence"]["transport_state"]
-    assert "host" not in comps["renderer_http"]["evidence"] and "dir" not in comps["cache"]["evidence"]
+    assert (
+        comps["renderer_upnp"]["category"] == "upnp"
+        and comps["renderer_upnp"]["evidence"]["transport_state"]
+    )
+    assert (
+        "host" not in comps["renderer_http"]["evidence"] and "dir" not in comps["cache"]["evidence"]
+    )
     assert d["monitor"]["state"] in ("running", "not_started") and d["monitor"]["ticks"] == 1
     c2, _ = _collector(env, details=True)
     d2 = body(c2, "/api/v1/health")["data"]["components"]
@@ -449,9 +514,15 @@ def test_findings_from_health_error_and_event_timestamp(env):
     env[0].stop()
     m.tick()
     m.tick()  # Hysterese: zweiter aufeinanderfolgender Fehlschlag
-    f = [x for x in body(c, "/api/v1/diagnostics")["data"]["findings"] if x["code"].startswith("health_")]
+    f = [
+        x
+        for x in body(c, "/api/v1/diagnostics")["data"]["findings"]
+        if x["code"].startswith("health_")
+    ]
     assert [x["code"] for x in f] == ["health_renderer_http"]
-    assert f[0]["level"] == "error" and f[0]["category"] == "renderer" and f[0]["ts_source"] == "event"
+    assert (
+        f[0]["level"] == "error" and f[0]["category"] == "renderer" and f[0]["ts_source"] == "event"
+    )
     assert "health" in body(c, "/api/v1/diagnostics")["data"]
 
 
@@ -490,7 +561,11 @@ def test_health_change_events_in_logs_with_category_level_and_scrubbed_text(env)
     evs = body(c, "/api/v1/logs", "limit=300&category=renderer")["data"]["events"]
     bad = [e for e in evs if e["event"] == "health_change" and e["status"] == "error"]
     assert bad and bad[0]["level"] == "error" and bad[0]["error"]
-    ok = [e for e in body(c, "/api/v1/logs", "limit=300")["data"]["events"] if e["event"] == "health_change" and e["status"] == "ok"]
+    ok = [
+        e
+        for e in body(c, "/api/v1/logs", "limit=300")["data"]["events"]
+        if e["event"] == "health_change" and e["status"] == "ok"
+    ]
     assert ok and all(e["error"] is None for e in ok)
     assert "evidence" not in bad[0]  # Host/Pfade nie im Protokoll der API
 
@@ -531,11 +606,29 @@ def test_recovery_between_failures_resets_the_counter(env):
     m = _mon(env)
     m.tick()
     env[4].clear()
-    m._update({"component": "cache", "status": "error", "category": "cache", "message": "x", "evidence": None,
-               "latency_ms": None, "ts": 1.0})
+    m._update(
+        {
+            "component": "cache",
+            "status": "error",
+            "category": "cache",
+            "message": "x",
+            "evidence": None,
+            "latency_ms": None,
+            "ts": 1.0,
+        }
+    )
     m.tick()  # cache wieder ok -> Zaehler zurueck
-    m._update({"component": "cache", "status": "error", "category": "cache", "message": "x", "evidence": None,
-               "latency_ms": None, "ts": 3.0})
+    m._update(
+        {
+            "component": "cache",
+            "status": "error",
+            "category": "cache",
+            "message": "x",
+            "evidence": None,
+            "latency_ms": None,
+            "ts": 3.0,
+        }
+    )
     assert _repair_inputs(env) == []  # zwei Ausreisser, aber nie in Folge
 
 
@@ -583,12 +676,21 @@ def test_first_observation_and_unknown_are_not_delayed(env):
 
 
 def test_hysteresis_semantics_ok_warn_error_unknown(env):
-    """Festgelegte Semantik: nur der Wechsel nach error ist verzoegert (aus ok und aus warn); alles andere sofort."""
+    """Festgelegte Semantik: nur der Wechsel nach error ist verzoegert (aus ok und aus warn);
+    alles andere sofort.
+    """
     m = _mon(env)
 
     def res(st, ts):
-        return {"component": "cache", "status": st, "category": "cache", "message": "x", "evidence": None,
-                "latency_ms": None, "ts": ts}
+        return {
+            "component": "cache",
+            "status": st,
+            "category": "cache",
+            "message": "x",
+            "evidence": None,
+            "latency_ms": None,
+            "ts": ts,
+        }
 
     def seq(*states):
         env[4].clear()
@@ -609,7 +711,10 @@ def test_hysteresis_semantics_ok_warn_error_unknown(env):
     env[4].clear()
     m2._update(res("unknown", 0.0))
     m2._update(res("error", 1.0))
-    assert [(c["previous"], c["status"]) for c in _changes(env[4])] == [(None, "unknown"), ("unknown", "error")]
+    assert [(c["previous"], c["status"]) for c in _changes(env[4])] == [
+        (None, "unknown"),
+        ("unknown", "error"),
+    ]
     # error -> warn -> error: warn setzt den Zaehler zurueck
     env[4].clear()
     m3 = _mon(env)
@@ -621,10 +726,13 @@ def test_hysteresis_semantics_ok_warn_error_unknown(env):
 def test_cli_fail_threshold_option():
     p = cli.build_parser()
     assert p.parse_args(["play", "x.flac"]).health_fail_threshold == 2
-    assert p.parse_args(["play", "x.flac", "--health-fail-threshold", "1"]).health_fail_threshold == 1
+    assert (
+        p.parse_args(["play", "x.flac", "--health-fail-threshold", "1"]).health_fail_threshold == 1
+    )
 
 
 # ---- CLI ----
+
 
 def test_cli_parser_options():
     a = cli.build_parser().parse_args(["play", "x.flac", "--no-health", "--health-interval", "30"])
@@ -636,8 +744,28 @@ def _run_play(tone_factory, tmp_path, extra):
     a = tone_factory("a", seconds=1.0)
     log = tmp_path / "run.jsonl"
     with MockRenderer() as mock:
-        rc = cli.main(["play", str(a), "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1", "--port", "0",
-                       "--poll", "0.02", "--log", str(log), "--no-api", "--cache-dir", str(tmp_path / "c"), *extra])
+        rc = cli.main(
+            [
+                "play",
+                str(a),
+                "--renderer",
+                mock.location,
+                "--host-ip",
+                "127.0.0.1",
+                "--bind",
+                "127.0.0.1",
+                "--port",
+                "0",
+                "--poll",
+                "0.02",
+                "--log",
+                str(log),
+                "--no-api",
+                "--cache-dir",
+                str(tmp_path / "c"),
+                *extra,
+            ]
+        )
     assert rc == 0
     return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
 
@@ -646,8 +774,15 @@ def test_cli_play_runs_monitor_by_default(tone_factory, tmp_path, capsys, monkey
     monkeypatch.setattr(health, "MIN_INTERVAL_S", 0.05)
     recs = _run_play(tone_factory, tmp_path, ["--health-interval", "0.05"])
     ch = [r for r in recs if r["event"] == "health_change"]
-    assert {r["component"] for r in ch} >= {"renderer_http", "renderer_upnp", "media_server", "cache"}
-    assert "Gesundheit:" not in capsys.readouterr().out  # nur Probleme werden auf der Konsole gemeldet
+    assert {r["component"] for r in ch} >= {
+        "renderer_http",
+        "renderer_upnp",
+        "media_server",
+        "cache",
+    }
+    assert (
+        "Gesundheit:" not in capsys.readouterr().out
+    )  # nur Probleme werden auf der Konsole gemeldet
 
 
 def test_cli_play_no_health_has_no_health_events(tone_factory, tmp_path):

@@ -5,10 +5,12 @@ import time
 
 
 class FakeStation:
-    def __init__(self, body=b"", content_type="audio/aac", status=200, endless_chunk=None, chunk_delay=0.01):
+    def __init__(
+        self, body=b"", content_type="audio/aac", status=200, endless_chunk=None, chunk_delay=0.01
+    ):
         self.body, self.content_type, self.status = body, content_type, status
         self.endless_chunk, self.chunk_delay = endless_chunk, chunk_delay
-        self.requests = []   # {"path", "headers"}
+        self.requests = []  # {"path", "headers"}
         self.open_streams = 0
         outer = self
 
@@ -43,7 +45,9 @@ class FakeStation:
         self._httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         self._httpd.daemon_threads = True
         self.port = self._httpd.server_address[1]
-        self._thread = threading.Thread(target=self._httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        self._thread = threading.Thread(
+            target=self._httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
+        )
 
     @property
     def url(self):
@@ -87,7 +91,9 @@ class FakeClock:
 
 
 class RateSource:
-    """Liefert Daten mit fester Bitrate gegen eine FakeClock (jeder read() = 'chunk' Bytes, Zeit laeuft entsprechend)."""
+    """Liefert Daten mit fester Bitrate gegen eine FakeClock (jeder read() = 'chunk' Bytes, Zeit
+    laeuft entsprechend).
+    """
 
     def __init__(self, clock, kbps, head=b"", burst=0, total_s=None, chunk=4096):
         self.clock, self.kbps, self.chunk = clock, kbps, chunk
@@ -102,11 +108,15 @@ class RateSource:
             return b""
         if self._first:
             self._first = False
-            d = (self.head + bytes(max(0, self.chunk - len(self.head))))[:max(self.chunk, len(self.head))]
+            d = (self.head + bytes(max(0, self.chunk - len(self.head))))[
+                : max(self.chunk, len(self.head))
+            ]
             return d
         self._reads += 1
         if self.burst and self._reads == 2 and not self._burst_sent:
-            self._burst_sent = True          # Puffer-Burst kurz nach dem Verbinden: Daten ohne Zeitfortschritt
+            self._burst_sent = (
+                True  # Puffer-Burst kurz nach dem Verbinden: Daten ohne Zeitfortschritt
+            )
             return bytes(self.burst)
         d = bytes(self.chunk)
         self.clock.t += len(d) * 8 / (self.kbps * 1000.0)

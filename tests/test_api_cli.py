@@ -1,4 +1,6 @@
-"""Anbindung der Status-API an `kefplayer play`: Standard, Abschalten, Fehlerfaelle, sauberes Beenden."""
+"""Anbindung der Status-API an `kefplayer play`: Standard, Abschalten, Fehlerfaelle, sauberes
+Beenden.
+"""
 
 import json
 import socket
@@ -13,8 +15,23 @@ from api_helpers import free_port, get_json, wait_for
 
 
 def play_args(tmp_path, mock, *files, extra=()):
-    return ["play", *map(str, files), "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1",
-            "--port", "0", "--poll", "0.02", "--log", str(tmp_path / "r.jsonl"), *extra]
+    return [
+        "play",
+        *map(str, files),
+        "--renderer",
+        mock.location,
+        "--host-ip",
+        "127.0.0.1",
+        "--bind",
+        "127.0.0.1",
+        "--port",
+        "0",
+        "--poll",
+        "0.02",
+        "--log",
+        str(tmp_path / "r.jsonl"),
+        *extra,
+    ]
 
 
 def api_threads():
@@ -35,7 +52,9 @@ def test_default_port_constant_matches_module():
     from kefplayer.cli import build_parser
 
     assert build_parser().parse_args(["play", "x"]).api_port == 8766
-    assert build_parser().parse_args(["play", "x"]).port == 8765  # Medienserver: anderer Port als die API
+    assert (
+        build_parser().parse_args(["play", "x"]).port == 8765
+    )  # Medienserver: anderer Port als die API
 
 
 def test_default_run_prints_banner_writes_diag_file_and_cleans_up(tone_factory, tmp_path, capsys):
@@ -43,7 +62,9 @@ def test_default_run_prints_banner_writes_diag_file_and_cleans_up(tone_factory, 
     port = free_port()
     diag = tmp_path / "diag.json"
     with MockRenderer() as mock:
-        rc = cli.main(play_args(tmp_path, mock, a, extra=["--api-port", str(port), "--diag-file", str(diag)]))
+        rc = cli.main(
+            play_args(tmp_path, mock, a, extra=["--api-port", str(port), "--diag-file", str(diag)])
+        )
     out = capsys.readouterr().out
     assert rc == 0
     assert f"Status-API: http://127.0.0.1:{port}/api/v1/diagnostics (nur lesend, nur lokal)" in out
@@ -63,8 +84,18 @@ def test_api_answers_during_playback_and_is_gone_afterwards(tone_factory, tmp_pa
     port = free_port()
     result = {}
     with MockRenderer(speedup=1.0) as mock:
-        t = threading.Thread(target=lambda: result.update(rc=cli.main(
-            play_args(tmp_path, mock, a, extra=["--api-port", str(port), "--api-live", "--api-live-interval", "0.5"]))))
+        t = threading.Thread(
+            target=lambda: result.update(
+                rc=cli.main(
+                    play_args(
+                        tmp_path,
+                        mock,
+                        a,
+                        extra=["--api-port", str(port), "--api-live", "--api-live-interval", "0.5"],
+                    )
+                )
+            )
+        )
         t.start()
 
         def playing():
@@ -79,18 +110,29 @@ def test_api_answers_during_playback_and_is_gone_afterwards(tone_factory, tmp_pa
         t.join(30)
     out = capsys.readouterr().out
     assert d and result["rc"] == 0
-    assert d["track"]["name"] == "a.flac" and d["track"]["title"]["source"] == "filename" and 0 <= d["track"]["position_s"] <= 3.5
-    assert diag["data"]["api"]["live_enabled"] is True and diag["data"]["summary"]["phase"] == "track_active"
+    assert (
+        d["track"]["name"] == "a.flac"
+        and d["track"]["title"]["source"] == "filename"
+        and 0 <= d["track"]["position_s"] <= 3.5
+    )
+    assert (
+        diag["data"]["api"]["live_enabled"] is True
+        and diag["data"]["summary"]["phase"] == "track_active"
+    )
     assert "Live-Abfrage an" in out
     assert refused(port) and api_threads() == []
 
 
-def test_no_api_never_imports_the_module_and_opens_no_port(monkeypatch, tone_factory, tmp_path, capsys):
+def test_no_api_never_imports_the_module_and_opens_no_port(
+    monkeypatch, tone_factory, tmp_path, capsys
+):
     import kefplayer
 
     monkeypatch.delitem(sys.modules, "kefplayer.api", raising=False)
     monkeypatch.delattr(kefplayer, "api", raising=False)
-    monkeypatch.setitem(sys.modules, "kefplayer.api", None)  # jeder Importversuch scheitert mit ImportError
+    monkeypatch.setitem(
+        sys.modules, "kefplayer.api", None
+    )  # jeder Importversuch scheitert mit ImportError
     a = tone_factory("a", seconds=2.0, fs=8000)
     # Port selbst gebunden halten (ohne listen): Verbindungen werden abgelehnt, und kein
     # anderer Prozess/Test kann ihn zwischen free_port() und der Pruefung belegen.
@@ -114,18 +156,29 @@ def test_no_api_never_imports_the_module_and_opens_no_port(monkeypatch, tone_fac
     assert api_threads() == []
 
 
-@pytest.mark.parametrize("extra,msg", [
-    (["--no-api", "--diag-file", "x.json"], "--diag-file"),
-    (["--no-api", "--api-live"], "--api-live"),
-    (["--no-api", "--api-details"], "--api-details"),
-    (["--api-live-interval", "0.1"], "0.5"),
-    (["--api-port", "70000"], "0..65535"),
-    (["--api-port", "-5"], "0..65535"),
-    (["--api-port", "9000", "--port", "9000"], "Medienserver"),
-])
+@pytest.mark.parametrize(
+    "extra,msg",
+    [
+        (["--no-api", "--diag-file", "x.json"], "--diag-file"),
+        (["--no-api", "--api-live"], "--api-live"),
+        (["--no-api", "--api-details"], "--api-details"),
+        (["--api-live-interval", "0.1"], "0.5"),
+        (["--api-port", "70000"], "0..65535"),
+        (["--api-port", "-5"], "0..65535"),
+        (["--api-port", "9000", "--port", "9000"], "Medienserver"),
+    ],
+)
 def test_contradictory_api_options_fail_early_without_network(extra, msg, tone_factory, tmp_path):
     a = tone_factory("a", seconds=0.3)
-    argv = ["play", str(a), "--renderer", "http://127.0.0.1:9/gibt-es-nicht.xml", "--log", str(tmp_path / "r.jsonl"), *extra]
+    argv = [
+        "play",
+        str(a),
+        "--renderer",
+        "http://127.0.0.1:9/gibt-es-nicht.xml",
+        "--log",
+        str(tmp_path / "r.jsonl"),
+        *extra,
+    ]
     with pytest.raises(SystemExit) as e:
         cli.main(argv)
     assert msg in str(e.value) and e.value.code not in (0, None)
@@ -144,20 +197,37 @@ def test_busy_api_port_warns_but_playback_continues(tone_factory, tmp_path, caps
     finally:
         occupant.close()
     cap = capsys.readouterr()
-    assert rc == 0 and "Status-API nicht gestartet" in cap.err and "Status-API: nicht gestartet" in cap.out
+    assert (
+        rc == 0
+        and "Status-API nicht gestartet" in cap.err
+        and "Status-API: nicht gestartet" in cap.out
+    )
     assert api_threads() == []
 
 
 def test_unwritable_diag_file_warns_and_keeps_exit_code(tone_factory, tmp_path, capsys):
     a = tone_factory("a", seconds=0.8)
     with MockRenderer() as mock:
-        rc = cli.main(play_args(tmp_path, mock, a, extra=["--api-port", "0", "--diag-file", str(tmp_path / "gibtsnicht" / "d.json")]))
+        rc = cli.main(
+            play_args(
+                tmp_path,
+                mock,
+                a,
+                extra=["--api-port", "0", "--diag-file", str(tmp_path / "gibtsnicht" / "d.json")],
+            )
+        )
     cap = capsys.readouterr()
-    assert rc == 0 and "Diagnoseexport nicht geschrieben" in cap.err and "Diagnoseexport:" not in cap.out
+    assert (
+        rc == 0
+        and "Diagnoseexport nicht geschrieben" in cap.err
+        and "Diagnoseexport:" not in cap.out
+    )
     assert api_threads() == []
 
 
-def test_ctrl_c_still_writes_diag_file_and_closes_the_api(tone_factory, tmp_path, capsys, monkeypatch):
+def test_ctrl_c_still_writes_diag_file_and_closes_the_api(
+    tone_factory, tmp_path, capsys, monkeypatch
+):
     from kefplayer.player import Player
 
     a = tone_factory("a", seconds=0.8)
@@ -171,7 +241,11 @@ def test_ctrl_c_still_writes_diag_file_and_closes_the_api(tone_factory, tmp_path
     monkeypatch.setattr(Player, "play_queue", interrupted)
     seen["port"] = free_port()
     with MockRenderer() as mock:
-        rc = cli.main(play_args(tmp_path, mock, a, extra=["--api-port", str(seen["port"]), "--diag-file", str(diag)]))
+        rc = cli.main(
+            play_args(
+                tmp_path, mock, a, extra=["--api-port", str(seen["port"]), "--diag-file", str(diag)]
+            )
+        )
     assert rc == 130 and seen["port_open"] is True
     d = json.loads(diag.read_text(encoding="ascii"))
     assert d["data"]["final"] is True and d["data"]["summary"]["phase"] == "no_queue"
@@ -182,9 +256,22 @@ def test_details_flag_reaches_the_export(tone_factory, tmp_path):
     a = tone_factory("a", seconds=0.8)
     diag = tmp_path / "d.json"
     with MockRenderer() as mock:
-        assert cli.main(play_args(tmp_path, mock, a, extra=["--api-port", "0", "--api-details", "--diag-file", str(diag)])) == 0
+        assert (
+            cli.main(
+                play_args(
+                    tmp_path,
+                    mock,
+                    a,
+                    extra=["--api-port", "0", "--api-details", "--diag-file", str(diag)],
+                )
+            )
+            == 0
+        )
     d = json.loads(diag.read_text(encoding="ascii"))
-    assert d["privacy"]["mode"] == "details" and d["data"]["renderer"]["identity"]["host"] == "127.0.0.1"
+    assert (
+        d["privacy"]["mode"] == "details"
+        and d["data"]["renderer"]["identity"]["host"] == "127.0.0.1"
+    )
     assert d["data"]["tracks"][0]["path"] == str(a)
 
 
@@ -209,7 +296,9 @@ def test_player_console_output_is_unchanged_by_the_api(tone_factory, tmp_path, c
 
 
 def test_api_failures_never_change_playback_result(tone_factory, tmp_path, capsys, monkeypatch):
-    """Ein Fehler beim Einrichten, Starten oder Beenden der API darf Wiedergabe und Exit-Code nicht beeinflussen."""
+    """Ein Fehler beim Einrichten, Starten oder Beenden der API darf Wiedergabe und Exit-Code
+    nicht beeinflussen.
+    """
     a = tone_factory("a", seconds=0.8)
 
     def boom(*args, **kw):
@@ -219,10 +308,21 @@ def test_api_failures_never_change_playback_result(tone_factory, tmp_path, capsy
     monkeypatch.setattr(api.StatusApiServer, "start", boom)
     monkeypatch.setattr(api, "write_diag_file", boom)
     with MockRenderer() as mock:
-        rc = cli.main(play_args(tmp_path, mock, a, extra=["--api-port", "0", "--diag-file", str(tmp_path / "d.json")]))
+        rc = cli.main(
+            play_args(
+                tmp_path,
+                mock,
+                a,
+                extra=["--api-port", "0", "--diag-file", str(tmp_path / "d.json")],
+            )
+        )
         assert len(mock.fetched) == 1 and mock.fetched[0]["data"] == a.read_bytes()
     cap = capsys.readouterr()
-    assert rc == 0 and "unvollstaendig eingerichtet" in cap.err and "Status-API nicht gestartet" in cap.err
+    assert (
+        rc == 0
+        and "unvollstaendig eingerichtet" in cap.err
+        and "Status-API nicht gestartet" in cap.err
+    )
     assert "Diagnoseexport nicht geschrieben" in cap.err and api_threads() == []
 
 

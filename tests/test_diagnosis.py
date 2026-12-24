@@ -27,7 +27,9 @@ def test_renderer_http_failure_is_low_confidence_and_never_executes_action():
 
 def test_track_problem_uses_existing_error_classification():
     source = diagnose([finding("track_problem", "audio", error_category="source_file_access")])[0]
-    renderer = diagnose([finding("track_problem", "renderer", error_category="renderer_timeout")])[0]
+    renderer = diagnose([finding("track_problem", "renderer", error_category="renderer_timeout")])[
+        0
+    ]
 
     assert source["cause_hypotheses"][0]["cause"] == "source_file_unavailable_or_inaccessible"
     assert source["confidence"] == "medium"
@@ -96,23 +98,21 @@ def test_input_is_not_mutated():
     assert repr(source) == before
 
 
-
-
 def test_renderer_retry_diagnosis_distinguishes_recovery_from_unrecovered_retries():
-    recovered = diagnose([
-        finding("renderer_retries", retries=2, recovered=1)
-    ])[0]
-    unrecovered = diagnose([
-        finding("renderer_retries", retries=2, recovered=0)
-    ])[0]
-    missing = diagnose([
-        finding("renderer_retries", retries=2)
-    ])[0]
+    recovered = diagnose([finding("renderer_retries", retries=2, recovered=1)])[0]
+    unrecovered = diagnose([finding("renderer_retries", retries=2, recovered=0)])[0]
+    missing = diagnose([finding("renderer_retries", retries=2)])[0]
 
     assert recovered["decision"] == "shadow_propose"
-    assert recovered["cause_hypotheses"][0]["cause"] == "renderer_command_failure_with_recorded_recovery"
+    assert (
+        recovered["cause_hypotheses"][0]["cause"]
+        == "renderer_command_failure_with_recorded_recovery"
+    )
     assert unrecovered["decision"] == "shadow_propose"
-    assert unrecovered["cause_hypotheses"][0]["cause"] == "renderer_command_retry_without_recorded_recovery"
+    assert (
+        unrecovered["cause_hypotheses"][0]["cause"]
+        == "renderer_command_retry_without_recorded_recovery"
+    )
     assert missing["decision"] == "suppress"
     assert missing["cause_hypotheses"] == []
     assert all(item["proposed_action"] is None for item in (recovered, unrecovered, missing))

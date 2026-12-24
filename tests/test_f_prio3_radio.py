@@ -43,7 +43,9 @@ def test_f03_kapazitaet_wird_auf_ganze_frames_abgerundet():
 
 def test_f03_ueberlauf_verwirft_nur_ganze_frames():
     r = ByteRing(100, frame_bytes=FRAME)
-    for i in range(0, 60, 7):  # Bloecke zu 7 Frames: Ueberlauf endet nie auf einer Framegrenze des Chunks
+    for i in range(
+        0, 60, 7
+    ):  # Bloecke zu 7 Frames: Ueberlauf endet nie auf einer Framegrenze des Chunks
         r.put(_frames(i, 7))
     assert r.overrun_bytes > 0 and r.overrun_bytes % FRAME == 0
     assert len(r) % FRAME == 0 and len(r) <= r.capacity
@@ -67,7 +69,9 @@ def test_f03_get_liefert_nur_ganze_frames_auch_bei_unpassender_anfragegroesse():
     r.put(_frames(0, 50))
     got = b""
     while len(got) < 300:
-        part = r.get(8192 if len(got) == 0 else 7, timeout=0.1)  # 8192 und 7 sind keine Vielfachen von 6
+        part = r.get(
+            8192 if len(got) == 0 else 7, timeout=0.1
+        )  # 8192 und 7 sind keine Vielfachen von 6
         assert part and len(part) % FRAME == 0
         got += part
     _assert_aligned_frames(got)
@@ -85,7 +89,10 @@ def test_f03_angefangenes_frame_wird_mit_den_naechsten_daten_vervollstaendigt():
 def test_f03_pipeline_ring_ist_frame_ausgerichtet_bei_krummer_kapazitaet():
     from kefplayer.dsp import Profile
     from kefplayer.radio_pipeline import RadioPipeline
-    p = RadioPipeline(None, Profile(), rate=44100, channels=2, buffer_seconds=0.0007, supervised=True)
+
+    p = RadioPipeline(
+        None, Profile(), rate=44100, channels=2, buffer_seconds=0.0007, supervised=True
+    )
     assert p.ring.frame_bytes == 6 and p.ring.capacity % 6 == 0
     p.ring.put(_frames(0, 100))
     _assert_aligned_frames(p.ring.get(10_000))
@@ -97,7 +104,8 @@ def test_f03_pipeline_ring_ist_frame_ausgerichtet_bei_krummer_kapazitaet():
 
 
 def test_f04_messung_exakt_bei_variierenden_blockgroessen_und_kurzem_fenster():
-    """Nicht reproduzierbarer Befund: der erste Block nach der Aufwaermphase wird bewusst verworfen, die Zeitspanne
+    """Nicht reproduzierbarer Befund: der erste Block nach der Aufwaermphase wird bewusst
+    verworfen, die Zeitspanne
     beginnt mit seinem Eintreffen. Das ist rechnerisch exakt; dieser Test haelt das fest."""
     rnd = random.Random(1)
     head = adts_stream(n_frames=20)
@@ -126,7 +134,9 @@ def test_f04_messung_exakt_bei_variierenden_blockgroessen_und_kurzem_fenster():
 
 
 class _Blocking:
-    """Liefert den ADTS-Kopf, dann blockiert read1 (bis release) - Modell eines Senders, der verstummt."""
+    """Liefert den ADTS-Kopf, dann blockiert read1 (bis release) - Modell eines Senders, der
+    verstummt.
+    """
 
     def __init__(self, head_first=True):
         self.release = threading.Event()
@@ -197,7 +207,11 @@ def test_f05_blockierendes_oeffnen_ueberschreitet_die_gesamtfrist_nicht():
     rep = Q.native_probe(slow_open, warmup_s=0.2, window_s=0.3)
     gate.set()
     assert time.monotonic() - t0 < 0.5 + 1.0
-    assert rep.codec == "unknown" and rep.measured_kbps is None and any("Gesamtfrist" in n for n in rep.notes)
+    assert (
+        rep.codec == "unknown"
+        and rep.measured_kbps is None
+        and any("Gesamtfrist" in n for n in rep.notes)
+    )
 
 
 def test_f05_oeffnungsfehler_wird_weiterhin_durchgereicht():
@@ -209,7 +223,9 @@ def test_f05_oeffnungsfehler_wird_weiterhin_durchgereicht():
 
 
 def test_f05_timeout_waehrend_der_messung_behaelt_gemessenes():
-    """Rate bekannt (16000 B/s = 128 kbit/s), danach verstummt der Sender: bis zum Abbruch Gemessenes bleibt."""
+    """Rate bekannt (16000 B/s = 128 kbit/s), danach verstummt der Sender: bis zum Abbruch
+    Gemessenes bleibt.
+    """
     head = adts_stream(n_frames=20)
 
     class Then:
@@ -293,11 +309,17 @@ def test_f12_byterange_gilt_nur_fuer_das_naechste_segment():
 
 
 def test_f12_map_byterange_ist_eigenstaendig_und_beeinflusst_segment_offsets_nicht():
-    pl = _parse('#EXT-X-MAP:URI="f.mp4",BYTERANGE="720@0"',
-                "#EXTINF:2,", "#EXT-X-BYTERANGE:500", "f.mp4")  # implizit ohne Segment-Vorgaenger: ungueltig
+    pl = _parse(
+        '#EXT-X-MAP:URI="f.mp4",BYTERANGE="720@0"', "#EXTINF:2,", "#EXT-X-BYTERANGE:500", "f.mp4"
+    )  # implizit ohne Segment-Vorgaenger: ungueltig
     assert pl.map_range == (0, 720) and not pl.map_bad
     assert pl.segments == [] and pl.invalid_ranges == 1
-    pl = _parse('#EXT-X-MAP:URI="f.mp4",BYTERANGE="720@0"', "#EXTINF:2,", "#EXT-X-BYTERANGE:500@720", "f.mp4")
+    pl = _parse(
+        '#EXT-X-MAP:URI="f.mp4",BYTERANGE="720@0"',
+        "#EXTINF:2,",
+        "#EXT-X-BYTERANGE:500@720",
+        "f.mp4",
+    )
     assert pl.ranges == [(720, 500)]
     assert _parse('#EXT-X-MAP:URI="f.mp4",BYTERANGE="720"').map_bad  # Offset ist bei MAP Pflicht
     assert _parse('#EXT-X-MAP:URI="f.mp4",BYTERANGE="0@5"').map_bad
@@ -372,7 +394,9 @@ def test_f12_http_fetch_holt_nur_den_angegebenen_bereich(honor):
         assert data == s.data[5000:6000]
         assert s.requests == ["bytes=5000-5999"]
         if honor:
-            assert until(lambda: s.sent == 1000, 3), "bei 206 darf nur der Bereich uebertragen werden, nicht die ganze Ressource"
+            assert until(lambda: s.sent == 1000, 3), (
+                "bei 206 darf nur der Bereich uebertragen werden, nicht die ganze Ressource"
+            )
             time.sleep(0.1)
             assert s.sent == 1000
     finally:
@@ -396,7 +420,9 @@ def test_f12_http_fetch_bereich_ueber_das_ende_und_zu_gross():
         with pytest.raises(RadioError):  # Bereich groesser als erlaubt
             hls.http_fetch(s.url, 100, byte_range=(0, 1000))
         with pytest.raises(RadioError):  # Server ignoriert Range und Offset waere riesig
-            hls.http_fetch(s.url, hls.MAX_SEGMENT_BYTES, byte_range=(hls.MAX_RANGE_SKIP_BYTES + 1, 10))
+            hls.http_fetch(
+                s.url, hls.MAX_SEGMENT_BYTES, byte_range=(hls.MAX_RANGE_SKIP_BYTES + 1, 10)
+            )
     finally:
         s.close()
 
@@ -410,20 +436,42 @@ def test_f12_http_fetch_ohne_bereich_bleibt_unveraendert():
         s.close()
 
 
-@pytest.mark.parametrize("v", ["1e999", "-1e999", "NaN", "nan", "Infinity", "-Infinity", "inf", "abc", "", None, "-5",
-                               "1e30", "9" * 400, "0x10", "1,5"])
+@pytest.mark.parametrize(
+    "v",
+    [
+        "1e999",
+        "-1e999",
+        "NaN",
+        "nan",
+        "Infinity",
+        "-Infinity",
+        "inf",
+        "abc",
+        "",
+        None,
+        "-5",
+        "1e30",
+        "9" * 400,
+        "0x10",
+        "1,5",
+    ],
+)
 def test_f13_to_int_lehnt_ungueltiges_kontrolliert_ab(v):
     assert hls._to_int(v) is None
 
 
 def test_f13_to_int_gueltige_werte():
-    assert hls._to_int("128000") == 128000 and hls._to_int("1.5e5") == 150000 and hls._to_int("0") == 0
+    assert (
+        hls._to_int("128000") == 128000 and hls._to_int("1.5e5") == 150000 and hls._to_int("0") == 0
+    )
     assert hls._to_int(str(1 << 53)) == 1 << 53
 
 
 def test_f13_master_playlist_mit_ueberlaufwerten_wirft_nicht():
-    text = ('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1e999,AVERAGE-BANDWIDTH=Infinity,CODECS="mp4a.40.2"\nlow.m3u8\n'
-            '#EXT-X-STREAM-INF:BANDWIDTH=NaN\nhigh.m3u8\n')
+    text = (
+        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1e999,AVERAGE-BANDWIDTH=Infinity,CODECS="mp4a.40.2"\nlow.m3u8\n'
+        '#EXT-X-STREAM-INF:BANDWIDTH=NaN\nhigh.m3u8\n'
+    )
     kind, variants = hls.parse_playlist(text, "http://h.example/m.m3u8")
     assert kind == "master" and len(variants) == 2
     assert all(v.bandwidth is None and v.avg_bandwidth is None for v in variants)
@@ -461,10 +509,14 @@ def test_f16_viele_requests_auf_einen_token_sind_begrenzt(media, monkeypatch):
     path = url.split(str(s.port), 1)[1]
     for i in range(60):
         _get(s.port, path, {"Range": f"bytes={i}-{i + 5}"})
-    assert until(lambda: (s.requests_for(token) or [{}])[-1].get("range") == "bytes=59-64", 3)  # Handler protokolliert nach der Antwort
+    assert until(
+        lambda: (s.requests_for(token) or [{}])[-1].get("range") == "bytes=59-64", 3
+    )  # Handler protokolliert nach der Antwort
     recs = s.requests_for(token)
     assert len(recs) == 20
-    assert recs[-1]["range"] == "bytes=59-64" and recs[0]["range"] == "bytes=40-45"  # juengste bleiben, Reihenfolge stimmt
+    assert (
+        recs[-1]["range"] == "bytes=59-64" and recs[0]["range"] == "bytes=40-45"
+    )  # juengste bleiben, Reihenfolge stimmt
 
 
 def test_f16_viele_nacheinander_registrierte_und_entfernte_tokens(media, monkeypatch):
@@ -473,13 +525,17 @@ def test_f16_viele_nacheinander_registrierte_und_entfernte_tokens(media, monkeyp
     for _ in range(60):
         url, token = s.register(f, "application/octet-stream")
         _get(s.port, url.split(str(s.port), 1)[1])
-        assert until(lambda token=token: s.requests_for(token), 3), "Auswertung muss vor dem Entfernen moeglich sein"
+        assert until(lambda token=token: s.requests_for(token), 3), (
+            "Auswertung muss vor dem Entfernen moeglich sein"
+        )
         s.unregister(token)
     assert len(s._log) <= 10
     assert len(s.request_log) <= 10 * M.MAX_LOG_PER_TOKEN
 
 
-def test_f16_erfundene_tokens_belegen_keinen_unbegrenzten_speicher_und_aktive_bleiben(media, monkeypatch):
+def test_f16_erfundene_tokens_belegen_keinen_unbegrenzten_speicher_und_aktive_bleiben(
+    media, monkeypatch
+):
     s, f = media
     monkeypatch.setattr(M, "MAX_LOG_TOKENS", 8)
     url, token = s.register(f, "application/octet-stream")
@@ -489,7 +545,9 @@ def test_f16_erfundene_tokens_belegen_keinen_unbegrenzten_speicher_und_aktive_bl
     for i in range(100):
         assert _get(s.port, f"/m/fake{i}/x.bin") == 404
     assert len(s._log) <= 8
-    assert [r["method"] for r in s.requests_for(token)] == ["GET"], "Protokoll eines aktiven Tokens ging verloren"
+    assert [r["method"] for r in s.requests_for(token)] == ["GET"], (
+        "Protokoll eines aktiven Tokens ging verloren"
+    )
 
 
 def test_f16_player_wertet_head_get_und_range_weiterhin_aus(rig, tone_factory):
@@ -497,16 +555,20 @@ def test_f16_player_wertet_head_get_und_range_weiterhin_aus(rig, tone_factory):
     a = tone_factory("a", seconds=1.0, fs=8000)
     res = player.play_queue([a])
     reqs = res[0]["requests"]
-    assert reqs and {r["method"] for r in reqs} <= {"HEAD", "GET"} and any(r["method"] == "GET" for r in reqs)
+    assert (
+        reqs
+        and {r["method"] for r in reqs} <= {"HEAD", "GET"}
+        and any(r["method"] == "GET" for r in reqs)
+    )
     assert all(set(r) == {"client", "method", "range", "status", "bytes_sent"} for r in reqs)
 
 
 # ---- Prioritaet 5: F-08, F-09, F-10 (reproduziert, dann klein behoben) ----
 
 
-
-
-def test_f08_stopp_waehrend_der_vorbereitung_startet_den_renderer_nicht(rig, tone_factory, monkeypatch):
+def test_f08_stopp_waehrend_der_vorbereitung_startet_den_renderer_nicht(
+    rig, tone_factory, monkeypatch
+):
     mock, server, player = rig(profile=Profile(filters=[Filter("peaking", 1000, -3, 1)]))
     a = tone_factory("a", seconds=0.5, fs=8000)
     real = audio.process_file
@@ -526,16 +588,35 @@ def test_f08_stopp_waehrend_der_vorbereitung_startet_den_renderer_nicht(rig, ton
     th.join(10)
     assert not th.is_alive()
     names = [x[0] for x in mock.actions]
-    assert "SetAVTransportURI" not in names and "Play" not in names, f"Renderer wurde nach Stopp noch gestartet: {names}"
+    assert "SetAVTransportURI" not in names and "Play" not in names, (
+        f"Renderer wurde nach Stopp noch gestartet: {names}"
+    )
     assert out["r"] == [] and server.entries == {}
 
 
 def _radio_args(tmp_path, mock, url, extra=()):
-    return ["radio", url, "--renderer", mock.location, "--host-ip", "127.0.0.1", "--bind", "127.0.0.1",
-            "--port", "0", "--poll", "0.02", "--log", str(tmp_path / "r.jsonl"), *extra]
+    return [
+        "radio",
+        url,
+        "--renderer",
+        mock.location,
+        "--host-ip",
+        "127.0.0.1",
+        "--bind",
+        "127.0.0.1",
+        "--port",
+        "0",
+        "--poll",
+        "0.02",
+        "--log",
+        str(tmp_path / "r.jsonl"),
+        *extra,
+    ]
 
 
-def test_f09_abbruch_im_qualitaetscheck_ohne_traceback_und_ohne_senden(tmp_path, monkeypatch, capsys):
+def test_f09_abbruch_im_qualitaetscheck_ohne_traceback_und_ohne_senden(
+    tmp_path, monkeypatch, capsys
+):
     from kefplayer import cli
     from mock_renderer import MockRenderer
 
@@ -550,11 +631,23 @@ def test_f09_abbruch_im_qualitaetscheck_ohne_traceback_und_ohne_senden(tmp_path,
     assert rc == 130 and "Abgebrochen" in out.out and "Traceback" not in out.err
 
 
-@pytest.mark.parametrize("extra", [
-    {"expected_codec": 5}, {"expected_codec": ["aac"]}, {"min_bitrate_kbps": "abc"}, {"min_bitrate_kbps": True},
-    {"min_bitrate_kbps": -5}, {"min_bitrate_kbps": 0}, {"min_bitrate_kbps": [1]}, {"min_bitrate_kbps": 1e9},
-    {"genre": 5}, {"notes": {"a": 1}}, {"status": 1}, {"verified_at": 20260101},
-])
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"expected_codec": 5},
+        {"expected_codec": ["aac"]},
+        {"min_bitrate_kbps": "abc"},
+        {"min_bitrate_kbps": True},
+        {"min_bitrate_kbps": -5},
+        {"min_bitrate_kbps": 0},
+        {"min_bitrate_kbps": [1]},
+        {"min_bitrate_kbps": 1e9},
+        {"genre": 5},
+        {"notes": {"a": 1}},
+        {"status": 1},
+        {"verified_at": 20260101},
+    ],
+)
 def test_f10_falsche_typen_in_favoriten_werden_abgelehnt(tmp_path, extra):
     p = tmp_path / "f.json"
     p.write_text(json.dumps([{"name": "x", "url": "http://127.0.0.1:9/s", **extra}]))
@@ -573,13 +666,31 @@ def test_f10_nan_und_inf_als_mindestbitrate_werden_abgelehnt(tmp_path, lit):
 
 def test_f10_gueltige_felder_und_null_bleiben_erlaubt(tmp_path):
     p = tmp_path / "f.json"
-    p.write_text(json.dumps([{"name": "x", "url": "http://127.0.0.1:9/s", "genre": "Jazz", "expected_codec": "aac",
-                              "min_bitrate_kbps": 192, "status": None, "verified_at": None, "notes": "ok"}]))
+    p.write_text(
+        json.dumps(
+            [
+                {
+                    "name": "x",
+                    "url": "http://127.0.0.1:9/s",
+                    "genre": "Jazz",
+                    "expected_codec": "aac",
+                    "min_bitrate_kbps": 192,
+                    "status": None,
+                    "verified_at": None,
+                    "notes": "ok",
+                }
+            ]
+        )
+    )
     fav = radio.load_favorites(p)[0]
-    assert fav["min_bitrate_kbps"] == 192 and fav["expected_codec"] == "aac" and fav["status"] is None
+    assert (
+        fav["min_bitrate_kbps"] == 192 and fav["expected_codec"] == "aac" and fav["status"] is None
+    )
 
 
-@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), "abc", True, [1], None, -5])
+@pytest.mark.parametrize(
+    "bad", [float("nan"), float("inf"), -float("inf"), "abc", True, [1], None, -5]
+)
 def test_f10_effective_floor_nur_endliche_zahlen_heben_an(bad):
     assert Q.effective_floor(bad) == 128.0
     assert Q.effective_floor(192) == 192.0 and Q.effective_floor(64) == 128.0
@@ -587,17 +698,21 @@ def test_f10_effective_floor_nur_endliche_zahlen_heben_an(bad):
 
 def test_f10_quality_gate_mit_nicht_text_codec_wirft_keinen_attributeerror():
     from radio_helpers import FakeStation
+
     with FakeStation(body=adts_stream(n_frames=400), content_type="audio/aac") as st:
-        info, rep, verdict = radio.quality_gate(st.url, favorite={"name": "x", "expected_codec": 5}, warmup_s=0.1, window_s=0.3)
+        info, rep, verdict = radio.quality_gate(
+            st.url, favorite={"name": "x", "expected_codec": 5}, warmup_s=0.1, window_s=0.3
+        )
     assert verdict is not None
 
 
 # ---- F-1: laufender Abruf ist ab dem Beginn im Request-Log sichtbar ----
 
 
-
 def _stalled_get(url):
-    """Verbindet, sendet GET, liest nur den Kopf und nie den Rumpf (Renderer haengt mitten im Abruf)."""
+    """Verbindet, sendet GET, liest nur den Kopf und nie den Rumpf (Renderer haengt mitten im
+    Abruf).
+    """
     p = urllib.parse.urlsplit(url)
     c = socket.create_connection((p.hostname, p.port), timeout=5)
     c.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
@@ -618,9 +733,15 @@ def test_f1_laufender_abruf_ist_im_log_sichtbar_und_wird_abgeschlossen(tmp_path)
         (r,) = s.requests_for(token)
         assert r["active"] is True and r["status"] is None and r["method"] == "GET"
         c.close()  # Renderer bricht ab -> Handler schliesst den Eintrag ab, kein zweiter Eintrag
-        assert until(lambda: s.requests_for(token) and s.requests_for(token)[0]["active"] is False, 5)
+        assert until(
+            lambda: s.requests_for(token) and s.requests_for(token)[0]["active"] is False, 5
+        )
         (r,) = s.requests_for(token)
-        assert r["status"] == 200 and 0 < r["bytes_sent"] < 40_000_000 and len(s.requests_for(token)) == 1
+        assert (
+            r["status"] == 200
+            and 0 < r["bytes_sent"] < 40_000_000
+            and len(s.requests_for(token)) == 1
+        )
     finally:
         s.stop()
 
@@ -645,7 +766,9 @@ def test_f1_player_ordnet_laufenden_abruf_nicht_als_nie_abgerufen_ein(rig, tone_
         assert not th.is_alive()
         r = out["r"][0]
         assert r["end_reason"] == "never_started"
-        assert r["error_category"] == "renderer_fetched_no_play", "laufender Abruf wurde als 'nie abgerufen' gemeldet"
+        assert r["error_category"] == "renderer_fetched_no_play", (
+            "laufender Abruf wurde als 'nie abgerufen' gemeldet"
+        )
         assert len(r["requests"]) == 1 and r["requests"][0]["method"] == "GET"
     finally:
         c.close()

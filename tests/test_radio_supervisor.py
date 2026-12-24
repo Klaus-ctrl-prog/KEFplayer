@@ -87,7 +87,9 @@ def until(cond, timeout=5.0):
 # ---------------- Budget (reine Logik) ----------------
 def test_budget_backoff_fenster_gesamt_und_stabil():
     c = FakeClock()
-    b = ReconnectBudget(clock=c, backoff=(2, 5, 10), window_s=100, max_per_window=3, max_total=5, stable_s=60)
+    b = ReconnectBudget(
+        clock=c, backoff=(2, 5, 10), window_s=100, max_per_window=3, max_total=5, stable_s=60
+    )
     got = []
     for _ in range(3):
         d, why = b.next_delay()
@@ -124,14 +126,22 @@ def test_luecke_reconnect_stille_und_kein_eof():
         got += c
         if sup.stats().reconnects >= 1 and len(got) >= 2 * 500 * 6 and pipe.stats().underruns:
             saw_silence_in_gap = True
-        if len(got) >= 1000 * 6 + 3000 and sup.stats().state == "streaming" and sup.stats().reconnects == 1:
+        if (
+            len(got) >= 1000 * 6 + 3000
+            and sup.stats().state == "streaming"
+            and sup.stats().reconnects == 1
+        ):
             break
     assert sup.stats().reconnects == 1 and len(gate_calls) == 2
     assert pipe.stats().gaps == 1 and saw_silence_in_gap
     assert pack_s24le(np.full((1, 2), 0.25))[0] in bytes(got)
     assert pack_s24le(np.full((1, 2), -0.25))[0] in bytes(got)
     names = [e for e, _ in events]
-    assert names[:2] == ["radio_connect", "radio_stream_up"] and "radio_gap" in names and "radio_reconnect_wait" in names
+    assert (
+        names[:2] == ["radio_connect", "radio_stream_up"]
+        and "radio_gap" in names
+        and "radio_reconnect_wait" in names
+    )
     sup.stop()
     pipe.stop()
 
@@ -162,12 +172,16 @@ def test_budget_erschoepft_mit_gate_fehlern():
     assert s.last_category == "stream_reconnect_exhausted"
     assert len(gate_calls) == 4  # 1 Start + 3 Versuche, dann Fenster erschoepft
     assert b.total == 3
-    assert any(e == "radio_failed" and kw["category"] == "stream_reconnect_exhausted" for e, kw in events)
+    assert any(
+        e == "radio_failed" and kw["category"] == "stream_reconnect_exhausted" for e, kw in events
+    )
     pipe.stop()
 
 
 def test_erster_versuch_scheitert_ohne_retry_standard():
-    pipe, sup, events, made, gate_calls = build([FakeDec(1)], gates=[RadioError("stream_unreachable", "x")])
+    pipe, sup, events, made, gate_calls = build(
+        [FakeDec(1)], gates=[RadioError("stream_unreachable", "x")]
+    )
     pipe.start()
     sup.start()
     assert until(lambda: sup.stats().state == "failed")
@@ -177,8 +191,11 @@ def test_erster_versuch_scheitert_ohne_retry_standard():
 
 
 def test_erster_versuch_mit_retry_initial():
-    pipe, sup, events, made, gate_calls = build([FakeDec(100, hold=True)],
-                                                gates=[RadioError("stream_unreachable", "x"), OK], retry_initial=True)
+    pipe, sup, events, made, gate_calls = build(
+        [FakeDec(100, hold=True)],
+        gates=[RadioError("stream_unreachable", "x"), OK],
+        retry_initial=True,
+    )
     pipe.start()
     sup.start()
     assert sup.wait_ready(5) and len(gate_calls) == 2
@@ -248,4 +265,8 @@ def test_ereignisse_ohne_volle_url():
     sup.stop()
     pipe.stop()
     text = repr(events)
-    assert "TOKEN123" not in text and "SECRET" not in text and "https://sender.example.invalid:8443/..." in text
+    assert (
+        "TOKEN123" not in text
+        and "SECRET" not in text
+        and "https://sender.example.invalid:8443/..." in text
+    )

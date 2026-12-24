@@ -27,14 +27,23 @@ def test_repair_events_reach_jsonl_and_health_api(rig):
     collector = api.StatusCollector()
     player.on_event = collector.on_event
     old, new = StalledThenOk(False), StalledThenOk(True)
-    sup = X.RepairSupervisor(old, lambda: new, busy=player.track_active.is_set, emit=player.emit,
-                             on_swap=collector.set_health)
+    sup = X.RepairSupervisor(
+        old,
+        lambda: new,
+        busy=player.track_active.is_set,
+        emit=player.emit,
+        on_swap=collector.set_health,
+    )
     collector.set_repair(sup)
     assert sup.tick() == "success"
 
-    log = (player.log.path if hasattr(player.log, "path") else None)
+    log = player.log.path if hasattr(player.log, "path") else None
     lines = [json.loads(x) for x in open(log, encoding="utf-8")]
-    names = [(r["event"], r.get("action"), r.get("result")) for r in lines if r["event"].startswith("repair_")]
+    names = [
+        (r["event"], r.get("action"), r.get("result"))
+        for r in lines
+        if r["event"].startswith("repair_")
+    ]
     assert names == [("repair_start", X.ACTION_R5, None), ("repair_result", X.ACTION_R5, "success")]
 
     data = json.loads(api.respond(collector, "/api/v1/health")[1])

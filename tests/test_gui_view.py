@@ -1,6 +1,7 @@
 """Tk-Rauch- und Ablauftests des Hauptfensters gegen den simulierten Renderer.
 
-Laufen nur, wenn tkinter importierbar ist und ein Display zur Verfuegung steht (Linux: ``xvfb-run -a pytest ...``);
+Laufen nur, wenn tkinter importierbar ist und ein Display zur Verfuegung steht (Linux: ``xvfb-run
+-a pytest ...``);
 sonst werden sie uebersprungen.
 """
 
@@ -60,9 +61,17 @@ def gui(tmp_path):
 
     def build(**settings_kw):
         mock = MockRenderer().start()
-        settings_kw.update(bind="127.0.0.1", port=0, poll_s=0.02, log_path=str(tmp_path / "gui_log.jsonl"),
-                           player_extra={"end_tolerance_s": 1.0})
-        c = Controller(Settings(**settings_kw), ssdp_search=lambda **kw: [{"location": mock.location, "_from": "127.0.0.1"}])
+        settings_kw.update(
+            bind="127.0.0.1",
+            port=0,
+            poll_s=0.02,
+            log_path=str(tmp_path / "gui_log.jsonl"),
+            player_extra={"end_tolerance_s": 1.0},
+        )
+        c = Controller(
+            Settings(**settings_kw),
+            ssdp_search=lambda **kw: [{"location": mock.location, "_from": "127.0.0.1"}],
+        )
         dlg = FakeDialogs()
         win = MainWindow(root, c, dlg)
         made.update(mock=mock, c=c, win=win, dlg=dlg)
@@ -111,7 +120,9 @@ def test_initial_state_and_forbidden_controls(gui):
     for b in (win.btn_play, win.btn_pause, win.btn_skip, win.btn_stop):
         assert "disabled" in b.state()
     assert "!disabled" in win.btn_search.state() or "disabled" not in win.btn_search.state()
-    assert win.profile_var.get().startswith("Profil: neutral. Dateien werden unveraendert gesendet.")
+    assert win.profile_var.get().startswith(
+        "Profil: neutral. Dateien werden unveraendert gesendet."
+    )
     assert win.warn_text.get("1.0", "end-1c") == "Keine Warnungen."
     assert "Protokolldatei" in win.log_contents()
     kinds = {type(w).__name__ for w in widgets(root)}
@@ -119,7 +130,9 @@ def test_initial_state_and_forbidden_controls(gui):
     all_text = " ".join(str(w.cget("text")) for w in widgets(root) if "text" in w.keys()).lower()
     assert "lautstaerke der kef wird nicht veraendert" in all_text
     assert "bass" not in all_text and "preset" not in all_text
-    assert "Equalizer APO" in " ".join(str(w.cget("text")) for w in widgets(root) if "text" in w.keys())
+    assert "Equalizer APO" in " ".join(
+        str(w.cget("text")) for w in widgets(root) if "text" in w.keys()
+    )
 
 
 def test_full_flow_search_connect_queue_play(gui, tone_factory):
@@ -129,17 +142,29 @@ def test_full_flow_search_connect_queue_play(gui, tone_factory):
     win.on_add_files()
     settle(root, win)
     assert len(win.tree.get_children()) == 2
-    assert win.tree.item("0", "values")[1] == "a.flac" and "FLAC 44.1 kHz 16 Bit" in win.tree.item("0", "values")[2]
+    assert (
+        win.tree.item("0", "values")[1] == "a.flac"
+        and "FLAC 44.1 kHz 16 Bit" in win.tree.item("0", "values")[2]
+    )
     assert "disabled" not in win.btn_play.state()
     seen_now = []
     win.on_play()
-    assert pump_until(root, win, lambda: (seen_now.append(win.now_var.get()) or True) and
-                      win.tree.item("1", "values")[3] == "gespielt" and win.tree.item("0", "values")[3] == "gespielt")
+    assert pump_until(
+        root,
+        win,
+        lambda: (
+            (seen_now.append(win.now_var.get()) or True)
+            and win.tree.item("1", "values")[3] == "gespielt"
+            and win.tree.item("0", "values")[3] == "gespielt"
+        ),
+    )
     assert any(s.startswith("Titel 1 von 2: a.flac | Wandzeit seit Titelstart") for s in seen_now)
     assert pump_until(root, win, lambda: win.state_var.get() == "Bereit")
     # playback_done wird ueber die GUI-Nachrichtenqueue zugestellt; nicht
     # voraussetzen, dass die Abschlussmeldung im selben Tk-Pump-Zyklus erscheint.
-    assert pump_until(root, win, lambda: "Fertig: 2 Titel, 0 mit Problemen" in win.log_contents(), timeout=5.0)
+    assert pump_until(
+        root, win, lambda: "Fertig: 2 Titel, 0 mit Problemen" in win.log_contents(), timeout=5.0
+    )
     assert "Fertig: 2 Titel, 0 mit Problemen" in win.log_contents()
     assert "> 001 a.flac" in win.log_contents() and "Ende: gespielt" in win.log_contents()
     assert [d["data"] for d in mock.fetched] == [Path(f).read_bytes() for f in dlg.files]
@@ -154,7 +179,11 @@ def test_queue_buttons_move_remove_clear_and_lock(gui, tone_factory):
     settle(root, win)
     win.tree.selection_set("0")
     win.on_move(1)
-    assert [win.tree.item(i, "values")[1] for i in win.tree.get_children()] == ["b.flac", "a.flac", "c.flac"]
+    assert [win.tree.item(i, "values")[1] for i in win.tree.get_children()] == [
+        "b.flac",
+        "a.flac",
+        "c.flac",
+    ]
     assert win.selected_index() == 1
     win.on_remove()
     settle(root, win)
@@ -162,7 +191,11 @@ def test_queue_buttons_move_remove_clear_and_lock(gui, tone_factory):
     # waehrend der Wiedergabe sind die Bearbeitungsschalter gesperrt
     connect_first(root, win)
     win.on_play()
-    assert pump_until(root, win, lambda: "gespielt" not in win.now_var.get() and win.now_var.get().startswith("Titel 1"))
+    assert pump_until(
+        root,
+        win,
+        lambda: "gespielt" not in win.now_var.get() and win.now_var.get().startswith("Titel 1"),
+    )
     assert all("disabled" in b.state() for b in win.queue_buttons)
     assert "disabled" in win.btn_play.state() and "disabled" not in win.btn_stop.state()
     win.on_stop()
@@ -206,7 +239,10 @@ def test_profile_load_shows_warnings_and_neutral_resets(gui, tmp_path):
     assert pump_until(root, win, lambda: win.profile_var.get().startswith("Profil: boost"))
     w = win.warn_text.get("1.0", "end-1c")
     assert "Warnung: Boost +3 dB bei 3000 Hz" in w and "Kanalunterschiede" in w
-    assert "Preamp: auto" in win.profile_detail_var.get() and "Filter: 1" in win.profile_detail_var.get()
+    assert (
+        "Preamp: auto" in win.profile_detail_var.get()
+        and "Filter: 1" in win.profile_detail_var.get()
+    )
     win.on_neutral()
     assert pump_until(root, win, lambda: win.profile_var.get().startswith("Profil: neutral"))
     assert win.warn_text.get("1.0", "end-1c") == "Keine Warnungen."
@@ -254,7 +290,9 @@ def test_close_during_playback_asks_then_shuts_down(gui, tone_factory):
 
 @pytest.mark.parametrize("scaling", [1.333, 2.667])
 def test_layout_keeps_all_sections_visible_at_100_and_200_percent(gui, scaling):
-    """Regression (ASUS, 200 %): Warteschlange und Protokoll verschwanden bei fester Pixelgroesse."""
+    """Regression (ASUS, 200 %): Warteschlange und Protokoll verschwanden bei fester
+    Pixelgroesse.
+    """
     import tkinter as tk_
     try:
         root_probe = tk_.Tk()
@@ -278,11 +316,17 @@ def test_layout_keeps_all_sections_visible_at_100_and_200_percent(gui, scaling):
             w = getattr(win2, name)
             assert w.winfo_height() > 0 and w.winfo_ismapped(), name
         import tkinter.font as tkfont_
+
         rowh = int(ttk_style_lookup(root, "Treeview", "rowheight"))
-        assert rowh >= tkfont_.nametofont("TkDefaultFont").metrics("linespace"), rowh  # Zeilen nicht abgeschnitten
+        assert rowh >= tkfont_.nametofont("TkDefaultFont").metrics("linespace"), (
+            rowh
+        )  # Zeilen nicht abgeschnitten
         assert win2.tree.winfo_height() >= 60 and win2.log_text.winfo_height() >= 60
         # Fenster passt auf den Bildschirm
-        assert root.winfo_width() <= root.winfo_screenwidth() and root.winfo_height() <= root.winfo_screenheight()
+        assert (
+            root.winfo_width() <= root.winfo_screenwidth()
+            and root.winfo_height() <= root.winfo_screenheight()
+        )
     finally:
         if win2 is not None:
             win2.shutdown_ok = None
@@ -299,9 +343,16 @@ def test_close_when_idle_does_not_ask(gui):
 
 def test_selftest_option_runs_and_prints_tk_data():
     root = str(Path(__file__).resolve().parents[1])
-    code = f"import sys; sys.path.insert(0, {root!r}); from kefplayer.gui.__main__ import main; sys.exit(main(['--selftest', '--no-dpi']))"
-    r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=60)
+    code = (
+        f"import sys; sys.path.insert(0, {root!r}); from kefplayer.gui.__main__ import main; "
+        "sys.exit(main(['--selftest', '--no-dpi']))"
+    )
+    r = subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=60
+    )
     if r.returncode != 0 and "display" in r.stderr:
         pytest.skip("kein Display")
     assert r.returncode == 0, r.stderr
-    assert "Tk 8." in r.stdout and "tk scaling" in r.stdout and "DPI-Aufruf: uebersprungen" in r.stdout
+    assert (
+        "Tk 8." in r.stdout and "tk scaling" in r.stdout and "DPI-Aufruf: uebersprungen" in r.stdout
+    )

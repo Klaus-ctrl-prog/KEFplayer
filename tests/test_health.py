@@ -58,7 +58,10 @@ def test_upnp_fault_is_classified_with_b1_categories(env, monkeypatch):
     monkeypatch.setattr(upnp.Renderer, "transport_info", boom)
     by = _by(health.run_checks(info, server, tmp))
     assert by["renderer_http"]["status"] == "ok"
-    assert by["renderer_upnp"]["status"] == "error" and by["renderer_upnp"]["category"] == "renderer_soap_fault"
+    assert (
+        by["renderer_upnp"]["status"] == "error"
+        and by["renderer_upnp"]["category"] == "renderer_soap_fault"
+    )
 
 
 def test_no_renderer_is_unknown(tmp_path):
@@ -116,25 +119,33 @@ def test_overall_picks_worst():
 
 def test_health_monitor_does_not_retain_stale_renderer_errors_while_paused(tmp_path, monkeypatch):
     events = []
-    monitor = health.HealthMonitor(lambda event, **kw: events.append({"event": event, **kw}), cache_dir=tmp_path, busy=lambda: True)
+    monitor = health.HealthMonitor(
+        lambda event, **kw: events.append({"event": event, **kw}),
+        cache_dir=tmp_path,
+        busy=lambda: True,
+    )
 
     for component, category in (("renderer_http", "renderer"), ("renderer_upnp", "upnp")):
-        monitor._update({
-            "component": component,
-            "status": "error",
-            "category": category,
-            "message": "alter Fehler",
-            "ts": "2026-11-17T10:00:00+00:00",
-            "evidence": {},
-            "latency_ms": 1.0,
-        })
+        monitor._update(
+            {
+                "component": component,
+                "status": "error",
+                "category": category,
+                "message": "alter Fehler",
+                "ts": "2026-11-17T10:00:00+00:00",
+                "evidence": {},
+                "latency_ms": 1.0,
+            }
+        )
 
     monkeypatch.setattr(
-        health, "check_media_server",
+        health,
+        "check_media_server",
         lambda server: health._result("media_server", "ok", "media_server", "ok"),
     )
     monkeypatch.setattr(
-        health, "check_cache",
+        health,
+        "check_cache",
         lambda cache_dir: health._result("cache", "ok", "cache_io", "ok"),
     )
 
@@ -153,10 +164,41 @@ def test_health_monitor_does_not_retain_stale_renderer_errors_while_paused(tmp_p
 
 def test_cli_health_ok_text_and_json(env, capsys):
     mock, server, info, tmp = env
-    assert cli.main(["health", "--renderer", mock.location, "--port", "0", "--bind", "127.0.0.1", "--cache-dir", str(tmp)]) == 0
+    assert (
+        cli.main(
+            [
+                "health",
+                "--renderer",
+                mock.location,
+                "--port",
+                "0",
+                "--bind",
+                "127.0.0.1",
+                "--cache-dir",
+                str(tmp),
+            ]
+        )
+        == 0
+    )
     out = capsys.readouterr().out
     assert "Gesamt: ok" in out and "renderer_upnp" in out
-    assert cli.main(["health", "--renderer", mock.location, "--port", "0", "--bind", "127.0.0.1", "--cache-dir", str(tmp), "--json"]) == 0
+    assert (
+        cli.main(
+            [
+                "health",
+                "--renderer",
+                mock.location,
+                "--port",
+                "0",
+                "--bind",
+                "127.0.0.1",
+                "--cache-dir",
+                str(tmp),
+                "--json",
+            ]
+        )
+        == 0
+    )
     data = json.loads(capsys.readouterr().out)
     assert data["overall"] == "ok" and len(data["checks"]) == 4
 
@@ -165,6 +207,20 @@ def test_cli_health_renderer_down_exit_1(env, capsys):
     mock, server, info, tmp = env
     loc = mock.location
     mock.stop()
-    rc = cli.main(["health", "--renderer", loc, "--port", "0", "--bind", "127.0.0.1", "--cache-dir", str(tmp), "--timeout", "1"])
+    rc = cli.main(
+        [
+            "health",
+            "--renderer",
+            loc,
+            "--port",
+            "0",
+            "--bind",
+            "127.0.0.1",
+            "--cache-dir",
+            str(tmp),
+            "--timeout",
+            "1",
+        ]
+    )
     assert rc == 1
     assert "Gesamt: error" in capsys.readouterr().out

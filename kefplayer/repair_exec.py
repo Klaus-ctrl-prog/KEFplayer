@@ -38,7 +38,8 @@ def restart_monitor(
     sleep: Callable[[float], None],
     verify_timeout_s: float = 3.0,
 ) -> tuple[Any, str]:
-    """Gibt (aktiver_monitor, ergebnis) zurueck. Ergebnis: success | failed | blocked | busy | not_triggered.
+    """Gibt (aktiver_monitor, ergebnis) zurueck. Ergebnis: success | failed | blocked | busy |
+    not_triggered.
 
     ``busy`` meldet eine aktive Wiedergabesitzung (Player.track_active). Dann
     passiert nichts: kein Budgetverbrauch, kein Ereignis, kein Eingriff.
@@ -58,15 +59,19 @@ def restart_monitor(
         return old, "blocked"
 
     emit("repair_start", action=ACTION_R5, trigger=trigger)
-    # F-11: Der alte Monitor wird erst gestoppt, wenn der Ersatz gestartet UND verifiziert ist. Scheitert der Neustart,
-    # bleibt der alte Monitor unberuehrt aktiv (nie ein gestoppter Monitor als "aktiv"). Die Ueberlappung ist auf die
+    # F-11: Der alte Monitor wird erst gestoppt, wenn der Ersatz gestartet UND verifiziert ist.
+    # Scheitert der Neustart,
+    # bleibt der alte Monitor unberuehrt aktiv (nie ein gestoppter Monitor als "aktiv"). Die
+    # Ueberlappung ist auf die
     # Verifikationszeit begrenzt; beide Monitore lesen nur.
     new = None
     try:
         new = make_monitor().start()
     except Exception as exc:  # noqa: BLE001
         budget.record_attempt(ACTION_R5, succeeded=False)
-        emit("repair_result", action=ACTION_R5, result="failed", reason="start_error", error=str(exc))
+        emit(
+            "repair_result", action=ACTION_R5, result="failed", reason="start_error", error=str(exc)
+        )
         return old, "failed"
 
     deadline = clock() + verify_timeout_s
@@ -92,7 +97,9 @@ def restart_monitor(
         old_stopped = _stop_confirmed(old)
         if old_stopped:
             emit("repair_result", action=ACTION_R5, result="success")
-        else:  # alter Monitor haengt noch in einem blockierenden Aufruf: Stop-Flag ist gesetzt, Thread endet danach von selbst
+        # alter Monitor haengt noch in einem blockierenden Aufruf: Stop-Flag ist gesetzt, Thread
+        # endet danach von selbst
+        else:
             emit("repair_result", action=ACTION_R5, result="success", old_monitor_stopped=False)
         return new, "success"
 
@@ -105,7 +112,9 @@ def restart_monitor(
 
 
 def _stop_confirmed(mon: Any) -> bool:
-    """stop() aufrufen und pruefen, ob der Monitor tatsaechlich gestoppt ist (Fehler und Haenger werden nicht verschluckt)."""
+    """stop() aufrufen und pruefen, ob der Monitor tatsaechlich gestoppt ist (Fehler und Haenger
+    werden nicht verschluckt).
+    """
     try:
         mon.stop()
     except Exception:  # noqa: BLE001
@@ -123,10 +132,19 @@ class RepairSupervisor:
     Status-API den neuen Monitor sieht. Ohne Opt-in wird diese Klasse nie erzeugt.
     """
 
-    def __init__(self, monitor: Any, make_monitor: Callable[[], Any], *, busy: Callable[[], bool],
-                 emit: Callable[..., None], on_swap: Callable[[Any], None] | None = None,
-                 budget: RepairBudget | None = None, interval_s: float = 5.0,
-                 clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep):
+    def __init__(
+        self,
+        monitor: Any,
+        make_monitor: Callable[[], Any],
+        *,
+        busy: Callable[[], bool],
+        emit: Callable[..., None],
+        on_swap: Callable[[Any], None] | None = None,
+        budget: RepairBudget | None = None,
+        interval_s: float = 5.0,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ):
         self.monitor = monitor
         self._make, self._busy, self._emit, self._on_swap = make_monitor, busy, emit, on_swap
         self.budget = budget or RepairBudget(clock=clock)

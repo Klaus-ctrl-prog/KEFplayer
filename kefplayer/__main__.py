@@ -1,4 +1,6 @@
-"""Start per `python -m kefplayer` (hilfreich, wenn das Skript `kefplayer` nicht im PATH liegt, z. B. unter Windows)."""
+"""Start per `python -m kefplayer` (hilfreich, wenn das Skript `kefplayer` nicht im PATH liegt,
+z. B. unter Windows).
+"""
 
 import sys
 

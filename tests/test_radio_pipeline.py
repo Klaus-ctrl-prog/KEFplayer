@@ -70,7 +70,9 @@ def test_neutral_ende_zu_ende_mit_kopf_und_stats():
 
 def test_raum_eq_ende_zu_ende_gleich_offline():
     x = np.random.default_rng(6).uniform(-0.5, 0.5, (9000, 2)).astype("<f4")
-    prof = Profile(preamp_db=None, filters=[Filter("peq", 2000, -3.0, 2.0), Filter("lowshelf", 100, 2.0, 0.7)])
+    prof = Profile(
+        preamp_db=None, filters=[Filter("peq", 2000, -3.0, 2.0), Filter("lowshelf", 100, 2.0, 0.7)]
+    )
     pipe = RadioPipeline(FakeDec(f32(x), chunk=1777), prof, rate=RATE, block_frames=500)
     pipe.start()
     _, body = drain(pipe)
@@ -102,7 +104,9 @@ def test_angefangenes_frame_am_ende_wird_verworfen():
 
 
 def test_unterlauf_liefert_stille_und_zaehlt():
-    pipe = RadioPipeline(FakeDec(f32(np.full((10, 2), 0.5)), hold=True), Profile(), rate=RATE, block_frames=10)
+    pipe = RadioPipeline(
+        FakeDec(f32(np.full((10, 2), 0.5)), hold=True), Profile(), rate=RATE, block_frames=10
+    )
     pipe.start()
     src = pipe.open_source()
     src.read1()
@@ -200,8 +204,11 @@ def test_mediaserver_mit_echtem_decoder_prozess_fake():
 
 def test_choose_rate_senderrate_rueckfall_override():
     from kefplayer.radio_pipeline import choose_rate
-    assert choose_rate(44100) == 44100 and choose_rate(48000) == 48000 and choose_rate(96000) == 96000
+
+    assert (
+        choose_rate(44100) == 44100 and choose_rate(48000) == 48000 and choose_rate(96000) == 96000
+    )
     assert choose_rate(None) == 48000
-    assert choose_rate(24000) == 48000   # HE-AAC-Kernrate: kein Abschneiden der Hoehen
+    assert choose_rate(24000) == 48000  # HE-AAC-Kernrate: kein Abschneiden der Hoehen
     assert choose_rate(8000) == 48000
     assert choose_rate(44100, 96000) == 96000 and choose_rate(None, 44100) == 44100

@@ -16,7 +16,10 @@ def _decode(raw, ch):
 def test_header_felder():
     h = wav_header_24(44100, 2)
     assert len(h) == 44 and h[:4] == b"RIFF" and h[8:12] == b"WAVE" and h[36:40] == b"data"
-    assert struct.unpack("<I", h[4:8])[0] == 0xFFFFFFFF and struct.unpack("<I", h[40:44])[0] == 0xFFFFFFFF
+    assert (
+        struct.unpack("<I", h[4:8])[0] == 0xFFFFFFFF
+        and struct.unpack("<I", h[40:44])[0] == 0xFFFFFFFF
+    )
     fmt, ch, rate, byterate, align, bits = struct.unpack("<HHIIHH", h[20:36])
     assert (fmt, ch, rate, byterate, align, bits) == (1, 2, 44100, 44100 * 6, 6, 24)
     with pytest.raises(ValueError):
@@ -35,7 +38,9 @@ def test_clipping_wird_gezaehlt_und_begrenzt():
     raw, c, _ = pack_s24le(np.array([[1.0, 1.5], [-1.2, 0.1]]))
     d = _decode(raw, 2)
     assert c == 3
-    assert d[0, 0] == pytest.approx(8388607 / 8388608) and d[0, 1] == pytest.approx(8388607 / 8388608)
+    assert d[0, 0] == pytest.approx(8388607 / 8388608) and d[0, 1] == pytest.approx(
+        8388607 / 8388608
+    )
     assert d[1, 0] == -1.0
 
 

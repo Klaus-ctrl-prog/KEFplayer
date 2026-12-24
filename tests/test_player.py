@@ -21,10 +21,14 @@ def decode(data):
 
 
 def read_log(tmp_path):
-    return [json.loads(line) for line in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+    return [
+        json.loads(line)
+        for line in (tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
 
 
 # ---- neutraler Weg: Original unveraendert ----
+
 
 def test_neutral_serves_original_bytes(rig, tone_factory, tmp_path):
     src = tone_factory("a", seconds=1.0, fs=44100, subtype="PCM_16")
@@ -35,7 +39,11 @@ def test_neutral_serves_original_bytes(rig, tone_factory, tmp_path):
     assert mock.fetched[0]["content_type"] == "audio/flac"
     r = res[0]
     assert r["processed"] is False and r["mime"] == "audio/flac" and r["mime_in_sink"] is True
-    assert r["served_format"]["samplerate"] == 44100 and r["served_format"]["bits"] == 16 and r["served_format"]["channels"] == 2
+    assert (
+        r["served_format"]["samplerate"] == 44100
+        and r["served_format"]["bits"] == 16
+        and r["served_format"]["channels"] == 2
+    )
     assert r["startup_delay_s"] >= 0.02 and r["ended_early"] is False
     # Renderer hat HEAD und GET gestellt, vollstaendig uebertragen
     assert mock.head_count == 1
@@ -44,7 +52,11 @@ def test_neutral_serves_original_bytes(rig, tone_factory, tmp_path):
     assert max(q["bytes_sent"] for q in r["requests"]) == src.stat().st_size
     # Metadaten, die der Renderer bekam
     md = mock.metadata[0]
-    assert md["mime"] == "audio/flac" and md["res"]["sampleFrequency"] == "44100" and md["res"]["bitsPerSample"] == "16"
+    assert (
+        md["mime"] == "audio/flac"
+        and md["res"]["sampleFrequency"] == "44100"
+        and md["res"]["bitsPerSample"] == "16"
+    )
     assert md["res"]["nrAudioChannels"] == "2" and md["url"].startswith("http://127.0.0.1:")
     # Lautstaerke wird nie angefasst
     assert not any("Volume" in a for a, _ in mock.actions)
@@ -189,7 +201,9 @@ def test_early_end_is_flagged(rig, tone_factory):
     assert 0 < res[0]["last_position_s"] < 4
 
 
-def test_unreadable_file_with_filter_is_prepare_error_and_queue_continues(rig, tone_factory, tmp_path):
+def test_unreadable_file_with_filter_is_prepare_error_and_queue_continues(
+    rig, tone_factory, tmp_path
+):
     bad = tmp_path / "bad.flac"
     bad.write_bytes(b"this is not a flac file" * 10)
     good = tone_factory("g", seconds=0.8)
@@ -210,7 +224,8 @@ def test_unreachable_renderer_gives_error_not_hang(rig, tone_factory):
 
 
 class _ScriptedRenderer:
-    """Liefert Antworten nach Aufrufnummer, um ein Rennen zwischen Status- und Positionsabfrage nachzustellen:
+    """Liefert Antworten nach Aufrufnummer, um ein Rennen zwischen Status- und Positionsabfrage
+    nachzustellen:
     Ab Aufruf 6 ist der Titel zu Ende (Status STOPPED, Position auf 0 zurueckgesetzt)."""
 
     def __init__(self):
@@ -303,7 +318,8 @@ def test_pause_and_resume(rig, tone_factory):
     assert res[0]["end_reason"] == "ended" and res[0]["ended_early"] is False
 
 
-# ---- Fehlerklassifikation (Phase B1) ----------------------------------------------------------------
+# ---- Fehlerklassifikation (Phase B1)
+# ----------------------------------------------------------------
 
 
 def test_classify_error_categories():
@@ -360,11 +376,14 @@ def test_ok_track_has_no_error_category(rig, tone_factory):
     assert res[0]["end_reason"] == "ended" and "error_category" not in res[0]
 
 
-# ---- Wiederholung bei voruebergehenden Fehlern (Phase B2) -------------------------------------------
+# ---- Wiederholung bei voruebergehenden Fehlern (Phase B2)
+# -------------------------------------------
 
 
 class _Flaky:
-    """Renderer-Attrappe: set_uri/play/stop scheitern n-mal mit dem angegebenen Fehler, dann gelingt der Aufruf."""
+    """Renderer-Attrappe: set_uri/play/stop scheitern n-mal mit dem angegebenen Fehler, dann
+    gelingt der Aufruf.
+    """
 
     def __init__(self, fails, exc):
         self.fails, self.exc, self.calls = fails, exc, 0
@@ -381,7 +400,9 @@ class _Flaky:
 def _retry_player(fails, exc, **kw):
     ev = []
     r = _Flaky(fails, exc)
-    p = Player(r, None, poll_s=0.001, retry_backoff_s=0.001, on_event=lambda rec: ev.append(rec), **kw)
+    p = Player(
+        r, None, poll_s=0.001, retry_backoff_s=0.001, on_event=lambda rec: ev.append(rec), **kw
+    )
     return p, r, ev
 
 
@@ -464,7 +485,16 @@ def test_retries_show_up_in_status_findings():
     from kefplayer import api
 
     c = api.StatusCollector()
-    c.on_event({"ts": "t", "event": "renderer_retry", "action": "play", "attempt": 1, "category": "renderer_timeout", "error": "x"})
+    c.on_event(
+        {
+            "ts": "t",
+            "event": "renderer_retry",
+            "action": "play",
+            "attempt": 1,
+            "category": "renderer_timeout",
+            "error": "x",
+        }
+    )
     c.on_event({"ts": "t", "event": "renderer_recovered", "action": "play", "attempts": 2})
     app = api.StatusApp(c)
     snap = c.snapshot()

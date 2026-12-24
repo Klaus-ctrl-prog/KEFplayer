@@ -1,7 +1,9 @@
-"""Wiedergabe-Warteschlange: vorbereiten (optional filtern), bereitstellen, Renderer steuern, protokollieren.
+"""Wiedergabe-Warteschlange: vorbereiten (optional filtern), bereitstellen, Renderer steuern,
+protokollieren.
 
 Gemessen und protokolliert wird pro Titel: gesendetes Format, Startverzoegerung (Play -> PLAYING),
-Luecke zum Vorgaenger (Ende erkannt -> naechster PLAYING), Anfragen des Renderers an den Medienserver.
+Luecke zum Vorgaenger (Ende erkannt -> naechster PLAYING), Anfragen des Renderers an den
+Medienserver.
 Aufloesung dieser Zeiten = Abfrageintervall (poll_s).
 """
 
@@ -22,19 +24,24 @@ from . import audio, dsp, upnp
 from .mediaserver import MediaServer
 from .runlog import RunLog
 
-# Hochaufloesende, monotone Uhr fuer alle Laufzeitmessungen dieses Moduls (t_play, t_playing, now, t_end).
+# Hochaufloesende, monotone Uhr fuer alle Laufzeitmessungen dieses Moduls (t_play, t_playing, now,
+# t_end).
 # time.monotonic() hat unter Windows mit CPython <= 3.12 nur 15,6 ms Aufloesung (GetTickCount64).
 _clock = time.perf_counter
 
-# F-14: Frist, die ein Renderer nach dem endgueltigen Ende der Radioquelle noch bekommt (Puffer ausspielen),
-# bevor der Player ihn stoppt, wenn er weiter PLAYING meldet. Arbeitswert, nicht aus Messungen an der KEF.
+# F-14: Frist, die ein Renderer nach dem endgueltigen Ende der Radioquelle noch bekommt (Puffer
+# ausspielen),
+# bevor der Player ihn stoppt, wenn er weiter PLAYING meldet. Arbeitswert, nicht aus Messungen an
+# der KEF.
 EOF_GRACE_S = 15.0
 
 AUDIO_EXTS = {".flac", ".wav", ".ogg", ".aif", ".aiff", ".mp3"}
 
 
 def classify_error(exc: BaseException) -> str:
-    """Grobe Fehlerkategorie fuer Renderer-Kommunikation (nur Einordnung des Symptoms, keine Ursachenbehauptung)."""
+    """Grobe Fehlerkategorie fuer Renderer-Kommunikation (nur Einordnung des Symptoms, keine
+    Ursachenbehauptung).
+    """
     if isinstance(exc, upnp.UpnpError):
         if exc.code is not None:
             return "renderer_soap_fault"
@@ -42,7 +49,9 @@ def classify_error(exc: BaseException) -> str:
             return "renderer_http_error"
         return "renderer_bad_response"
     reason = getattr(exc, "reason", None)
-    if isinstance(exc, (TimeoutError, socket.timeout)) or isinstance(reason, (TimeoutError, socket.timeout)):
+    if isinstance(exc, (TimeoutError, socket.timeout)) or isinstance(
+        reason, (TimeoutError, socket.timeout)
+    ):
         return "renderer_timeout"
     if isinstance(exc, OSError):
         return "renderer_unreachable"
@@ -71,7 +80,10 @@ def collect_files(paths) -> list[Path]:
     for p in paths:
         p = Path(p)
         if p.is_dir():
-            out += sorted((f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in AUDIO_EXTS), key=lambda f: str(f).lower())
+            out += sorted(
+                (f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in AUDIO_EXTS),
+                key=lambda f: str(f).lower(),
+            )
         elif p.is_file():
             out.append(p)
         else:
@@ -139,7 +151,8 @@ class Player:
         self.profile = profile or dsp.Profile()
         self.fmt = fmt or "FLAC"
         self.bits = bits
-        # Wer Format oder Bittiefe ausdruecklich verlangt, will eine Umwandlung, auch bei neutralem Profil
+        # Wer Format oder Bittiefe ausdruecklich verlangt, will eine Umwandlung, auch bei neutralem
+        # Profil
         self.convert_requested = fmt is not None or bits is not None
         self.dither = dither
         self.cache_dir = Path(cache_dir) if cache_dir else None
@@ -151,16 +164,20 @@ class Player:
         self.plain = plain_protocolinfo
         self.mime_override = mime_override
         self.end_tolerance_s = end_tolerance_s
-        # Schnell abfragen, solange auf den Start gewartet wird und kurz vor dem Titelende: kleinere Luecke,
+        # Schnell abfragen, solange auf den Start gewartet wird und kurz vor dem Titelende:
+        # kleinere Luecke,
         # genauere Messwerte. Sonst genuegt das langsamere poll_s.
         self.fast_poll_s = min(fast_poll_s, poll_s)
         self.end_window_s = end_window_s
-        # Begrenzte Wiederholung nur bei voruebergehenden Verbindungsfehlern (Timeout, nicht erreichbar)
+        # Begrenzte Wiederholung nur bei voruebergehenden Verbindungsfehlern (Timeout, nicht
+        # erreichbar)
         self.retry_attempts = max(1, int(retry_attempts))
         self.retry_backoff_s = max(0.0, float(retry_backoff_s))
         self.sink_mimes: list[str] = []
         self._stop = threading.Event()
-        self.track_active = threading.Event()  # gesetzt waehrend der gesamten Renderer-Wiedergabesitzung
+        self.track_active = (
+            threading.Event()
+        )  # gesetzt waehrend der gesamten Renderer-Wiedergabesitzung
         self._skip = threading.Event()
         self._pause = threading.Event()
         self._cache: Path | None = None
@@ -177,19 +194,34 @@ class Player:
         self._pause.set()
 
     def _call(self, action: str, fn, *args, attempts: int | None = None):
-        """Renderer-Aufruf mit begrenzter Wiederholung (Backoff 1x, 2x, 4x ...) nur bei Timeout/Nichterreichbarkeit.
-        SOAP-Fehler und HTTP-Fehler des Renderers werden nicht wiederholt (deterministisch). Waehrend ein Stopp
-        angefordert ist, wird nicht wiederholt (ausser beim Stop selbst). Der letzte Fehler wird unveraendert gereicht."""
+        """Renderer-Aufruf mit begrenzter Wiederholung (Backoff 1x, 2x, 4x ...) nur bei
+        Timeout/Nichterreichbarkeit.
+        SOAP-Fehler und HTTP-Fehler des Renderers werden nicht wiederholt (deterministisch).
+        Waehrend ein Stopp
+        angefordert ist, wird nicht wiederholt (ausser beim Stop selbst). Der letzte Fehler wird
+        unveraendert gereicht."""
         n = max(1, attempts if attempts is not None else self.retry_attempts)
         for k in range(1, n + 1):
             try:
                 result = fn(*args)
             except (upnp.UpnpError, OSError) as e:
                 cat = classify_error(e)
-                if k >= n or cat not in TRANSIENT_CATEGORIES or (self._stop.is_set() and action != "stop"):
+                if (
+                    k >= n
+                    or cat not in TRANSIENT_CATEGORIES
+                    or (self._stop.is_set() and action != "stop")
+                ):
                     raise
                 wait = self.retry_backoff_s * 2 ** (k - 1)
-                self._emit("renderer_retry", action=action, attempt=k, of=n, category=cat, error=str(e), wait_s=wait)
+                self._emit(
+                    "renderer_retry",
+                    action=action,
+                    attempt=k,
+                    of=n,
+                    category=cat,
+                    error=str(e),
+                    wait_s=wait,
+                )
                 if action == "stop":
                     time.sleep(wait)
                 elif self._stop.wait(wait):
@@ -247,12 +279,19 @@ class Player:
                     try:
                         prep = futs[i].result()
                     except Exception as e:  # noqa: BLE001 - jede Ursache protokollieren, Warteschlange laeuft weiter
-                        res: dict = {"index": i, "path": str(tr.path), "end_reason": "prepare_error", "error": str(e),
-                               "error_category": classify_prepare_error(e)}
+                        res: dict = {
+                            "index": i,
+                            "path": str(tr.path),
+                            "end_reason": "prepare_error",
+                            "error": str(e),
+                            "error_category": classify_prepare_error(e),
+                        }
                         self._emit("track_end", **res)
                         results.append(res)
                         continue
-                    if self._stop.is_set():  # F-08: Stopp waehrend der Vorbereitung: den Renderer gar nicht erst starten
+                    if (
+                        self._stop.is_set()
+                    ):  # F-08: Stopp waehrend der Vorbereitung: den Renderer gar nicht erst starten
                         if self._own_cache and prep.report is not None:
                             self._remove(prep.path)
                         break
@@ -265,7 +304,9 @@ class Player:
             with upnp.RENDERER_LOCK:
                 self.track_active.clear()
             try:
-                self._emit("queue_end", played=len(results), reasons=[r.get("end_reason") for r in results])
+                self._emit(
+                    "queue_end", played=len(results), reasons=[r.get("end_reason") for r in results]
+                )
             finally:
                 if tmp:
                     tmp.cleanup()
@@ -292,12 +333,32 @@ class Player:
             if self._cache is None:
                 raise RuntimeError("Kein Arbeitsordner für die Audiokonvertierung")
             report = audio.process_file(
-                track.path, self._cache, self.profile,
-                fmt=self.fmt, bits=self.bits, dither=self.dither, stem=f"{i:03d}_{_safe(track.path.stem)}",
+                track.path,
+                self._cache,
+                self.profile,
+                fmt=self.fmt,
+                bits=self.bits,
+                dither=self.dither,
+                stem=f"{i:03d}_{_safe(track.path.stem)}",
                 classify_errors=True,
             )
             path = Path(report["dst"])
-            self._emit("track_processed", index=i, **{k: report[k] for k in ("src", "preamp_db", "peak_in_dbfs", "peak_out_dbfs", "guard_gain_db", "warnings", "elapsed_s")})
+            self._emit(
+                "track_processed",
+                index=i,
+                **{
+                    k: report[k]
+                    for k in (
+                        "src",
+                        "preamp_db",
+                        "peak_in_dbfs",
+                        "peak_out_dbfs",
+                        "guard_gain_db",
+                        "warnings",
+                        "elapsed_s",
+                    )
+                },
+            )
         try:
             info = audio.probe(path)
         except Exception:  # noqa: BLE001 - z. B. Format, das libsndfile nicht liest; wird dann unveraendert gereicht
@@ -307,12 +368,16 @@ class Player:
         if self.mime_override:
             mime, in_sink = self.mime_override, None
         else:
-            mime, in_sink = upnp.pick_mime(path.suffix, self.sink_mimes, info.format if info else None)
+            mime, in_sink = upnp.pick_mime(
+                path.suffix, self.sink_mimes, info.format if info else None
+            )
         return Prepared(path, mime, in_sink, info, report)
 
     def _remove(self, path: Path) -> None:
-        """Temporaere Datei loeschen. Schlaegt das fehl (unter Windows z. B. durch Virenscanner oder noch
-        offene Verbindung), bleibt die Datei bis zum Aufraeumen am Ende liegen und die Warteschlange laeuft weiter."""
+        """Temporaere Datei loeschen. Schlaegt das fehl (unter Windows z. B. durch Virenscanner
+        oder noch
+        offene Verbindung), bleibt die Datei bis zum Aufraeumen am Ende liegen und die
+        Warteschlange laeuft weiter."""
         try:
             Path(path).unlink(missing_ok=True)
         except OSError as e:
@@ -324,12 +389,16 @@ class Player:
         except (upnp.UpnpError, OSError) as e:
             self._emit("stop_failed", error=str(e))
 
-    def play_stream(self, opener, mime: str, ext: str, title: str, source: str, *, source_done=None) -> dict:
+    def play_stream(
+        self, opener, mime: str, ext: str, title: str, source: str, *, source_done=None
+    ) -> dict:
         """Live-Stream (Radio) ueber den Medienserver abspielen. ``source`` ist bereits maskiert.
 
         Kein Titelende und keine Zeitgrenze: Ende durch stop(), Fehler oder Stopp des Renderers.
-        ``source_done``: optionaler Rueckruf, der True liefert, wenn die Quelle endgueltig beendet und leer ist. Meldet
-        der Renderer danach laenger als ``EOF_GRACE_S`` weiter PLAYING, stoppt der Player ihn (end_reason "source_ended").
+        ``source_done``: optionaler Rueckruf, der True liefert, wenn die Quelle endgueltig beendet
+        und leer ist. Meldet
+        der Renderer danach laenger als ``EOF_GRACE_S`` weiter PLAYING, stoppt der Player ihn
+        (end_reason "source_ended").
         """
         with upnp.RENDERER_LOCK:
             self.track_active.set()
@@ -349,7 +418,9 @@ class Player:
                     self._call("play", self.renderer.play)
                 res.update(self._wait(t_play, None, live=True, source_done=source_done))
             except (upnp.UpnpError, OSError) as e:
-                res.update({"end_reason": "error", "error": str(e), "error_category": classify_error(e)})
+                res.update(
+                    {"end_reason": "error", "error": str(e), "error_category": classify_error(e)}
+                )
                 self._safe_stop()
             except BaseException:
                 self._safe_stop()
@@ -363,7 +434,9 @@ class Player:
             ]
             self.server.unregister_stream(token)
             if res.get("end_reason") == "never_started":
-                res["error_category"] = "renderer_fetched_no_play" if res["requests"] else "renderer_never_fetched"
+                res["error_category"] = (
+                    "renderer_fetched_no_play" if res["requests"] else "renderer_never_fetched"
+                )
             self._emit("stream_end", **res)
             return res
         finally:
@@ -376,7 +449,8 @@ class Player:
         ext = (upnp.ext_for_format(info.format) if info else None) or prep.path.suffix.lower()
         name = f"{i:03d}_{_safe(track.path.stem)}{ext}"
         url, token = self.server.register(prep.path, prep.mime, name=name)
-        try:  # F-01: DIDL, Dateigroesse und Start-Rueckruf duerfen die Registrierung nicht zurueckhalten
+        # F-01: DIDL, Dateigroesse und Start-Rueckruf duerfen die Registrierung nicht zurueckhalten
+        try:
             didl = upnp.build_didl(
                 track.title, url, prep.mime,
                 artist=track.artist,
@@ -408,7 +482,9 @@ class Player:
                 self._call("play", self.renderer.play)
             res.update(self._wait(t_play, duration))
         except (upnp.UpnpError, OSError) as e:
-            res.update({"end_reason": "error", "error": str(e), "error_category": classify_error(e)})
+            res.update(
+                {"end_reason": "error", "error": str(e), "error_category": classify_error(e)}
+            )
             self._safe_stop()
         except BaseException:
             self._safe_stop()
@@ -418,18 +494,24 @@ class Player:
         if t_playing is not None and prev_end is not None:
             res["gap_before_s"] = round(t_playing - prev_end, 3)
         res["requests"] = [
-            {k: r[k] for k in ("client", "method", "range", "status", "bytes_sent")} for r in self.server.requests_for(token)
+            {k: r[k] for k in ("client", "method", "range", "status", "bytes_sent")}
+            for r in self.server.requests_for(token)
         ]
         self.server.unregister(token)
         if res.get("end_reason") == "never_started":
-            # Einordnung aus vorhandenen Daten: hat der Renderer die Datei beim Medienserver ueberhaupt angefragt?
-            res["error_category"] = "renderer_fetched_no_play" if res["requests"] else "renderer_never_fetched"
+            # Einordnung aus vorhandenen Daten: hat der Renderer die Datei beim Medienserver
+            # ueberhaupt angefragt?
+            res["error_category"] = (
+                "renderer_fetched_no_play" if res["requests"] else "renderer_never_fetched"
+            )
         elif res.get("end_reason") == "timeout":
             res["error_category"] = "playback_timeout"
         self._emit("track_end", **{k: v for k, v in res.items() if k != "_t_end"})
         return res
 
-    def _wait(self, t_play: float, duration: float | None, *, live: bool = False, source_done=None) -> dict:
+    def _wait(
+        self, t_play: float, duration: float | None, *, live: bool = False, source_done=None
+    ) -> dict:
         r = self.renderer
         eof_since: float | None = None
         t_playing: float | None = None
@@ -480,8 +562,10 @@ class Player:
                             if paused_since is not None:
                                 paused_total += now - paused_since
                             paused_since = None
-                    # Erst Position, dann Status: Nur wenn der Status danach noch PLAYING ist, war die Position
-                    # gueltig. Umgekehrt liefert ein Renderer, der zwischen den zwei Abfragen stoppt, Position 0
+                    # Erst Position, dann Status: Nur wenn der Status danach noch PLAYING ist, war
+                    # die Position
+                    # gueltig. Umgekehrt liefert ein Renderer, der zwischen den zwei Abfragen
+                    # stoppt, Position 0
                     # und das Titelende wuerde faelschlich als "zu frueh" gemeldet.
                     try:
                         pos = r.position_s()
@@ -513,12 +597,21 @@ class Player:
                 elif now - eof_since >= EOF_GRACE_S:
                     self._safe_stop()
                     return finish("source_ended")
-            elapsed = now - t_play - paused_total - ((now - paused_since) if paused_since is not None else 0.0)
+            elapsed = (
+                now
+                - t_play
+                - paused_total
+                - ((now - paused_since) if paused_since is not None else 0.0)
+            )
             if t_playing is None and elapsed > self.start_timeout_s:
                 self._safe_stop()
                 return finish("never_started")
             if elapsed > max_wall:
                 self._safe_stop()
                 return finish("timeout")
-            near_end = duration is not None and last_pos is not None and last_pos >= duration - self.end_window_s
+            near_end = (
+                duration is not None
+                and last_pos is not None
+                and last_pos >= duration - self.end_window_s
+            )
             time.sleep(self.fast_poll_s if (t_playing is None or near_end) else self.poll_s)

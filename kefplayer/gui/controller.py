@@ -1,9 +1,11 @@
 """Steuerlogik der GUI, ohne GUI-Toolkit (headless testbar).
 
-Die View liest nur Meldungen aus ``Controller.messages`` (``drain()``) und ruft die Befehle auf. Nichts hier
+Die View liest nur Meldungen aus ``Controller.messages`` (``drain()``) und ruft die Befehle auf.
+Nichts hier
 importiert tkinter. Der Kern (Player, DSP, Audio, UPnP, Medienserver) wird unveraendert benutzt.
 
-Threads: Suche, Verbinden, Wiedergabe und Verarbeiten laufen in eigenen Threads. Meldungen gehen ausschliesslich
+Threads: Suche, Verbinden, Wiedergabe und Verarbeiten laufen in eigenen Threads. Meldungen gehen
+ausschliesslich
 ueber die Queue; die View darf nie aus anderen Threads auf ihre Widgets zugreifen.
 """
 
@@ -104,7 +106,9 @@ class Controller:
             return self._state
 
     def _set_state(self, state: str) -> None:
-        with self._lock:  # Zustand und Meldung unter demselben Schloss: Reihenfolge in der Queue = Reihenfolge der Wechsel
+        # Zustand und Meldung unter demselben Schloss: Reihenfolge in der Queue = Reihenfolge der
+        # Wechsel
+        with self._lock:
             if self._state == state:
                 return
             self._state = state
@@ -136,13 +140,17 @@ class Controller:
 
     # ---- Warteschlange -------------------------------------------------------
     def add_paths(self, paths) -> int:
-        """Dateien/Ordner anhaengen. Rueckgabe: Anzahl neu hinzugefuegter Eintraege. Fehler als Meldung 'warning'."""
+        """Dateien/Ordner anhaengen. Rueckgabe: Anzahl neu hinzugefuegter Eintraege. Fehler als
+        Meldung 'warning'.
+        """
         added = 0
         for p in paths:
             p = Path(p)
             if p.is_dir():
-                cand = sorted((f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in AUDIO_EXTS),
-                              key=lambda f: str(f).lower())
+                cand = sorted(
+                    (f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in AUDIO_EXTS),
+                    key=lambda f: str(f).lower(),
+                )
             elif p.is_file():
                 if p.suffix.lower() not in AUDIO_EXTS:
                     self._emit("warning", text=texts.ERR_NOT_AUDIO.format(name=p.name))
@@ -224,9 +232,14 @@ class Controller:
                 "neutral": p.is_neutral(),
                 "preamp": "auto" if p.preamp_db is None else p.preamp_db,
                 "filters": [f.to_dict() for f in p.filters],
-                "channels": {("L" if k == 0 else "R"): {"gain_db": c.gain_db, "delay_ms": c.delay_ms,
-                                                       "filters": [f.to_dict() for f in c.filters]}
-                             for k, c in p.channels.items()},
+                "channels": {
+                    ("L" if k == 0 else "R"): {
+                        "gain_db": c.gain_db,
+                        "delay_ms": c.delay_ms,
+                        "filters": [f.to_dict() for f in c.filters],
+                    }
+                    for k, c in p.channels.items()
+                },
                 "notes": list(self.profile_notes),
                 "warnings": list(self.profile_warnings),
                 "signalpath_hint": texts.SIGNALPATH_HINT,
@@ -267,7 +280,9 @@ class Controller:
                 devices[loc] = r
             except Exception as e:  # noqa: BLE001 - Geraet melden, aber nicht verbinden
                 name = f"{f.get('_from', loc)} (Beschreibung nicht lesbar: {e})"
-            rows.append({"location": loc, "from": f.get("_from"), "name": name, "usable": loc in devices})
+            rows.append(
+                {"location": loc, "from": f.get("_from"), "name": name, "usable": loc in devices}
+            )
         with self._lock:
             self.devices = devices
         self._emit("devices", devices=rows, hint=None if rows else texts.NO_RENDERER_HINT)
@@ -290,7 +305,9 @@ class Controller:
                    manufacturer=r.info.manufacturer, model=r.info.model_name)
 
     def probe(self) -> bool:
-        """Nur lesend: gemeldete Formate und Transportstatus (Eigenangabe des Geraets, kein Wiedergabetest)."""
+        """Nur lesend: gemeldete Formate und Transportstatus (Eigenangabe des Geraets, kein
+        Wiedergabetest).
+        """
         if self.renderer is None:
             self._emit("error", text=texts.ERR_NO_DEVICE)
             return False
@@ -305,7 +322,12 @@ class Controller:
             err = None
         except Exception as e:  # noqa: BLE001
             mimes, err = [], str(e)
-        self._emit("probe", mimes=mimes, error=err, transport_state=r.transport_state() if err is None else None)
+        self._emit(
+            "probe",
+            mimes=mimes,
+            error=err,
+            transport_state=r.transport_state() if err is None else None,
+        )
 
     # ---- Wiedergabe ----------------------------------------------------------------
     def start(self) -> bool:
@@ -330,12 +352,31 @@ class Controller:
         ev = rec.get("event")
         with self._lock:
             if ev == "queue_start":
-                self.now = {"total": len(rec.get("tracks", [])), "index": None, "name": None, "started": None}
+                self.now = {
+                    "total": len(rec.get("tracks", [])),
+                    "index": None,
+                    "name": None,
+                    "started": None,
+                }
             elif ev == "track_start" and self.now is not None:
-                self.now.update(index=rec["index"], name=Path(rec["path"]).name, started=time.monotonic())
+                self.now.update(
+                    index=rec["index"], name=Path(rec["path"]).name, started=time.monotonic()
+                )
             elif ev == "track_end":
-                self.results.append({k: rec.get(k) for k in (
-                    "index", "path", "end_reason", "startup_delay_s", "gap_before_s", "ended_early", "error")})
+                self.results.append(
+                    {
+                        k: rec.get(k)
+                        for k in (
+                            "index",
+                            "path",
+                            "end_reason",
+                            "startup_delay_s",
+                            "gap_before_s",
+                            "ended_early",
+                            "error",
+                        )
+                    }
+                )
         self._emit("player_event", event=rec)
         if ev == "track_end":
             hint = self._hint_for(rec)
@@ -351,7 +392,9 @@ class Controller:
             return texts.REJECTED_HINT
         return None
 
-    def _play_worker(self, paths: list[Path], profile: dsp.Profile, renderer: upnp.Renderer) -> None:
+    def _play_worker(
+        self, paths: list[Path], profile: dsp.Profile, renderer: upnp.Renderer
+    ) -> None:
         s = self.settings
         host_ip = s.host_ip or local_ip_for(renderer.info.host)
         server = MediaServer(bind=s.bind, port=s.port, advertise_host=host_ip)
@@ -362,10 +405,20 @@ class Controller:
             return
         try:
             player = Player(
-                renderer, server, profile,
-                fmt=s.fmt, bits=s.bits, dither=s.dither, cache_dir=s.cache_dir, log=RunLog(s.log_path),
-                on_event=self._on_player_event, poll_s=s.poll_s, serve_original_if_neutral=not s.always_process,
-                plain_protocolinfo=s.plain_protocolinfo, mime_override=s.mime, **s.player_extra,
+                renderer,
+                server,
+                profile,
+                fmt=s.fmt,
+                bits=s.bits,
+                dither=s.dither,
+                cache_dir=s.cache_dir,
+                log=RunLog(s.log_path),
+                on_event=self._on_player_event,
+                poll_s=s.poll_s,
+                serve_original_if_neutral=not s.always_process,
+                plain_protocolinfo=s.plain_protocolinfo,
+                mime_override=s.mime,
+                **s.player_extra,
             )
             with self._lock:
                 self._player = player
@@ -388,7 +441,9 @@ class Controller:
             p.skip()
 
     def toggle_pause(self) -> None:
-        """Sendet nur die Anforderung. Ob der Renderer wirklich pausiert, meldet der Player nicht (siehe Konzept K2)."""
+        """Sendet nur die Anforderung. Ob der Renderer wirklich pausiert, meldet der Player nicht
+        (siehe Konzept K2).
+        """
         with self._lock:
             p = self._player
         if p is not None:
@@ -401,52 +456,93 @@ class Controller:
             self._stop_requested = True
             self._cancel_process = True
             switched = self._state == STATE_PLAYING
-            if switched:  # unter dem Schloss, damit ein gleichzeitig endender Thread 'idle' nicht ueberschreibt
+            # unter dem Schloss, damit ein gleichzeitig endender Thread 'idle' nicht ueberschreibt
+            if switched:
                 self._state = STATE_STOPPING
                 self._emit("state", state=STATE_STOPPING)
         if p is not None:
             p.stop()
 
     # ---- Verarbeiten (process) ------------------------------------------------------
-    def process(self, out_dir: str, *, fmt: str = "flac", bits: int | None = None, dither: bool = True,
-                numbered: bool = False, overwrite: bool = False) -> bool:
+    def process(
+        self,
+        out_dir: str,
+        *,
+        fmt: str = "flac",
+        bits: int | None = None,
+        dither: bool = True,
+        numbered: bool = False,
+        overwrite: bool = False,
+    ) -> bool:
         paths = self.playable()
         if not paths:
             self._emit("error", text=texts.ERR_EMPTY_QUEUE)
             return False
-        # Wie die CLI: Vorabpruefung (doppelte Zielnamen, Quelle == Ziel, vorhandene Dateien), bevor etwas geschrieben wird
-        targets = [audio.output_path(f, out_dir, fmt, f"{n:03d}_{f.stem}" if numbered else None) for n, f in enumerate(paths)]
+        # Wie die CLI: Vorabpruefung (doppelte Zielnamen, Quelle == Ziel, vorhandene Dateien),
+        # bevor etwas geschrieben wird
+        targets = [
+            audio.output_path(f, out_dir, fmt, f"{n:03d}_{f.stem}" if numbered else None)
+            for n, f in enumerate(paths)
+        ]
         problems = audio.process_target_problems(paths, targets, overwrite=overwrite)
         if problems:
-            self._emit("error", text=texts.ERR_PROCESS_TARGETS + "\n" + "\n".join(f"  {p}" for p in problems))
+            self._emit(
+                "error",
+                text=texts.ERR_PROCESS_TARGETS + "\n" + "\n".join(f"  {p}" for p in problems),
+            )
             return False
         if not self._begin(STATE_PROCESSING):
             return False
         with self._lock:
             self._cancel_process = False
             profile = self.profile
-        self._spawn("process", self._process_worker, paths, Path(out_dir), profile, fmt, bits, dither, numbered, overwrite)
+        self._spawn(
+            "process",
+            self._process_worker,
+            paths,
+            Path(out_dir),
+            profile,
+            fmt,
+            bits,
+            dither,
+            numbered,
+            overwrite,
+        )
         return True
 
-    def _process_worker(self, paths, out_dir, profile, fmt, bits, dither, numbered, overwrite=False) -> None:
+    def _process_worker(
+        self, paths, out_dir, profile, fmt, bits, dither, numbered, overwrite=False
+    ) -> None:
         ok = failed = 0
         for n, f in enumerate(paths):
             if self._cancel_process:
                 break
             try:
-                rep = audio.process_file(f, out_dir, profile, fmt=fmt, bits=bits, dither=dither,
-                                         stem=f"{n:03d}_{f.stem}" if numbered else None, overwrite=overwrite)
+                rep = audio.process_file(
+                    f,
+                    out_dir,
+                    profile,
+                    fmt=fmt,
+                    bits=bits,
+                    dither=dither,
+                    stem=f"{n:03d}_{f.stem}" if numbered else None,
+                    overwrite=overwrite,
+                )
             except Exception as e:  # noqa: BLE001 - je Datei melden, weiter mit der naechsten (Konzept G6)
                 failed += 1
                 self._emit("process_item", index=n, src=str(f), ok=False, error=str(e))
                 continue
             ok += 1
             self._emit("process_item", index=n, src=str(f), ok=True, report=rep)
-        self._emit("process_done", ok=ok, failed=failed, total=len(paths), cancelled=self._cancel_process)
+        self._emit(
+            "process_done", ok=ok, failed=failed, total=len(paths), cancelled=self._cancel_process
+        )
 
     # ---- Beenden ------------------------------------------------------------------------
     def shutdown(self, timeout: float = 10.0) -> bool:
-        """Laufende Vorgaenge beenden und auf die Threads warten. Rueckgabe: True, wenn alles beendet ist."""
+        """Laufende Vorgaenge beenden und auf die Threads warten. Rueckgabe: True, wenn alles
+        beendet ist.
+        """
         self.stop()
         deadline = time.monotonic() + timeout
         with self._lock:

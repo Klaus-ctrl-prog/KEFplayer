@@ -1,4 +1,6 @@
-"""Gemeinsame Hilfen fuer die API-Tests (nur neue Datei, die bestehenden Tests bleiben unveraendert)."""
+"""Gemeinsame Hilfen fuer die API-Tests (nur neue Datei, die bestehenden Tests bleiben
+unveraendert).
+"""
 
 import http.client
 import json
@@ -44,20 +46,56 @@ class FakeServer:
 
 def one_track_run(collector, name="01 Test.flac", processed=False, end_reason="ended", **end_kw):
     path = PRIVATE_DIR + "\\" + name
-    start = dict(index=0, path=path, served=path, processed=processed, mime="audio/flac", mime_in_sink=True,
-                 served_format=dict(SERVED))
-    end = dict(start, end_reason=end_reason, startup_delay_s=0.2, wall_s=10.4, last_position_s=9.9,
-               ended_early=False, gap_before_s=None,
-               requests=[{"client": RENDERER_IP, "method": "HEAD", "range": None, "status": 200, "bytes_sent": 0},
-                         {"client": RENDERER_IP, "method": "GET", "range": "bytes=0-", "status": 206, "bytes_sent": 1000}])
+    start = dict(
+        index=0,
+        path=path,
+        served=path,
+        processed=processed,
+        mime="audio/flac",
+        mime_in_sink=True,
+        served_format=dict(SERVED),
+    )
+    end = dict(
+        start,
+        end_reason=end_reason,
+        startup_delay_s=0.2,
+        wall_s=10.4,
+        last_position_s=9.9,
+        ended_early=False,
+        gap_before_s=None,
+        requests=[
+            {
+                "client": RENDERER_IP,
+                "method": "HEAD",
+                "range": None,
+                "status": 200,
+                "bytes_sent": 0,
+            },
+            {
+                "client": RENDERER_IP,
+                "method": "GET",
+                "range": "bytes=0-",
+                "status": 206,
+                "bytes_sent": 1000,
+            },
+        ],
+    )
     end.update(end_kw)
-    feed(collector,
-         ev("queue_start", tracks=[path], profile={"name": "neutral", "preamp_db": "auto", "filters": []},
-            profile_neutral=True, renderer=FRIENDLY, poll_s=0.5),
-         ev("sink", protocol_infos=["http-get:*:audio/flac:*"], mimes=["audio/flac"]),
-         ev("track_start", **start),
-         ev("track_end", **end),
-         ev("queue_end", played=1, reasons=[end_reason]))
+    feed(
+        collector,
+        ev(
+            "queue_start",
+            tracks=[path],
+            profile={"name": "neutral", "preamp_db": "auto", "filters": []},
+            profile_neutral=True,
+            renderer=FRIENDLY,
+            poll_s=0.5,
+        ),
+        ev("sink", protocol_infos=["http-get:*:audio/flac:*"], mimes=["audio/flac"]),
+        ev("track_start", **start),
+        ev("track_end", **end),
+        ev("queue_end", played=1, reasons=[end_reason]),
+    )
     return path
 
 

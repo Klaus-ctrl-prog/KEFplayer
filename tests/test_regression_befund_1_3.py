@@ -19,7 +19,9 @@ def test_befund1_group_collision_is_not_silent():
     supported = [d for d in diagnoses if d["cause_hypotheses"]]
     assert len(supported) == 1
     decisions = R.decide_repairs(diagnoses, findings, None)
-    supported_decision = [d for d in decisions if d["diagnosis_id"] == supported[0]["diagnosis_id"]][0]
+    supported_decision = [
+        d for d in decisions if d["diagnosis_id"] == supported[0]["diagnosis_id"]
+    ][0]
     assert supported_decision["status"] == "deferred"
     assert supported_decision["reason"] == "finding_group_collision"
     assert all(d["repair_executed"] is False for d in decisions)

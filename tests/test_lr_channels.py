@@ -1,11 +1,16 @@
 """Absicherung der vorhandenen, unabhaengigen L/R-Funktionen (Stand 0.2.0): EQ, Pegel, Delay.
 
-Alle Tests beschreiben das aktuelle Verhalten, ohne Produktivcode zu aendern. Die Signale sind synthetisch
-und deterministisch (Impulse, Sinus, Rauschen mit festem Seed, L und R getrennt). Die Sollwerte stehen fest im
-Test (Filtereigenschaften, dB-Definition, Samplezahlen) und werden nicht aus dem getesteten Code abgeleitet.
+Alle Tests beschreiben das aktuelle Verhalten, ohne Produktivcode zu aendern. Die Signale sind
+synthetisch
+und deterministisch (Impulse, Sinus, Rauschen mit festem Seed, L und R getrennt). Die Sollwerte
+stehen fest im
+Test (Filtereigenschaften, dB-Definition, Samplezahlen) und werden nicht aus dem getesteten Code
+abgeleitet.
 
-Gemeinsamer Preamp: Der automatische Preamp senkt bei einem Boost beide Kanaele gleich ab. Tests, die einen
-einzelnen Kanal beurteilen, nutzen deshalb entweder nur Absenkungen (Preamp 0 dB), einen festen Preamp von 0 dB
+Gemeinsamer Preamp: Der automatische Preamp senkt bei einem Boost beide Kanaele gleich ab. Tests,
+die einen
+einzelnen Kanal beurteilen, nutzen deshalb entweder nur Absenkungen (Preamp 0 dB), einen festen
+Preamp von 0 dB
 oder rechnen den Preamp ausdruecklich in den Sollwert ein.
 """
 import numpy as np
@@ -78,7 +83,8 @@ def test_eq_impulse_response_follows_each_channels_own_chain():
     assert info["preamp_db"] == 0.0
     assert mag_db(y[:, 0], 1000) == pytest.approx(-6.0, abs=0.01)
     assert mag_db(y[:, 1], 3000) == pytest.approx(-3.0, abs=0.01)
-    # Die Kette des anderen Kanals wirkt nicht: dort bleibt nur der Auslaeufer des eigenen Filters (unter 0,5 dB).
+    # Die Kette des anderen Kanals wirkt nicht: dort bleibt nur der Auslaeufer des eigenen Filters
+    # (unter 0,5 dB).
     # Vertauschte Ketten gaeben hier -3 dB bzw. -6 dB.
     assert mag_db(y[:, 0], 3000) > -0.5
     assert mag_db(y[:, 1], 1000) > -0.5
@@ -102,7 +108,8 @@ def test_eq_different_filter_types_per_channel():
 
 
 def test_eq_each_channel_uses_its_own_chain_and_common_filters_apply_to_both():
-    # Gemeinsam -2 dB bei 1 kHz, nur L zusaetzlich -4 dB: L = -6 dB, R = -2 dB. Vertauschte Ketten ergaeben andere Werte.
+    # Gemeinsam -2 dB bei 1 kHz, nur L zusaetzlich -4 dB: L = -6 dB, R = -2 dB. Vertauschte Ketten
+    # ergaeben andere Werte.
     x = np.stack([tone(1000.0), tone(1000.0)], axis=1)
     p = Profile(
         filters=[Filter("peq", 1000, -2.0, 2.0)],
@@ -135,7 +142,8 @@ def test_eq_filter_on_the_silent_channel_does_not_touch_the_signal_channel(ch):
 
 
 def test_eq_boost_on_one_channel_is_compensated_by_the_shared_preamp():
-    # +6 dB nur auf L: Auto-Preamp -6 dB fuer beide Kanaele. L netto 0 dB, R netto -6 dB, Abstand bleibt +6 dB.
+    # +6 dB nur auf L: Auto-Preamp -6 dB fuer beide Kanaele. L netto 0 dB, R netto -6 dB, Abstand
+    # bleibt +6 dB.
     p = Profile(channels={0: ChannelSpec(filters=[Filter("peq", 1000, 6.0, 2.0)])})
     y, info = dsp.apply_profile(impulse_pair(), FS, p)
     pre = info["preamp_db"]
@@ -156,7 +164,8 @@ def test_eq_boost_with_manual_preamp_leaves_the_other_channel_bit_identical():
 
 
 def test_eq_channel_filters_reach_the_written_file(tone_factory, tmp_path):
-    # Ueber audio.process_file bis in die Datei, 24 Bit (kein Dither): R bleibt im Rahmen der Quantisierung gleich.
+    # Ueber audio.process_file bis in die Datei, 24 Bit (kein Dither): R bleibt im Rahmen der
+    # Quantisierung gleich.
     src = tone_factory("lr_filter", freq=2000, seconds=1.0, fs=FS, subtype="PCM_24")
     prof = Profile(channels={0: ChannelSpec(filters=[Filter("peq", 2000, -3.0, 2.0)])})
     rep = audio.process_file(src, tmp_path / "o", prof)
@@ -173,7 +182,8 @@ def test_eq_channel_filters_reach_the_written_file(tone_factory, tmp_path):
     [(6.0, -3.0), (12.0, -12.0), (-12.0, 12.0), (0.0, 12.0), (-12.0, 0.0), (-6.0, -6.0)],
 )
 def test_level_output_amplitudes_match_independent_channel_gains(gl, gr):
-    # Fester Preamp 0 dB, damit der Headroom die Sollwerte nicht veraendert. Getrennte Impulse auf L und R.
+    # Fester Preamp 0 dB, damit der Headroom die Sollwerte nicht veraendert. Getrennte Impulse auf
+    # L und R.
     x = np.zeros((400, 2))
     x[100, 0] = 0.1
     x[300, 1] = 0.05
@@ -205,7 +215,8 @@ def test_level_beyond_12_db_is_rejected(g):
 
 
 def test_level_auto_headroom_is_shared_and_keeps_the_balance():
-    # L +6 dB, R -3 dB: Auto-Preamp -6 dB fuer beide. Netto L 0 dB, R -9 dB (je +-0,01 dB durch Rundung des Preamps).
+    # L +6 dB, R -3 dB: Auto-Preamp -6 dB fuer beide. Netto L 0 dB, R -9 dB (je +-0,01 dB durch
+    # Rundung des Preamps).
     x = np.zeros((400, 2))
     x[100, 0] = 0.1
     x[300, 1] = 0.1
@@ -214,12 +225,16 @@ def test_level_auto_headroom_is_shared_and_keeps_the_balance():
     assert -6.01 <= info["preamp_db"] <= -6.0
     assert 20 * np.log10(y[100, 0] / 0.1) == pytest.approx(0.0, abs=0.011)
     assert 20 * np.log10(y[300, 1] / 0.1) == pytest.approx(-9.0, abs=0.011)
-    assert 20 * np.log10(y[100, 0] / y[300, 1]) == pytest.approx(9.0, abs=1e-9)  # Abstand unabhaengig vom Preamp
+    assert 20 * np.log10(y[100, 0] / y[300, 1]) == pytest.approx(
+        9.0, abs=1e-9
+    )  # Abstand unabhaengig vom Preamp
 
 
 def test_level_reaches_the_written_file(tone_factory, tmp_path):
     src = tone_factory("lr_level", freq=1000, seconds=1.0, fs=FS, subtype="PCM_24")
-    prof = Profile(preamp_db=0.0, channels={0: ChannelSpec(gain_db=-6.0), 1: ChannelSpec(gain_db=3.0)})
+    prof = Profile(
+        preamp_db=0.0, channels={0: ChannelSpec(gain_db=-6.0), 1: ChannelSpec(gain_db=3.0)}
+    )
     rep = audio.process_file(src, tmp_path / "o", prof)
     a, _, _ = audio.read_audio(src)
     b, _ = sf.read(rep["dst"], dtype="float64", always_2d=True)
@@ -264,7 +279,12 @@ def test_delay_limits_zero_and_fifty_ms_accepted_outside_rejected():
     assert ChannelSpec(delay_ms=0.0).delay_ms == 0.0
     assert ChannelSpec(delay_ms=50.0).delay_ms == 50.0
     for key in ("L", "R"):
-        assert Profile.from_dict({"channels": {key: {"delay_ms": 50.0}}}).channel_delay_ms(0 if key == "L" else 1) == 50.0
+        assert (
+            Profile.from_dict({"channels": {key: {"delay_ms": 50.0}}}).channel_delay_ms(
+                0 if key == "L" else 1
+            )
+            == 50.0
+        )
     for bad in (-0.01, 50.01):
         with pytest.raises(ValueError, match="delay_ms"):
             ChannelSpec(delay_ms=bad)
