@@ -409,15 +409,36 @@ def _filter_params(rest: str, lineno: int) -> dict[str, float]:
     return params
 
 
+def _rew_header_lines(lines: list[str]) -> int:
+    """Zeilenzahl des Kopfs einer REW-Textdatei (Filter Settings file ... Equaliser, Titel).
+
+    Nur wenn die erste nichtleere Zeile REWs Kennung ist, sonst 0. Der Kopf enthaelt freien Text
+    (Notizen, Messungsname) und darf nicht als Filter gelesen werden.
+    """
+    first = next((i for i, s in enumerate(lines) if s.strip()), None)
+    if first is None or lines[first].strip().lower() != "filter settings file":
+        return 0
+    for i in range(first + 1, len(lines)):
+        if lines[i].strip().lower().startswith("equaliser:"):
+            title = next((j for j in range(i + 1, len(lines)) if lines[j].strip()), None)
+            if title is None or _FILTER_LINE.match(lines[title].strip()):
+                return i + 1
+            return title + 1
+    raise ValueError("REW-Datei ohne Zeile 'Equaliser:', Kopf nicht erkennbar")
+
+
 def parse_apo(text: str, name: str = "apo") -> Profile:
     """Liest Preamp/Filter/Channel/Delay im Equalizer-APO-Textformat (REW-Export eingeschlossen).
 
+    Der Kopf einer REW-Datei wird uebersprungen, leere REW-Filterplaetze (ON None) ebenso.
     Alles andere (Include, Convolution, Copy, ...) fuehrt zu einem Fehler, damit nichts still
     ignoriert wird.
     """
     prof = Profile(name=name)
     scope: tuple[int, ...] | None = None  # None = alle Kanaele
-    for lineno, raw in enumerate(text.splitlines(), 1):
+    lines = text.splitlines()
+    header = _rew_header_lines(lines)
+    for lineno, raw in enumerate(lines[header:], header + 1):
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
@@ -458,7 +479,7 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
             if not m:
                 raise ValueError(f"Zeile {lineno}: Filterzeile nicht lesbar: {raw.strip()!r}")
             state, ftype, rest = m.groups()
-            if state.lower() == "off":
+            if state.lower() == "off" or (ftype.lower() == "none" and not rest.strip()):
                 continue
             if re.search(r"\bbw\b", rest, re.I):
                 raise ValueError(f"Zeile {lineno}: 'BW Oct' nicht unterstuetzt, bitte Q angeben")

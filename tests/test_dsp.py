@@ -282,3 +282,31 @@ def test_validate_warnings_follow_project_rules():
     assert any("gemittelt" in x for x in w)
     ch = Profile(channels={0: ChannelSpec(gain_db=-1.0)})
     assert any("nur auf diesen Signalweg" in x for x in ch.validate())
+
+
+REW_KOPF = (
+    "Filter Settings file\n\nRoom EQ V5.19\nDated: 27.08.2018 18:16:17\n\n"
+    "Notes:Filter 9: ON PK Fc 50 Hz Gain 9 dB Q 1\n\nEqualiser: Generic\nAug 27 16:38:48\n"
+)
+
+
+def test_rew_textdatei_mit_kopf_und_leeren_plaetzen():
+    text = REW_KOPF + (
+        "Filter  1: ON  PK       Fc     119 Hz  Gain  -6.5 dB  Q 5.231\nFilter  2: ON  None   \n"
+    )
+    prof = dsp.parse_apo(text)
+    assert [(f.fc, f.gain_db, f.q) for f in prof.filters] == [(119.0, -6.5, 5.231)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Filter Settings file\nFilter 1: ON PK Fc 100 Hz Gain -3 dB Q 1\n",
+        "Room EQ V5.19\nFilter 1: ON PK Fc 100 Hz Gain -3 dB Q 1\n",
+        REW_KOPF + "Include: x.txt\n",
+        "Filter 1: ON None Fc 100 Hz\n",
+    ],
+)
+def test_rew_kopf_lockert_keine_andere_pruefung(text):
+    with pytest.raises(ValueError):
+        dsp.parse_apo(text)
