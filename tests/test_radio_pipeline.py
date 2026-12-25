@@ -212,3 +212,22 @@ def test_choose_rate_senderrate_rueckfall_override():
     assert choose_rate(24000) == 48000  # HE-AAC-Kernrate: kein Abschneiden der Hoehen
     assert choose_rate(8000) == 48000
     assert choose_rate(44100, 96000) == 96000 and choose_rate(None, 44100) == 44100
+
+
+@pytest.mark.parametrize("wert", [np.nan, np.inf, -np.inf])
+def test_defekter_abtastwert_macht_kanal_nicht_stumm(wert):
+    """Ohne Ersetzung vor dem Filter bleibt NaN im Filterzustand und der Kanal liefert nur 0."""
+    x = np.random.default_rng(7).uniform(-0.3, 0.3, (9000, 2)).astype("<f4")
+    ersatz = x.copy()
+    ersatz[2000, 0] = 0.0
+    x[2000, 0] = wert
+    prof = Profile(filters=[Filter("peq", 100, -3.0, 4.0)])
+    bodies = []
+    for daten in (x, ersatz):
+        pipe = RadioPipeline(FakeDec(f32(daten)), prof, rate=RATE)
+        pipe.start()
+        bodies.append(drain(pipe)[1])
+        pipe.stop()
+        bodies.append(pipe.stats().invalid_samples)
+    assert bodies[0] == bodies[2]
+    assert (bodies[1], bodies[3]) == (1, 0)

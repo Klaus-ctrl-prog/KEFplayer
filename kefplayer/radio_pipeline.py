@@ -153,6 +153,12 @@ class RadioPipeline:
             block = np.frombuffer(data[: n_frames * frame_bytes], dtype="<f4").reshape(
                 n_frames, self.channels
             )
+            # Vor dem Filter ersetzen: Ein einziges NaN/Inf bliebe sonst dauerhaft im Filterzustand
+            # und der Kanal bis zum nächsten Decoder stumm.
+            finite = np.isfinite(block)
+            bad_in = int(block.size - np.count_nonzero(finite))
+            if bad_in:
+                block = np.where(finite, block, 0.0)
             out = self.dsp.process(block.astype(np.float64))
             raw, clipped, bad = pack_s24le(out)
             self.ring.put(raw)
@@ -160,7 +166,7 @@ class RadioPipeline:
                 self.last_data = time.monotonic()
                 self._stats.frames_in += n_frames
                 self._stats.clipped_samples += clipped
-                self._stats.invalid_samples += bad
+                self._stats.invalid_samples += bad_in + bad
             if n_frames * frame_bytes < want:
                 return "eof"
         return "stop"

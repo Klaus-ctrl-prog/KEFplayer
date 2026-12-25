@@ -282,3 +282,76 @@ def test_validate_warnings_follow_project_rules():
     assert any("gemittelt" in x for x in w)
     ch = Profile(channels={0: ChannelSpec(gain_db=-1.0)})
     assert any("nur auf diesen Signalweg" in x for x in ch.validate())
+
+
+REW_KOPF = (
+    "Filter Settings file\n\nRoom EQ V5.19\nDated: 27.08.2018 18:16:17\n\n"
+    "Notes:Filter 9: ON PK Fc 50 Hz Gain 9 dB Q 1\n\nEqualiser: Generic\nAug 27 16:38:48\n"
+)
+
+
+def test_rew_textdatei_mit_kopf_und_leeren_plaetzen():
+    text = REW_KOPF + (
+        "Filter  1: ON  PK       Fc     119 Hz  Gain  -6.5 dB  Q 5.231\nFilter  2: ON  None   \n"
+    )
+    prof = dsp.parse_apo(text)
+    assert [(f.fc, f.gain_db, f.q) for f in prof.filters] == [(119.0, -6.5, 5.231)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Filter Settings file\nFilter 1: ON PK Fc 100 Hz Gain -3 dB Q 1\n",
+        "Room EQ V5.19\nFilter 1: ON PK Fc 100 Hz Gain -3 dB Q 1\n",
+        REW_KOPF + "Include: x.txt\n",
+        "Filter 1: ON None Fc 100 Hz\n",
+    ],
+)
+def test_rew_kopf_lockert_keine_andere_pruefung(text):
+    with pytest.raises(ValueError):
+        dsp.parse_apo(text)
+
+
+REW_OHNE_TITEL = REW_KOPF.replace("Aug 27 16:38:48\n", "")
+FILTERZEILE = "Filter 1: ON PK Fc 100 Hz Gain -3 dB Q 1\n"
+
+
+@pytest.mark.parametrize(
+    "zeile",
+    [
+        "Include: x.txt",
+        "Convolution: x.wav",
+        "Copy: L=R",
+        "Filter 2: ON",
+        "Filter 2 ON PK",
+        "foo : 1",
+    ],
+)
+def test_rew_ohne_titel_verschluckt_keine_unbekannte_zeile(zeile):
+    with pytest.raises(ValueError):
+        dsp.parse_apo(REW_OHNE_TITEL + zeile + "\n" + FILTERZEILE)
+
+
+def test_rew_ohne_titel_behaelt_erste_anweisung():
+    links = dsp.parse_apo(REW_OHNE_TITEL + "Channel: L\n" + FILTERZEILE)
+    assert not links.filters and len(links.channels[0].filters) == 1 and 1 not in links.channels
+    assert dsp.parse_apo(REW_OHNE_TITEL + "Preamp: -6 dB\n" + FILTERZEILE).preamp_db == -6.0
+    versatz = dsp.parse_apo(REW_OHNE_TITEL + "Delay: 2 ms\n" + FILTERZEILE)
+    assert versatz.channels[0].delay_ms == versatz.channels[1].delay_ms == 2.0
+    assert len(dsp.parse_apo(REW_OHNE_TITEL + FILTERZEILE).filters) == 1
+
+
+@pytest.mark.parametrize("titel", ["Filterkurve links", "Filtermessung Sofa", "Aug 27 16:38:48"])
+def test_rew_titel_mit_filter_am_wortanfang_bleibt_titel(titel):
+    assert len(dsp.parse_apo(REW_OHNE_TITEL + titel + "\n" + FILTERZEILE).filters) == 1
+
+
+@pytest.mark.parametrize("nummer", ["Filter2:", "Filter:", "Filter 2 :"])
+def test_rew_ohne_titel_liest_filterzeile_in_jeder_schreibweise(nummer):
+    text = REW_OHNE_TITEL + nummer + " ON PK Fc 50 Hz Gain -2 dB Q 2\n" + FILTERZEILE
+    assert [f.fc for f in dsp.parse_apo(text).filters] == [50.0, 100.0]
+
+
+def test_rew_messung_die_wie_anweisung_heisst_wird_gemeldet():
+    with pytest.raises(ValueError):
+        dsp.parse_apo(REW_OHNE_TITEL + "Messung: Links\n" + FILTERZEILE)
