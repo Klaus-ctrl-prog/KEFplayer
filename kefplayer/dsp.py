@@ -409,6 +409,9 @@ def _filter_params(rest: str, lineno: int) -> dict[str, float]:
     return params
 
 
+_DIRECTIVE_LINE = re.compile(r"^(?:#|filter|[a-z_]+\s*\d*\s*:)", re.I)
+
+
 def _rew_header_lines(lines: list[str]) -> int:
     """Zeilenzahl des Kopfs einer REW-Textdatei (Filter Settings file ... Equaliser, Titel).
 
@@ -421,7 +424,8 @@ def _rew_header_lines(lines: list[str]) -> int:
     for i in range(first + 1, len(lines)):
         if lines[i].strip().lower().startswith("equaliser:"):
             title = next((j for j in range(i + 1, len(lines)) if lines[j].strip()), None)
-            if title is None or _FILTER_LINE.match(lines[title].strip()):
+            # Was wie eine Anweisung aussieht, ist kein Titel, sonst ginge "Channel: L" verloren
+            if title is None or _DIRECTIVE_LINE.match(lines[title].strip()):
                 return i + 1
             return title + 1
     raise ValueError("REW-Datei ohne Zeile 'Equaliser:', Kopf nicht erkennbar")

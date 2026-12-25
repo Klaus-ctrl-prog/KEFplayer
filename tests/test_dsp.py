@@ -310,3 +310,32 @@ def test_rew_textdatei_mit_kopf_und_leeren_plaetzen():
 def test_rew_kopf_lockert_keine_andere_pruefung(text):
     with pytest.raises(ValueError):
         dsp.parse_apo(text)
+
+
+REW_OHNE_TITEL = REW_KOPF.replace("Aug 27 16:38:48\n", "")
+FILTERZEILE = "Filter 1: ON PK Fc 100 Hz Gain -3 dB Q 1\n"
+
+
+@pytest.mark.parametrize(
+    "zeile",
+    [
+        "Include: x.txt",
+        "Convolution: x.wav",
+        "Copy: L=R",
+        "Filter 2: ON",
+        "Filter 2 ON PK",
+        "foo : 1",
+    ],
+)
+def test_rew_ohne_titel_verschluckt_keine_unbekannte_zeile(zeile):
+    with pytest.raises(ValueError):
+        dsp.parse_apo(REW_OHNE_TITEL + zeile + "\n" + FILTERZEILE)
+
+
+def test_rew_ohne_titel_behaelt_erste_anweisung():
+    links = dsp.parse_apo(REW_OHNE_TITEL + "Channel: L\n" + FILTERZEILE)
+    assert not links.filters and len(links.channels[0].filters) == 1 and 1 not in links.channels
+    assert dsp.parse_apo(REW_OHNE_TITEL + "Preamp: -6 dB\n" + FILTERZEILE).preamp_db == -6.0
+    versatz = dsp.parse_apo(REW_OHNE_TITEL + "Delay: 2 ms\n" + FILTERZEILE)
+    assert versatz.channels[0].delay_ms == versatz.channels[1].delay_ms == 2.0
+    assert len(dsp.parse_apo(REW_OHNE_TITEL + FILTERZEILE).filters) == 1
