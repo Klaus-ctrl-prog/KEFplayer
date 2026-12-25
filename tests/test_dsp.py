@@ -339,3 +339,19 @@ def test_rew_ohne_titel_behaelt_erste_anweisung():
     versatz = dsp.parse_apo(REW_OHNE_TITEL + "Delay: 2 ms\n" + FILTERZEILE)
     assert versatz.channels[0].delay_ms == versatz.channels[1].delay_ms == 2.0
     assert len(dsp.parse_apo(REW_OHNE_TITEL + FILTERZEILE).filters) == 1
+
+
+@pytest.mark.parametrize("titel", ["Filterkurve links", "Filtermessung Sofa", "Aug 27 16:38:48"])
+def test_rew_titel_mit_filter_am_wortanfang_bleibt_titel(titel):
+    assert len(dsp.parse_apo(REW_OHNE_TITEL + titel + "\n" + FILTERZEILE).filters) == 1
+
+
+@pytest.mark.parametrize("nummer", ["Filter2:", "Filter:", "Filter 2 :"])
+def test_rew_ohne_titel_liest_filterzeile_in_jeder_schreibweise(nummer):
+    text = REW_OHNE_TITEL + nummer + " ON PK Fc 50 Hz Gain -2 dB Q 2\n" + FILTERZEILE
+    assert [f.fc for f in dsp.parse_apo(text).filters] == [50.0, 100.0]
+
+
+def test_rew_messung_die_wie_anweisung_heisst_wird_gemeldet():
+    with pytest.raises(ValueError):
+        dsp.parse_apo(REW_OHNE_TITEL + "Messung: Links\n" + FILTERZEILE)

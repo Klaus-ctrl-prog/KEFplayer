@@ -409,14 +409,16 @@ def _filter_params(rest: str, lineno: int) -> dict[str, float]:
     return params
 
 
-_DIRECTIVE_LINE = re.compile(r"^(?:#|filter|[a-z_]+\s*\d*\s*:)", re.I)
+_DIRECTIVE_LINE = re.compile(r"^(?:#|filter(?=[\s\d:]|$)|[a-z_]+\s*\d*\s*:)", re.I)
 
 
 def _rew_header_lines(lines: list[str]) -> int:
     """Zeilenzahl des Kopfs einer REW-Textdatei (Filter Settings file ... Equaliser, Titel).
 
     Nur wenn die erste nichtleere Zeile REWs Kennung ist, sonst 0. Der Kopf enthaelt freien Text
-    (Notizen, Messungsname) und darf nicht als Filter gelesen werden.
+    (Notizen, Messungsname) und darf nicht als Filter gelesen werden. Sieht die Zeile nach
+    "Equaliser:" wie eine Anweisung aus (Wort mit Doppelpunkt, "Filter 2 ..."), gilt sie als
+    Anweisung, auch wenn eine Messung so heisst. Dann folgt ein Fehler statt stillem Verlust.
     """
     first = next((i for i, s in enumerate(lines) if s.strip()), None)
     if first is None or lines[first].strip().lower() != "filter settings file":
