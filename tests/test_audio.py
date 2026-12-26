@@ -271,6 +271,45 @@ def test_f07_process_file_ohne_overwrite_laesst_vorhandene_datei(tone_factory, t
     assert (out / f"{src.stem}.flac").read_bytes() == b"ALT"
 
 
+@pytest.mark.parametrize("classify", [False, True])
+def test_no_overwrite_if_target_appears_at_publication(
+    tone_factory, tmp_path, monkeypatch, classify
+):
+    src = tone_factory("late", seconds=0.02)
+    original = src.read_bytes()
+    folder = tmp_path / "out"
+    dst = folder / "late.flac"
+    other = b"concurrent file"
+
+    def race(publish):
+        def wrapper(temp, target):
+            assert Path(target) == dst
+            with dst.open("xb") as other_file:
+                other_file.write(other)
+            return publish(temp, target)
+        return wrapper
+
+    for name in ("replace", "rename", "link"):
+        monkeypatch.setattr(audio.os, name, race(getattr(audio.os, name)))
+    error = audio.AudioProcessError if classify else FileExistsError
+    with pytest.raises(error) as exc:
+        audio.process_file(src, folder, Profile(), overwrite=False, classify_errors=classify)
+    if classify:
+        assert exc.value.category == "cache_io"
+    assert src.read_bytes() == original
+    assert dst.read_bytes() == other
+    assert list(folder.iterdir()) == [dst]
+
+
+def test_no_overwrite_publishes_complete_file_without_temp_name(tone_factory, tmp_path):
+    src = tone_factory("fresh", seconds=0.02)
+    folder = tmp_path / "out"
+    report = audio.process_file(src, folder, Profile(), overwrite=False)
+    dst = Path(report["dst"])
+    assert list(folder.iterdir()) == [dst]
+    assert np.array_equal(sf.read(src)[0], sf.read(dst)[0])
+
+
 def test_f07_schreibfehler_hinterlaesst_keine_halbe_datei(tone_factory, tmp_path, monkeypatch):
     src = tone_factory("e", seconds=0.2)
     out = tmp_path / "out"
