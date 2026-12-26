@@ -6,6 +6,9 @@
 
 ### Behoben
 
+- Bei getrennten Kanaleinstellungen wird Mono vor der Verarbeitung auf beide Seiten verteilt. Das gilt für Dateien, Wiedergabe und erkannte Monosender mit EQ.
+- Gekennzeichnete Spatial-Profile mit fehlenden Kanälen oder falschen Filterzahlen werden abgewiesen.
+
 - Der Zeitgeber für HTTP-Antworten verwendet einen eigenen Socket-Handle. Die Gesamtfrist bleibt auch dann wirksam, wenn der Leser seine Verbindung gleichzeitig schließt.
 
 ### Hinzugefügt

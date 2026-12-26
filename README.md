@@ -12,6 +12,19 @@ Im Bass prägt der Raum den Klang oft stärker als Lautsprecher oder Quelle: Rau
 
 Ein Klanggewinn durch KEFplayer ist noch **nicht nachgewiesen** (siehe „Stand der Prüfung“).
 
+## Mono und getrennte Einstellungen
+
+Hat ein Profil für links oder rechts einen Filter, Pegelversatz oder Delay,
+kopiert KEFplayer Mono vor der Bearbeitung auf beide Seiten. Jede Seite
+bekommt ihre eigene Kette. Die automatische Vorabsenkung richtet sich nach
+der lauteren Seite. Im Protokoll steht der Wechsel zu Stereo. Bei reinen
+gemeinsamen Einstellungen bleibt Mono erhalten. Für Radio mit EQ muss
+die Qualitätsprüfung den Sender als Mono erkennen.
+
+Bei gekennzeichneten Spatial-Profilen prüft der Import die Kanalblöcke
+und die Zahl aktiver Filter. Ältere APO-Profile bleiben lesbar. Eine
+einseitige Belegung ohne Kennung löst einen Hinweis aus.
+
 ## Dateiformate
 
 - **Eingelesen:** FLAC, WAV, AIFF (`.aif`, `.aiff`), Ogg, MP3 (Dekodierung über libsndfile).

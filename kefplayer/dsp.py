@@ -222,6 +222,14 @@ class Profile:
         return self.auto_preamp_db(n_channels, fs)
 
     # ---- Hinweise nach Projektregeln ------------------------------------
+    def output_channels(self, inputs: int) -> int:
+        """Erst Mono auf beide Signalwege legen, dann Pegel, Filter und Delay anwenden."""
+        if inputs == 1 and any(
+            ch in (0, 1) and not spec.is_neutral() for ch, spec in self.channels.items()
+        ):
+            return 2
+        return inputs
+
     def validate(self) -> list[str]:
         """Hinweise zu den EQ-Regeln des Projekts. Keine Blockade, nur Warnungen."""
         out: list[str] = []
@@ -433,6 +441,50 @@ def _rew_header_lines(lines: list[str]) -> int:
     raise ValueError("REW-Datei ohne Zeile 'Equaliser:', Kopf nicht erkennbar")
 
 
+_SPATIAL_HEADER = re.compile(
+    r"# Spatial-Analyzer APO v1 channels=(LR|L|R) L=(0|[1-9][0-9]*) R=(0|[1-9][0-9]*)"
+)
+
+
+def _spatial_channels(lines: list[str]) -> bool:
+    """Check marked exports before normal APO parsing discards comments and OFF lines."""
+    candidates = [
+        line.strip()
+        for line in lines
+        if "#" in line
+        and re.search(r"Spatial-Analyzer\s+APO|APO\s+v\S*\s+channels=", line, re.I)
+    ]
+    if not candidates:
+        return False
+    if len(candidates) != 1 or not (match := _SPATIAL_HEADER.fullmatch(candidates[0])):
+        raise ValueError("Spatial-APO: Kanalangabe beschädigt oder mehrfach vorhanden")
+    expected, left, right = match.groups()
+    seen = ""
+    counts = {"L": 0, "R": 0}
+    preamp = False
+    for raw in lines:
+        line = raw.partition("#")[0].strip()
+        if not line:
+            continue
+        if not preamp and line.startswith("Preamp:"):
+            preamp = True
+        elif preamp and line in ("Channel: L", "Channel: R"):
+            seen += line[-1]
+            if not expected.startswith(seen):
+                raise ValueError("Spatial-APO: unerwarteter Kanal oder falsche Reihenfolge")
+        elif seen and line.startswith(f"Filter {counts[seen[-1]] + 1}: ON PK "):
+            counts[seen[-1]] += 1
+        else:
+            raise ValueError("Spatial-APO: unerwartete Anweisung oder fehlender Kanal")
+    active = "".join(ch for ch, count in counts.items() if count)
+    if seen != expected or active != expected or (str(counts["L"]), str(counts["R"])) != (
+        left,
+        right,
+    ):
+        raise ValueError("Spatial-APO: Kanäle oder Filterzahlen stimmen nicht mit dem Kopf überein")
+    return True
+
+
 def parse_apo(text: str, name: str = "apo") -> Profile:
     """Liest Preamp/Filter/Channel/Delay im Equalizer-APO-Textformat (REW-Export eingeschlossen).
 
@@ -443,6 +495,7 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
     prof = Profile(name=name)
     scope: tuple[int, ...] | None = None  # None = alle Kanaele
     lines = text.splitlines()
+    marked = _spatial_channels(lines)
     header = _rew_header_lines(lines)
     for lineno, raw in enumerate(lines[header:], header + 1):
         line = raw.split("#", 1)[0].strip()
@@ -536,10 +589,19 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
                     prof.channels.setdefault(idx, ChannelSpec()).filters.append(f)
         else:
             raise ValueError(f"Zeile {lineno}: nicht unterstuetzt: {raw.strip()!r}")
+    if not marked and len(prof.channels) == 1:
+        side = "LR"[next(iter(prof.channels))]
+        prof.notes.append(
+            f"APO ohne Kanalangabe im Kopf: nur Kanal {side} separat belegt. "
+            "Bitte prüfen, ob der andere Kanal fehlt."
+        )
     return prof
 
 
 # ---- Anwenden -----------------------------------------------------------------
+
+
+MONO_NOTICE = "Mono vor dem Filtern auf L und R kopiert. Ausgabe in Stereo."
 
 
 def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float | None = None):
@@ -550,13 +612,16 @@ def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float 
     """
     if data.ndim != 2:
         raise ValueError("data muss die Form (frames, channels) haben")
-    n, nch = data.shape
+    n, inputs = data.shape
+    nch = profile.output_channels(inputs)
+    if nch != inputs:
+        data = np.broadcast_to(data, (n, nch))
     info: dict[str, Any] = {
         "preamp_db": 0.0,
         "peak_in": float(np.max(np.abs(data))) if data.size else 0.0,
         "guard_gain_db": 0.0,
         "delay_samples": [0] * nch,
-        "warnings": [],
+        "warnings": [MONO_NOTICE] if nch != inputs else [],
     }
     if profile.is_neutral():
         info["peak_out"] = info["peak_in"]
