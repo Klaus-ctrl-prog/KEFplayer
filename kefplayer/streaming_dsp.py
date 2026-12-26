@@ -16,7 +16,7 @@ from __future__ import annotations
 import numpy as np
 from scipy import signal
 
-from .dsp import MONO_NOTICE, Profile, db_to_lin
+from .dsp import Profile, db_to_lin
 
 
 class StreamingProfile:
@@ -27,14 +27,10 @@ class StreamingProfile:
             raise ValueError("fs muss > 0 sein")
         self.profile = profile
         self.fs = float(fs)
-        self.input_channels = int(n_channels)
-        n_channels = profile.output_channels(self.input_channels)
-        self.n_channels = n_channels
+        self.n_channels = int(n_channels)
         self.neutral = profile.is_neutral()
         self.preamp_db = 0.0 if self.neutral else profile.resolve_preamp_db(n_channels, fs)
         self.warnings: list[str] = []
-        if self.input_channels != n_channels:
-            self.warnings.append(MONO_NOTICE)
         if not self.neutral and profile.preamp_db is not None:
             needed = profile.auto_preamp_db(n_channels, fs)
             if self.preamp_db > needed + 1e-9:
@@ -76,11 +72,9 @@ class StreamingProfile:
             self._delay[ch][:] = 0.0
 
     def process(self, block: np.ndarray) -> np.ndarray:
-        """Den Eingabeblock unverändert lassen und n_channels Ausgabekanäle zurückgeben."""
-        if block.ndim != 2 or block.shape[1] != self.input_channels:
-            raise ValueError(f"block muss die Form (frames, {self.input_channels}) haben")
-        if self.input_channels != self.n_channels:
-            block = np.broadcast_to(block, (len(block), self.n_channels))
+        """block: (frames, channels) -> gleiche Form, float64. Eingabe wird nicht veraendert."""
+        if block.ndim != 2 or block.shape[1] != self.n_channels:
+            raise ValueError(f"block muss die Form (frames, {self.n_channels}) haben")
         if self.neutral:
             return block.astype(np.float64, copy=True)
         n = block.shape[0]

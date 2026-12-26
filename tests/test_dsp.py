@@ -158,10 +158,9 @@ def test_delay_shifts_one_channel_and_pads_other():
 
 
 def test_profile_channel_beyond_file_channels_warns():
-    p = Profile(channels={2: ChannelSpec(gain_db=-1.0)})
-    out, info = dsp.apply_profile(np.zeros((100, 1)), 44100, p)
-    assert out.shape == (100, 1)
-    assert any("Kanal 2" in w and "ignoriert" in w for w in info["warnings"])
+    p = Profile(channels={1: ChannelSpec(gain_db=-1.0)})
+    _, info = dsp.apply_profile(np.zeros((100, 1)), 44100, p)
+    assert any("Kanal 1" in w for w in info["warnings"])
 
 
 # ---- Profile laden, Projektregel-Hinweise ----

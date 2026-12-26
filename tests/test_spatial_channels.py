@@ -83,7 +83,7 @@ def test_mono_delay_gain_and_headroom(fs):
     })
     x = np.zeros((fs, 1))
     x[400] = 0.875
-    out, info = dsp.apply_profile(x, fs, p)
+    out, info = dsp.apply_source(x, fs, p)
     assert out.shape == (fs + round(.003 * fs), 2)
     pre = p.auto_preamp_db(2, fs)
     assert info["preamp_db"] == pre <= -5
@@ -98,6 +98,6 @@ def test_mono_delay_gain_and_headroom(fs):
 def test_unused_channel_definition_keeps_mono():
     p = dsp.Profile(channels={1: dsp.ChannelSpec()})
     x = np.arange(50, dtype=float)[:, None] / 50
-    out, info = dsp.apply_profile(x, 48000, p)
+    out, info = dsp.apply_source(x, 48000, p)
     np.testing.assert_array_equal(x, out)
     assert not info["warnings"]

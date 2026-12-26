@@ -17,7 +17,7 @@ from typing import Protocol
 
 import numpy as np
 
-from .dsp import Profile
+from .dsp import MONO_NOTICE, Profile
 from .ringbuffer import ByteRing
 from .streaming_dsp import StreamingProfile
 from .wavstream import pack_s24le, wav_header_24
@@ -89,12 +89,14 @@ class RadioPipeline:
         self.rate = rate
         self.input_channels = channels
         self.block_frames = block_frames
-        self.dsp = StreamingProfile(profile, rate, channels)
-        self.channels = self.dsp.n_channels
+        self.channels = profile.output_channels(channels)
+        self.dsp = StreamingProfile(profile, rate, self.channels)
         self.ring = ByteRing(
             max(1, int(buffer_seconds * rate * self.channels * 3)), frame_bytes=self.channels * 3
         )  # F-03: ganze PCM-Frames
         self._stats = PipelineStats(warnings=list(self.dsp.warnings))
+        if self.channels != self.input_channels:
+            self._stats.warnings.append(MONO_NOTICE)
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -160,6 +162,8 @@ class RadioPipeline:
             bad_in = int(block.size - np.count_nonzero(finite))
             if bad_in:
                 block = np.where(finite, block, 0.0)
+            if self.channels != self.input_channels:
+                block = np.broadcast_to(block, (n_frames, self.channels))
             out = self.dsp.process(block.astype(np.float64))
             raw, clipped, bad = pack_s24le(out)
             self.ring.put(raw)

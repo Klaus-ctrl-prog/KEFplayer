@@ -604,6 +604,18 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
 MONO_NOTICE = "Mono vor dem Filtern auf L und R kopiert. Ausgabe in Stereo."
 
 
+def apply_source(data: np.ndarray, fs: float, profile: Profile, ceiling: float | None = None):
+    """Dateiquelle passend zum Profil aufteilen. apply_profile behält die Kanalzahl bei."""
+    if data.ndim != 2:
+        raise ValueError("data muss die Form (frames, channels) haben")
+    channels = profile.output_channels(data.shape[1])
+    prepared = np.broadcast_to(data, (len(data), channels)) if channels != data.shape[1] else data
+    out, info = apply_profile(prepared, fs, profile, ceiling=ceiling)
+    if channels != data.shape[1]:
+        info["warnings"].append(MONO_NOTICE)
+    return out, info
+
+
 def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float | None = None):
     """Wendet das Profil auf data (frames, channels) an. Rueckgabe: (out, info).
 
@@ -612,16 +624,13 @@ def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float 
     """
     if data.ndim != 2:
         raise ValueError("data muss die Form (frames, channels) haben")
-    n, inputs = data.shape
-    nch = profile.output_channels(inputs)
-    if nch != inputs:
-        data = np.broadcast_to(data, (n, nch))
+    n, nch = data.shape
     info: dict[str, Any] = {
         "preamp_db": 0.0,
         "peak_in": float(np.max(np.abs(data))) if data.size else 0.0,
         "guard_gain_db": 0.0,
         "delay_samples": [0] * nch,
-        "warnings": [MONO_NOTICE] if nch != inputs else [],
+        "warnings": [],
     }
     if profile.is_neutral():
         info["peak_out"] = info["peak_in"]

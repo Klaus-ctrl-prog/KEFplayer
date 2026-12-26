@@ -19,7 +19,9 @@ kopiert KEFplayer Mono vor der Bearbeitung auf beide Seiten. Jede Seite
 bekommt ihre eigene Kette. Die automatische Vorabsenkung richtet sich nach
 der lauteren Seite. Im Protokoll steht der Wechsel zu Stereo. Bei reinen
 gemeinsamen Einstellungen bleibt Mono erhalten. Für Radio mit EQ muss
-die Qualitätsprüfung den Sender als Mono erkennen.
+die Qualitätsprüfung den Sender als Mono erkennen. Die direkten Python-Aufrufe
+`apply_profile` und `StreamingProfile` verarbeiten wie bisher genau die
+übergebenen Kanäle. Für Audiodateien übernimmt `apply_source` die Aufteilung.
 
 Bei gekennzeichneten Spatial-Profilen prüft der Import die Kanalblöcke
 und die Zahl aktiver Filter. Ältere APO-Profile bleiben lesbar. Eine
