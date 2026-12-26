@@ -4,6 +4,10 @@
 
 Änderungen gegenüber 0.3.0 (Tag `v0.3.0`, Commit `f2d880c`). Stand: `main` am 17.11.2026. Es gibt noch **keinen** Tag und kein Release 0.4.0.
 
+### Behoben
+
+- Der Zeitgeber für HTTP-Antworten verwendet einen eigenen Socket-Handle. Die Gesamtfrist bleibt auch dann wirksam, wenn der Leser seine Verbindung gleichzeitig schließt.
+
 ### Hinzugefügt
 
 - **Health-Hysterese**: `--health-fail-threshold N` (Standard 2, 1 = altes Verhalten). Ein einzelner fehlgeschlagener Probe kippt einen gesunden Zustand nicht mehr in den Fehlerstatus und löst keine Diagnose-/Reparaturentscheidung aus; echte Ausfälle werden um höchstens (N−1) Intervalle später gemeldet (Arbeitswert).
