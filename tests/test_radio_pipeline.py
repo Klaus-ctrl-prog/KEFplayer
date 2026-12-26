@@ -55,6 +55,27 @@ def drain(pipe, limit=10_000_000):
     return hdr, bytes(body)
 
 
+def test_mono_stream_has_stereo_header_and_both_chains():
+    x = np.zeros((6800, 1), dtype="<f4")
+    x[101] = .75
+    prof = Profile(channels={
+        0: dsp.ChannelSpec(gain_db=-1.0, delay_ms=1.0),
+        1: dsp.ChannelSpec(gain_db=3.0, delay_ms=2.0),
+    })
+    pipe = RadioPipeline(FakeDec(f32(x), chunk=173), prof, rate=RATE, channels=1, block_frames=41)
+    pipe.start()
+    hdr, body = drain(pipe)
+    pipe.stop()
+    assert int.from_bytes(hdr[22:24], "little") == 2
+    ref = np.zeros((len(x), 2))
+    pre = prof.auto_preamp_db(2, RATE)
+    ref[149, 0] = .75 * 10 ** ((pre - 1) / 20)
+    ref[197, 1] = .75 * 10 ** ((pre + 3) / 20)
+    assert body == pack_s24le(ref)[0]
+    assert pipe.stats().clipped_samples == 0 and pipe.stats().frames_in == len(x)
+    assert any("Mono" in w for w in pipe.stats().warnings)
+
+
 def test_neutral_ende_zu_ende_mit_kopf_und_stats():
     x = np.random.default_rng(5).uniform(-0.8, 0.8, (5000, 2)).astype("<f4")
     pipe = RadioPipeline(FakeDec(f32(x)), Profile(), rate=RATE)

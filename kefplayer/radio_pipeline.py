@@ -17,7 +17,7 @@ from typing import Protocol
 
 import numpy as np
 
-from .dsp import Profile
+from .dsp import MONO_NOTICE, Profile
 from .ringbuffer import ByteRing
 from .streaming_dsp import StreamingProfile
 from .wavstream import pack_s24le, wav_header_24
@@ -87,17 +87,20 @@ class RadioPipeline:
         if decoder is not None:
             self._attach.set()
         self.rate = rate
-        self.channels = channels
+        self.input_channels = channels
         self.block_frames = block_frames
-        self.dsp = StreamingProfile(profile, rate, channels)
+        self.channels = profile.output_channels(channels)
+        self.dsp = StreamingProfile(profile, rate, self.channels)
         self.ring = ByteRing(
-            max(1, int(buffer_seconds * rate * channels * 3)), frame_bytes=channels * 3
+            max(1, int(buffer_seconds * rate * self.channels * 3)), frame_bytes=self.channels * 3
         )  # F-03: ganze PCM-Frames
         self._stats = PipelineStats(warnings=list(self.dsp.warnings))
+        if self.channels != self.input_channels:
+            self._stats.warnings.append(MONO_NOTICE)
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
-        self._header = wav_header_24(rate, channels)
+        self._header = wav_header_24(rate, self.channels)
 
     # ---- Betrieb ----
     def start(self) -> None:
@@ -136,7 +139,7 @@ class RadioPipeline:
 
     def _pump(self, dec) -> str:
         """Liest, bis der Decoder endet. Rueckgabe: 'eof' | 'stop'."""
-        frame_bytes = 4 * self.channels
+        frame_bytes = 4 * self.input_channels
         want = self.block_frames * frame_bytes
         while not self._stop.is_set():
             data = dec.read(want)
@@ -151,7 +154,7 @@ class RadioPipeline:
             if n_frames == 0:
                 return "eof"
             block = np.frombuffer(data[: n_frames * frame_bytes], dtype="<f4").reshape(
-                n_frames, self.channels
+                n_frames, self.input_channels
             )
             # Vor dem Filter ersetzen: Ein einziges NaN/Inf bliebe sonst dauerhaft im Filterzustand
             # und der Kanal bis zum nächsten Decoder stumm.
@@ -159,6 +162,8 @@ class RadioPipeline:
             bad_in = int(block.size - np.count_nonzero(finite))
             if bad_in:
                 block = np.where(finite, block, 0.0)
+            if self.channels != self.input_channels:
+                block = np.broadcast_to(block, (n_frames, self.channels))
             out = self.dsp.process(block.astype(np.float64))
             raw, clipped, bad = pack_s24le(out)
             self.ring.put(raw)
