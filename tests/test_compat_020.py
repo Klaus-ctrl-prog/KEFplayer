@@ -49,6 +49,18 @@ from kefplayer import audio, dsp
 from kefplayer.dsp import Profile
 
 EXPECTED = json.loads(cc.EXPECTED.read_text(encoding="utf-8"))
+
+
+def device_labels(messages):
+    """Retain the archived 0.2.0 wording. Only the four device labels have changed."""
+    return [
+        s.replace("das die KEF erhält", "das der Lautsprecher erhält")
+        .replace("Subwoofer-Signal der KEF", "Subwoofer-Signal des Geräts")
+        .replace("Subwoofer oder KEF vermeiden", "Subwoofer oder Lautsprecher vermeiden")
+        .replace("andere KEF-Quellen", "andere Quellen")
+        for s in messages
+    ]
+
 PROFILES = cc.profile_paths()
 NAMES = sorted(PROFILES)
 CASES = sorted(cc.APPLY_CASES)
@@ -134,11 +146,11 @@ def test_to_dict_roundtrip_is_stable(name):
 
 
 @pytest.mark.parametrize("name", NAMES, ids=pid)
-def test_neutrality_import_notes_and_hints_are_identical_to_020(name):
+def test_neutrality_import_notes_and_hints_match_020_with_generic_labels(name):
     snap, exp = current(name), EXPECTED["profiles"][name]
     assert snap["is_neutral"] == exp["is_neutral"]
     assert snap["notes"] == exp["notes"]
-    assert snap["validate"] == exp["validate"]
+    assert snap["validate"] == device_labels(exp["validate"])
 
 
 @pytest.mark.parametrize("name", NAMES, ids=pid)
@@ -259,7 +271,7 @@ def test_process_file_24bit_matches_020(name, tmp_path):
     out, ofs = sf.read(rep["dst"], dtype="float64", always_2d=True)
     assert ofs == fs and list(out.shape) == ex["shape"]
     assert rep["preamp_db"] == ex["preamp_db"] and rep["delay_samples"] == ex["delay_samples"]
-    expected_warnings = exp["validate"] + ex["warnings"]
+    expected_warnings = device_labels(exp["validate"]) + ex["warnings"]
     ratio = 1.0
     if name == "j3_manual_preamp_delay.json":
         # Only this fixture reaches the guard. Keep the original 0.2.0 snapshot

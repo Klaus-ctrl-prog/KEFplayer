@@ -245,10 +245,12 @@ class Profile:
                 out.append(
                     f"Filter {f.type} bei {f.fc:g} Hz liegt im Bassbereich (< {BASS_LIMIT_HZ:g} "
                     "Hz): "
-                    "wirkt auf das gesamte Signal, das die KEF erhält, und kann damit auch ein "
-                    "Subwoofer-Signal der KEF "
+                    "wirkt auf das gesamte Signal, das der Lautsprecher erhält, "
+                    "und kann damit auch ein "
+                    "Subwoofer-Signal des Geräts "
                     "beeinflussen (an echter Hardware nicht geprüft). "
-                    "Doppelkorrektur mit EQ-Einstellungen von Subwoofer oder KEF vermeiden."
+                    "Doppelkorrektur mit EQ-Einstellungen von Subwoofer "
+                    "oder Lautsprecher vermeiden."
                 )
             elif (
                 f.fc >= BASS_LIMIT_HZ
@@ -271,7 +273,7 @@ class Profile:
         if any(not c.is_neutral() for c in self.channels.values()):
             out.append(
                 "Kanalunterschiede (Pegel, Delay, Filter je Seite) wirken nur auf diesen Signalweg "
-                "(PC -> DLNA). TV (optisch), Bluetooth und andere KEF-Quellen bleiben unveraendert."
+                "(PC -> DLNA). TV (optisch), Bluetooth und andere Quellen bleiben unveraendert."
             )
         if self.preamp_db is not None and self.preamp_db > 0:
             out.append(f"Preamp {self.preamp_db:+g} dB ist positiv: Clipping-Gefahr.")

@@ -503,12 +503,28 @@ def pick_mime(
     key = ext_for_format(fmt) or ext
     cands = _MIME_BY_EXT.get(key.lower(), ["application/octet-stream"])
     if sink_mimes:
-        low = {m.lower() for m in sink_mimes}
+        low = {m.partition(";")[0].strip().lower() for m in sink_mimes if m.strip()}
         for c in cands:
             if c in low:
                 return c, True
+        if not low or low.intersection({"*", "*/*", "audio/*"}):
+            return cands[0], None
         return cands[0], False
     return cands[0], None
+
+
+def format_advice(mime: str, sink_mimes: list[str]) -> str:
+    """Nur einen neuen Versuch anbieten. Das laufende Format bleibt erhalten."""
+    offered = []
+    for fmt in ("wav", "flac"):
+        types = _MIME_BY_EXT["." + fmt]
+        if mime.lower() not in types and pick_mime("." + fmt, sink_mimes)[1]:
+            offered.append("--format " + fmt)
+    retry = " oder ".join(offered)
+    option = (f"Zur Umwandlung beim nächsten Start {retry} wählen." if retry else
+              "Falls nötig, beim nächsten Start mit --format wav oder --format flac umwandeln.")
+    return (f"Warnung: Das Gerät meldet {mime} nicht. Die Liste kann unvollständig sein. "
+            f"Der Wiedergabeversuch läuft weiter. {option}")
 
 
 def protocol_info(mime: str, plain: bool = False, live: bool = False) -> str:

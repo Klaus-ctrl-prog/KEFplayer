@@ -113,6 +113,19 @@ def connect_first(root, win):
     assert pump_until(root, win, lambda: win.device_var.get().startswith("Verbunden"))
 
 
+def test_status_follows_current_audio_instead_of_profile_panel(gui):
+    root, win, controller, mock, dlg = gui()
+    win._on_player_event({"event": "track_start", "index": 0, "path": "Titel.flac"})
+    assert not win.processing_var.get()
+    line = "Spielt mit EQ · Halle · 1 Filter links, 1 rechts"
+    win._on_player_event({"event": "processing", "text": line})
+    win.refresh_profile()  # Die geladene Auswahl ist bereits neutral.
+    assert "neutral" in win.profile_var.get()
+    assert win.processing_var.get() == line
+    win._on_player_event({"event": "track_end", "index": 0, "end_reason": "ended"})
+    assert not win.processing_var.get()
+
+
 def test_initial_state_and_forbidden_controls(gui):
     root, win, c, mock, dlg = gui()
     root.update()
@@ -128,7 +141,7 @@ def test_initial_state_and_forbidden_controls(gui):
     kinds = {type(w).__name__ for w in widgets(root)}
     assert not kinds & {"Scale", "Spinbox"}  # keine Lautstaerke-/Pegelregler
     all_text = " ".join(str(w.cget("text")) for w in widgets(root) if "text" in w.keys()).lower()
-    assert "lautstaerke der kef wird nicht veraendert" in all_text
+    assert "lautstaerke des geraets wird nicht veraendert" in all_text
     assert "bass" not in all_text and "preset" not in all_text
     assert "Equalizer APO" in " ".join(
         str(w.cget("text")) for w in widgets(root) if "text" in w.keys()

@@ -202,7 +202,7 @@ class MainWindow:
         w = ttk.LabelFrame(r, text="Wiedergabe")
         w.grid(row=3, column=0, sticky="nsew", padx=padx, pady=pady)
         w.columnconfigure(0, weight=1)
-        w.rowconfigure(2, weight=1)
+        w.rowconfigure(3, weight=1)
         tf = ttk.Frame(w)
         tf.grid(row=0, column=0, sticky="w", padx=4, pady=4)
         self.btn_play = ttk.Button(tf, text="Abspielen", command=self.on_play)
@@ -215,8 +215,13 @@ class MainWindow:
         ttk.Label(w, textvariable=self.now_var, wraplength=self._wrap, justify="left").grid(
             row=1, column=0, sticky="w", padx=4
         )
+        self.processing_var = tk.StringVar(value="")
+        ttk.Label(
+            w, textvariable=self.processing_var, font="TkHeadingFont",
+            wraplength=self._wrap, justify="left",
+        ).grid(row=2, column=0, sticky="w", padx=4)
         lf = ttk.Frame(w)
-        lf.grid(row=2, column=0, sticky="nsew", padx=4, pady=4)
+        lf.grid(row=3, column=0, sticky="nsew", padx=4, pady=4)
         lf.columnconfigure(0, weight=1)
         lf.rowconfigure(0, weight=1)
         self.log_text = tk.Text(lf, height=9, wrap="word", state="disabled", font="TkFixedFont")
@@ -343,7 +348,11 @@ class MainWindow:
 
     def _on_player_event(self, r: dict) -> None:
         ev = r.get("event")
-        if ev == "queue_start":
+        if ev in ("queue_start", "track_start", "track_end", "queue_end", "stream_end"):
+            self.processing_var.set("")
+        if ev == "processing":
+            self.processing_var.set(r.get("text") or "EQ unbekannt")
+        elif ev == "queue_start":
             self._now = {"index": None, "total": len(r.get("tracks", [])), "name": None}
             self._row_status = {}
             self._started_ts = None

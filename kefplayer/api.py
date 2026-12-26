@@ -259,7 +259,8 @@ class LiveProbe:
     * Eigene Renderer-Instanz mit eigenem Timeout; fragt nur bei freier gemeinsamer Renderer-Sperre
     ab.
     * Laeuft im aufrufenden HTTP-Thread, nie im Player-Thread; blockiert die Wiedergabe nicht.
-    Beobachtereffekt: Jede Abfrage ist zusaetzlicher Verkehr zur KEF (der Player fragt selbst 2x je
+    Beobachtereffekt: Jede Abfrage ist zusaetzlicher Verkehr zum Geraet
+    (der Player fragt selbst 2x je
     poll_s)."""
 
     def __init__(
@@ -835,7 +836,8 @@ class StatusApp:
             return {
                 "enabled": False,
                 "reason": "Live-Abfrage aus (Standard). Start mit --api-live, um Position und "
-                "Transportstatus vom Renderer zu lesen; das erzeugt zusaetzlichen Verkehr zur KEF.",
+                "Transportstatus vom Renderer zu lesen; "
+                "das erzeugt zusaetzlichen Verkehr zum Geraet.",
             }
         res = probe.get(refresh=refresh)
         out = {
