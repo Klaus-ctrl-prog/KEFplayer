@@ -346,6 +346,7 @@ class Player:
             self._emit(
                 "track_processed",
                 index=i,
+                true_peak=report.get("true_peak"),
                 **{
                     k: report[k]
                     for k in (

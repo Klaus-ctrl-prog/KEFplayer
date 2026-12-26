@@ -6,6 +6,7 @@
 
 ### Behoben
 
+- Bei aktiver PCM-Bearbeitung berücksichtigen Datei und Player auch geschätzte Spitzen zwischen Samples und 0,70 dB Reserve. Die Radio-Pipeline meldet die Schätzung ohne Pegeländerung.
 - Ohne Überschreibfreigabe bleibt eine Ausgabedatei auch dann erhalten, wenn ein anderer Prozess sie erst unmittelbar vor dem Speichern anlegt.
 - Der Textimport weist auf eine mögliche Verwechslung von REW-Messungstitel und erster Anweisung mit Zeilennummer hin. Die Auswertung gültiger Anweisungen bleibt erhalten.
 - Auch beim direkten Python-Aufruf lässt `limit_peak` Stille und Signale bis zur Pegelgrenze unverändert. Eine erneute Prüfung erhält die bereits protokollierte Absenkung.

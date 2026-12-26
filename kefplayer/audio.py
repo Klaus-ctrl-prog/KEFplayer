@@ -335,6 +335,7 @@ def process_file(
         "peak_in_dbfs": dsp.lin_to_db(pinfo["peak_in"]),
         "peak_out_dbfs": dsp.lin_to_db(pinfo["peak_out"]),
         "guard_gain_db": pinfo["guard_gain_db"],
+        "true_peak": pinfo.get("true_peak"),
         "delay_samples": pinfo["delay_samples"],
         "dither": use_dither,
         "warnings": profile.validate() + pinfo["warnings"],

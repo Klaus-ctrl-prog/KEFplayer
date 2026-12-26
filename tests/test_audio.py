@@ -104,7 +104,9 @@ def test_boost_gets_headroom_and_never_clips(tone_factory, tmp_path):
     rep = audio.process_file(src, tmp_path / "o", prof)
     assert rep["preamp_db"] <= -5.99
     assert rep["peak_out_dbfs"] <= 0.0
-    assert rep["guard_gain_db"] == 0.0
+    # Vier Phasen über dem gefilterten Signal, Referenz mit explizitem Upsampling.
+    assert rep["guard_gain_db"] == pytest.approx(-0.40773, abs=0.002)
+    assert rep["true_peak"]["after_dbtp"] == pytest.approx(-0.700265, abs=1e-6)
     out, _ = sf.read(rep["dst"], dtype="int16")
     assert np.max(np.abs(out.astype(int))) < 32767
 
@@ -119,7 +121,8 @@ def test_guard_scales_instead_of_clipping(tone_factory, tmp_path):
     assert any("Clipping-Schutz" in w for w in rep["warnings"])
     out, _ = sf.read(rep["dst"], dtype="int16")
     m = np.max(np.abs(out.astype(int)))
-    assert 32000 < m <= 32767
+    assert rep["guard_gain_db"] == pytest.approx(-6.40773, abs=0.002)
+    assert m == pytest.approx(29760, abs=3)
     # kein Clipping: die Spitzen sind keine abgeflachten Plateaus
     assert np.sum(np.abs(out.astype(int)) >= 32766) < 20
 

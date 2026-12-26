@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..true_peak import peak_text
 from . import controller as ctl
 
 
@@ -121,6 +122,10 @@ def log_line(msg: ctl.Msg) -> str | None:
         )
     if k == "queue_changed":
         return None
+    if k == "process_item" and d.get("ok"):
+        detail = peak_text(d.get("report") or {})
+        if detail:
+            return f"Datei {d['index'] + 1}{detail}"
     if k == "player_event":
         return _player_line(d["event"])
     return None
@@ -138,7 +143,7 @@ def _player_line(r: dict) -> str | None:
     if ev == "sink_unavailable":
         return "Sink-Formate nicht lesbar, Standard-MIME wird verwendet."
     if ev == "track_processed":
-        return f"  verarbeitet: Preamp {r['preamp_db']:+.2f} dB"
+        return f"  verarbeitet: Preamp {r['preamp_db']:+.2f} dB" + peak_text(r)
     if ev == "track_start":
         f = r.get("served_format") or {}
         sink = {

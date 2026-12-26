@@ -703,6 +703,23 @@ def test_dsp_applied_values_per_track_come_from_events():
     ]
 
 
+def test_only_finite_true_peak_fields_reach_the_applied_track():
+    c = attached()
+    tp = dict(before_dbtp=1.0, after_dbtp=-0.7, reserve_db=0.7)
+    feed(
+        c,
+        ev("queue_start", tracks=["x.flac"], profile={}, renderer="r", profile_neutral=False),
+        ev("track_processed", index=0, src="x.flac", true_peak={**tp, "user": "hidden"}),
+        ev("track_start", index=0, path="x.flac", processed=True, served_format=dict(SERVED)),
+    )
+    row = body(c, "/api/v1/dsp")["data"]["applied_per_track"][0]
+    assert row["true_peak"] == tp
+    feed(c, ev("track_processed", index=0, src="x.flac",
+               true_peak={**tp, "before_dbtp": float("inf")}))
+    row = body(c, "/api/v1/dsp")["data"]["applied_per_track"][0]
+    assert "true_peak" not in row
+
+
 def test_audio_original_path_has_source_equal_target():
     c = attached()
     one_track_run(c, processed=False)

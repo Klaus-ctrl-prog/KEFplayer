@@ -19,6 +19,8 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 
+from .true_peak import RESERVE_DB, estimate
+
 SQRT_HALF = math.sqrt(0.5)
 MAX_GAIN_DB = 24.0
 MAX_CHANNEL_GAIN_DB = 12.0
@@ -619,7 +621,21 @@ def apply_source(data: np.ndarray, fs: float, profile: Profile, ceiling: float |
         raise ValueError("data muss die Form (frames, channels) haben")
     channels = profile.output_channels(data.shape[1])
     prepared = np.broadcast_to(data, (len(data), channels)) if channels != data.shape[1] else data
-    out, info = apply_profile(prepared, fs, profile, ceiling=ceiling)
+    # Eine gemeinsame Absenkung nach EQ und Delay, vor Dither oder Quantisierung.
+    out, info = apply_profile(prepared, fs, profile)
+    if ceiling is not None and not profile.is_neutral():
+        if not math.isfinite(ceiling) or ceiling <= 0:
+            raise ValueError("Die Pegelgrenze muss endlich und positiv sein")
+        peak = estimate(out)
+        target = ceiling * db_to_lin(-RESERVE_DB)
+        if peak > target:
+            # limit_peak erwartet die Grenze der diskreten Samples.
+            limit_peak(out, info, info["peak_out"] * (target / peak))
+        info["true_peak"] = {
+            "before_dbtp": lin_to_db(peak),
+            "after_dbtp": lin_to_db(peak) + info["guard_gain_db"],
+            "reserve_db": RESERVE_DB,
+        }
     if channels != data.shape[1]:
         info["warnings"].append(MONO_NOTICE)
     return out, info
