@@ -154,6 +154,19 @@ def cmd_response(args) -> int:
     return 0
 
 
+def cmd_compare(args) -> int:
+    from .compare import export_pair
+
+    try:
+        export_pair(Path(args.input), Path(args.out), load_profile(args.profile),
+                    start=args.start, seconds=args.seconds)
+    except OSError as exc:
+        _err(f"Vergleich nicht gespeichert. Quelle und Ziel prüfen. {exc}")
+        return 2
+    print("A.wav und B.wav gespeichert. Zuordnung.json erst nach dem Vergleich öffnen.")
+    return 0
+
+
 def cmd_process(args) -> int:
     files = collect_files(args.inputs)
     if not files:
@@ -904,6 +917,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _output_args(pc)
     pc.set_defaults(func=cmd_process)
+
+    pair = sub.add_parser("compare", help="Zwei lautheitsgleiche WAV-Dateien ohne Wiedergabe")
+    pair.add_argument("input")
+    pair.add_argument("--profile", required=True)
+    pair.add_argument("--out", required=True, help="Neuer Ordner unter einem vorhandenen Pfad")
+    pair.add_argument("--start", type=float, default=0.0, help="Anfang in Sekunden")
+    pair.add_argument("--seconds", type=float, help="Dauer in Sekunden, sonst bis zum Ende")
+    pair.set_defaults(func=cmd_compare)
 
     rd = sub.add_parser(
         "radio",
