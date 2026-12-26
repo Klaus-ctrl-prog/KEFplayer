@@ -12,6 +12,47 @@ from kefplayer import cli
 
 
 
+@pytest.mark.parametrize("bits", [16, 24, 32])
+def test_integer_pcm_level_from_hand_packed_wav(tmp_path, bits):
+    import wave
+
+    path = tmp_path / "reference.wav"
+    full = 1 << (bits - 1)
+    values = [-full, -full // 2, -1, 0, 1, full // 2, full - 1]
+    packed = b"".join(n.to_bytes(bits // 8, "little", signed=True) for n in values)
+    with wave.open(str(path), "wb") as stream:
+        stream.setparams((1, bits // 8, 48000, 0, "NONE", "NONE"))
+        stream.writeframes(packed)
+    data, fs, info = audio.read_audio(path)
+    assert info.bits == bits and fs == 48000
+    np.testing.assert_array_equal(data[:, 0], np.asarray(values, dtype=float) / full)
+
+
+@pytest.mark.parametrize("fs", [44100, 48000])
+def test_silent_mono_pcm16_and_right_only_delay(tmp_path, fs):
+    src = tmp_path / "input.wav"
+    inp = np.zeros(1024)
+    sf.write(src, inp, fs, subtype="PCM_24")
+    profile = Profile(filters=[Filter("peq", 1000, -6.0)])
+    report = audio.process_file(src, tmp_path / "filtered", profile, fmt="WAV", bits=16,
+                                dither=False)
+    data, rate = sf.read(report["dst"], always_2d=True)
+    assert rate == fs and data.shape == (1024, 1) and not data.any()
+    assert report["guard_gain_db"] == 0
+
+    inp[200] = 0.5
+    shifted = tmp_path / "impulse.wav"
+    sf.write(shifted, inp, fs, subtype="PCM_24")
+    profile = Profile(channels={1: ChannelSpec(delay_ms=1)})
+    report = audio.process_file(shifted, tmp_path / "delay", profile, fmt="WAV", bits=16,
+                                dither=False)
+    data, rate = sf.read(report["dst"], always_2d=True)
+    delay = round(fs / 1000)
+    assert rate == fs and data.shape == (len(inp) + delay, 2)
+    np.testing.assert_array_equal(data[:, 0], np.pad(inp, (0, delay)))
+    np.testing.assert_array_equal(data[:, 1], np.pad(inp, (delay, 0)))
+
+
 @pytest.mark.parametrize("fs", [44100, 48000, 96000])
 @pytest.mark.parametrize("subtype", ["PCM_16", "PCM_24"])
 def test_neutral_roundtrip_is_bit_exact(tone_factory, tmp_path, fs, subtype):

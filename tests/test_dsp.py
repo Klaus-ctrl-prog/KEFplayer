@@ -136,6 +136,48 @@ def test_auto_headroom_is_common_for_both_channels():
     assert 20 * math.log10(y[-1, 1] / 0.1) == pytest.approx(pre - 2.0, abs=0.01)
 
 
+@pytest.mark.parametrize("peak", [0.0, 0.25, 0.875])
+def test_limit_peak_leaves_quiet_and_boundary_samples_alone(peak):
+    out = np.array([[peak, -peak / 2]])
+    info = {"peak_out": peak, "guard_gain_db": 0.0, "warnings": []}
+    dsp.limit_peak(out, info, 0.875)
+    np.testing.assert_array_equal(out, [[peak, -peak / 2]])
+    assert info == {"peak_out": peak, "guard_gain_db": 0.0, "warnings": []}
+
+
+def test_limit_peak_scales_once_with_one_factor_for_both_channels():
+    out = np.array([[-1.5, 0.375], [0.75, 0.0]])
+    info = {"peak_out": 1.5, "guard_gain_db": 0.0, "warnings": []}
+    for _ in range(2):
+        dsp.limit_peak(out, info, 0.75)
+    np.testing.assert_array_equal(out, [[-0.75, 0.1875], [0.375, 0.0]])
+    assert info["guard_gain_db"] == pytest.approx(20 * math.log10(0.5))
+    assert info["peak_out"] == 0.75
+    assert len(info["warnings"]) == 1
+
+
+@pytest.mark.parametrize("ceiling", [0.0, -1.0, math.inf, math.nan])
+def test_limit_peak_invalid_ceiling_preserves_input(ceiling):
+    out = np.array([[0.5]])
+    info = {"peak_out": 0.5, "guard_gain_db": 0.0, "warnings": []}
+    with pytest.raises(ValueError):
+        dsp.limit_peak(out, info, ceiling)
+    np.testing.assert_array_equal(out, [[0.5]])
+    assert info == {"peak_out": 0.5, "guard_gain_db": 0.0, "warnings": []}
+
+
+@pytest.mark.parametrize("peak, ceiling", [
+    (-1.0, 0.5), (math.inf, 0.5), (math.nan, 0.5), (1e300, 1e-300),
+])
+def test_limit_peak_rejects_invalid_peak_or_unrepresentable_scale(peak, ceiling):
+    out = np.array([[0.5]])
+    info = {"peak_out": peak, "guard_gain_db": 0.0, "warnings": []}
+    with pytest.raises(ValueError):
+        dsp.limit_peak(out, info, ceiling)
+    np.testing.assert_array_equal(out, [[0.5]])
+    assert not info["warnings"] and info["guard_gain_db"] == 0.0
+
+
 def test_manual_preamp_too_high_warns_and_guard_scales():
     p = Profile(preamp_db=6.0, filters=[Filter("peq", 1000, 3.0, 1.0)])
     x = np.full((4800, 1), 0.9)
@@ -330,6 +372,44 @@ FILTERZEILE = "Filter 1: ON PK Fc 100 Hz Gain -3 dB Q 1\n"
 def test_rew_ohne_titel_verschluckt_keine_unbekannte_zeile(zeile):
     with pytest.raises(ValueError):
         dsp.parse_apo(REW_OHNE_TITEL + zeile + "\n" + FILTERZEILE)
+
+
+@pytest.mark.parametrize("command", [
+    "Channel: L", "Preamp: -6 dB", "Delay: 2 ms", "Filter 5: ON PK Fc 70 Hz Gain -2 dB Q 1",
+])
+def test_rew_ambiguous_title_keeps_directive_and_warns(command, capsys, tmp_path):
+    from kefplayer import cli
+
+    path = tmp_path / "export.txt"
+    text = REW_OHNE_TITEL + "\n" + command + "\n" + FILTERZEILE
+    path.write_text(text, encoding="utf-8")
+    profile = cli.load_profile(str(path))
+    expected = dsp.parse_apo(command + "\n" + FILTERZEILE)
+    assert profile.channels == expected.channels
+    assert profile.filters == expected.filters
+    assert profile.preamp_db == expected.preamp_db
+    notice = [s for s in profile.notes if "Messungstitel" in s]
+    assert len(notice) == 1 and "Zeile 10" in notice[0]
+    assert notice[0] in capsys.readouterr().err
+
+
+def test_rew_ambiguous_title_does_not_consume_next_channel():
+    profile = dsp.parse_apo(REW_OHNE_TITEL + "Channel: L\nChannel: R\n" + FILTERZEILE)
+    assert not profile.channel_filters(0)
+    assert [f.fc for f in profile.channel_filters(1)] == [100]
+    assert any("Messungstitel" in s for s in profile.notes)
+
+
+@pytest.mark.parametrize("heading", ["Sofa links", "# Kommentar"])
+def test_rew_unambiguous_heading_does_not_warn(heading):
+    profile = dsp.parse_apo(REW_OHNE_TITEL + heading + "\n" + FILTERZEILE)
+    assert len(profile.filters) == 1
+    assert not profile.notes
+
+
+def test_rew_invalid_directive_is_still_rejected():
+    with pytest.raises(ValueError, match="Zeile 9"):
+        dsp.parse_apo(REW_OHNE_TITEL + "Filter: Test\nChannel: R\n" + FILTERZEILE)
 
 
 def test_rew_ohne_titel_behaelt_erste_anweisung():

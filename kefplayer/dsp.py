@@ -420,13 +420,13 @@ def _filter_params(rest: str, lineno: int) -> dict[str, float]:
 _DIRECTIVE_LINE = re.compile(r"^(?:#|filter(?=[\s\d:]|$)|[a-z_]+\s*\d*\s*:)", re.I)
 
 
-def _rew_header_lines(lines: list[str]) -> int:
+def _rew_header_lines(lines: list[str], *, notes: list[str] | None = None) -> int:
     """Zeilenzahl des Kopfs einer REW-Textdatei (Filter Settings file ... Equaliser, Titel).
 
     Nur wenn die erste nichtleere Zeile REWs Kennung ist, sonst 0. Der Kopf enthaelt freien Text
     (Notizen, Messungsname) und darf nicht als Filter gelesen werden. Sieht die Zeile nach
     "Equaliser:" wie eine Anweisung aus (Wort mit Doppelpunkt, "Filter 2 ..."), gilt sie als
-    Anweisung, auch wenn eine Messung so heisst. Dann folgt ein Fehler statt stillem Verlust.
+    Anweisung. Bei gültiger Syntax bleibt die Bedeutung mehrdeutig, daher der Importhinweis.
     """
     first = next((i for i, s in enumerate(lines) if s.strip()), None)
     if first is None or lines[first].strip().lower() != "filter settings file":
@@ -435,7 +435,16 @@ def _rew_header_lines(lines: list[str]) -> int:
         if lines[i].strip().lower().startswith("equaliser:"):
             title = next((j for j in range(i + 1, len(lines)) if lines[j].strip()), None)
             # Was wie eine Anweisung aussieht, ist kein Titel, sonst ginge "Channel: L" verloren
-            if title is None or _DIRECTIVE_LINE.match(lines[title].strip()):
+            if title is None:
+                return i + 1
+            line = lines[title].strip()
+            if _DIRECTIVE_LINE.match(line):
+                if notes is not None and not line.startswith("#"):
+                    notes.append(
+                        f"REW-Import, Zeile {title + 1}: Die erste Zeile nach „Equaliser“ "
+                        "wird als Anweisung gelesen. Falls das der Messungstitel ist, "
+                        "bitte umbenennen und erneut exportieren."
+                    )
                 return i + 1
             return title + 1
     raise ValueError("REW-Datei ohne Zeile 'Equaliser:', Kopf nicht erkennbar")
@@ -496,7 +505,7 @@ def parse_apo(text: str, name: str = "apo") -> Profile:
     scope: tuple[int, ...] | None = None  # None = alle Kanaele
     lines = text.splitlines()
     marked = _spatial_channels(lines)
-    header = _rew_header_lines(lines)
+    header = _rew_header_lines(lines, notes=prof.notes)
     for lineno, raw in enumerate(lines[header:], header + 1):
         line = raw.split("#", 1)[0].strip()
         if not line:
@@ -673,11 +682,19 @@ def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float 
 
 
 def limit_peak(out: np.ndarray, info: dict, ceiling: float) -> None:
-    """Ein gemeinsamer Faktor für den ganzen Titel und alle Kanäle, in-place."""
+    """Nur bei Überschreitung den ganzen Titel auf allen Kanälen gemeinsam absenken."""
     peak = info["peak_out"]
     if not math.isfinite(peak):
         raise ValueError("Nicht endliche Spitze nach der Filterung")
+    if not math.isfinite(ceiling) or ceiling <= 0:
+        raise ValueError("Die Pegelgrenze muss endlich und positiv sein")
+    if peak < 0:
+        raise ValueError("Die Spitze darf nicht negativ sein")
+    if peak <= ceiling:
+        return
     scale = ceiling / peak
+    if scale == 0:
+        raise ValueError("Absenkung nicht darstellbar")
     out *= scale
     info["guard_gain_db"] = 20.0 * math.log10(scale)
     info["warnings"].append(
