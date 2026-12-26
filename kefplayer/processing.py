@@ -3,6 +3,12 @@ from __future__ import annotations
 
 from .dsp import Profile
 
+FIREWALL_HINT = (
+    "Der Titel startete nie und der Renderer hat keine Datei abgerufen. Moegliche Ursache: "
+    "Windows-Firewall "
+    "blockiert den Medienserver. Zugriff nur im privaten Netz erlauben (Standard-Port TCP 8765)."
+)
+
 
 def describe(profile: Profile, preamp: float, delays: list[int], guard: float = 0.0) -> str:
     """Die Kanalzahl folgt der Ausgabe einschließlich einer möglichen Mono-Aufteilung."""

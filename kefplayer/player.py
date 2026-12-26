@@ -539,6 +539,9 @@ class Player:
         paused_total = 0.0
         paused_since: float | None = None
         displayed_state = ""
+        progress_at = 0.0
+        start_at = 0.0
+        reserve = max(10.0, 4 * self.poll_s)
         errors = 0
         max_wall = float("inf") if live else (duration * 2 + 60 if duration else 3600.0)
 
@@ -577,12 +580,8 @@ class Player:
                         state = r.transport_state()
                         if state == "PLAYING":
                             r.pause()
-                            paused_since = now
                         elif state == "PAUSED_PLAYBACK":
                             r.play()
-                            if paused_since is not None:
-                                paused_total += now - paused_since
-                            paused_since = None
                     # Erst Position, dann Status: Nur wenn der Status danach noch PLAYING ist, war
                     # die Position
                     # gueltig. Umgekehrt liefert ein Renderer, der zwischen den zwei Abfragen
@@ -593,10 +592,19 @@ class Player:
                     except upnp.UpnpError:
                         pos = None  # manche Renderer melden ausserhalb von PLAYING einen Fehler
                     state = r.transport_state()
+                    if state == "PAUSED_PLAYBACK" and t_playing is not None:
+                        if paused_since is None:
+                            paused_since = now
+                    elif paused_since is not None:
+                        paused_total += now - paused_since
+                        paused_since = None
                     if state == "PLAYING":
                         if t_playing is None:
                             t_playing = _clock()
+                            start_at = progress_at = t_playing
                         if pos is not None:
+                            if pos != last_pos:
+                                progress_at = now - paused_total
                             last_pos = pos
                     elif state in ("STOPPED", "NO_MEDIA_PRESENT") and t_playing is not None:
                         return finish("ended")
@@ -636,6 +644,20 @@ class Player:
             if elapsed > max_wall:
                 self._safe_stop()
                 return finish("timeout")
+            # Nur bestätigter Stillstand am bekannten Ende einer Datei. Pausen zählen nicht.
+            active = now - paused_total
+            if (
+                not live and duration and duration > 0 and t_playing is not None
+                and not errors and state == "PLAYING" and pos is not None
+                and pos >= duration - self.end_window_s
+                and active - start_at >= duration + reserve
+                and active - progress_at >= reserve
+            ):
+                self._safe_stop()
+                return finish("timeout", error=(
+                    "Gerät meldet am Titelende weiter Wiedergabe ohne Fortschritt. "
+                    "Wiedergabe dieses Titels abgebrochen."
+                ))
             near_end = (
                 duration is not None
                 and last_pos is not None

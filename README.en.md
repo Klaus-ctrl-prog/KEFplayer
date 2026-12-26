@@ -22,6 +22,10 @@ The player reads the renderer’s GetProtocolInfo list once per queue. Before ea
 
 If the specific format is absent, the terminal and the GUI log suggest how to retry. Playback still proceeds because devices can report incomplete or inaccurate lists. To request conversion on the next attempt use `kefplayer play "track.flac" --format wav` or select `--format flac`. The original file on disk stays unchanged.
 
+## Compare the same excerpt
+
+`kefplayer compare "track.flac" --profile "room.json" --start 30 --seconds 45 --out "pair"` exports two randomly assigned 24-bit WAV files without playback. Choose a new directory. Wait until after listening to open Zuordnung.json. The log lists the applied profile, attenuation and loudness. The comparison only attenuates. After encoding, the allowed difference is 0.1 LU and the estimated ceiling is −1 dBTP. Equal measured loudness can still sound different, particularly for deep bass. The track is processed in memory. Omit both time options for the full track.
+
 ## Is EQ active?
 
 When the renderer reports playback, check the line under the current track. It describes the outgoing audio, including filters per channel, preamp and any gain, delay or peak protection applied. The currently selected profile may differ. A preamp value alone does not measure perceived loudness. The terminal also reports radio processing. An unknown path is marked “EQ unbekannt”. These details describe the player’s output. The device’s own processing and the acoustic result remain unverified.

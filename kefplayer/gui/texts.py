@@ -2,6 +2,8 @@
 Hardware, die nicht belegt sind).
 """
 
+from ..processing import FIREWALL_HINT as FIREWALL_HINT
+
 NEUTRAL_SUMMARY = "Profil: neutral. Dateien werden unveraendert gesendet."
 NEUTRAL_CONVERT_SUMMARY = "Profil: neutral. Dateien werden umgewandelt ({what})."
 PROFILE_SUMMARY = "Profil: {name}. Dateien werden verarbeitet (Preamp {preamp})."
@@ -11,11 +13,6 @@ SIGNALPATH_HINT = (
     "Das Profil wirkt nur auf Wiedergabe ueber KEFplayer (PC -> DLNA). Equalizer APO, TV "
     "(optisch), "
     "Bluetooth und andere Quellen bleiben unveraendert. Kanalunterschiede gibt es nur hier."
-)
-FIREWALL_HINT = (
-    "Der Titel startete nie und der Renderer hat keine Datei abgerufen. Moegliche Ursache: "
-    "Windows-Firewall "
-    "blockiert den Medienserver. Zugriff nur im privaten Netz erlauben (Standard-Port TCP 8765)."
 )
 NO_RENDERER_HINT = (
     "Kein Renderer gefunden. Tipps: gleiches Netz pruefen, bei mehreren Netzwerkkarten die "

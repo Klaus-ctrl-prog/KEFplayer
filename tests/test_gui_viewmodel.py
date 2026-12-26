@@ -98,7 +98,8 @@ def test_log_lines():
         "ended_early": True,
     }
     e = L("player_event", event=end)
-    assert "gespielt" in e and "Start nach 0.12 s" in e and "Luecke" in e and "frueher" in e
+    assert "vorzeitig" in e and "Start nach 0.12 s" in e and "Luecke" in e and "frueher" in e
+    assert "gespielt" not in e
     assert L("player_event", event={"event": "queue_end"}) is None
     assert L("player_event", event={"event": "etwas_neues"}) is None
 
