@@ -58,7 +58,9 @@ class _Watchdog:
 
     def __init__(self, total_s: float):
         self._lock = threading.Lock()
-        self._sock = None
+        self._sock: socket.socket | None = None
+        self._expired = False
+        self._cancelled = False
         self.fired = False  # Frist abgelaufen, waehrend eine Verbindung bestand (Socket getrennt)
         self._timer = threading.Timer(max(0.0, total_s), self._fire)
         self._timer.daemon = True
@@ -68,35 +70,46 @@ class _Watchdog:
 
     def cancel(self) -> None:
         self._timer.cancel()
+        with self._lock:
+            self._cancelled = True
+            sock, self._sock = self._sock, None
+        # Nicht beim Warten die Sperre halten. Ein bereits gestarteter Callback
+        # muss sie noch nehmen können, bevor die Kopie geschlossen wird.
+        if self._timer.ident is not None:
+            self._timer.join()
+        if sock is not None:
+            sock.close()
 
     def response_timeout(self, error: BaseException) -> bool:
         """Socket und Timer können die Antwortfrist in beliebiger Reihenfolge melden."""
         with self._lock:
             return self.fired or (self._sock is not None and isinstance(error, TimeoutError))
 
-    def attach(self, sock) -> None:
+    def attach(self, sock: socket.socket) -> None:
+        # HTTPResponse und urllib schließen den Lesesocket selbstständig, auch
+        # bei einem Timeout. Der Timer darf diesen Handle nie wieder anfassen.
         with self._lock:
-            self._sock = sock
+            if self._cancelled:
+                return
+            if self._sock is not None:
+                raise RuntimeError("Für diese Anfrage besteht schon eine Verbindung")
+            self._sock = sock.dup()
             if self._expired:
                 self.fired = True
-                self._kill(sock)
-
-    _expired = False
+                self._kill(self._sock)
 
     def _fire(self) -> None:
         with self._lock:
+            if self._cancelled:
+                return
             self._expired = True
-            if (
-                self._sock is not None
-            # Verbindungsaufbau selbst bleibt beim Timeout je Operation (Fehlerklasse wie bisher)
-            ):
+            if self._sock is not None:
                 self.fired = True
                 self._kill(self._sock)
 
     @staticmethod
-    def _kill(sock) -> None:
+    def _kill(sock: socket.socket) -> None:
         try:
-            sock.settimeout(0.01)  # portabel: der naechste recv() laeuft sofort ab
             sock.shutdown(socket.SHUT_RDWR)
         except OSError:
             pass

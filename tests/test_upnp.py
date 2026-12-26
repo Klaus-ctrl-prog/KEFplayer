@@ -525,7 +525,8 @@ def test_socket_timeout_before_watchdog(monkeypatch, connected):
 
     def timeout_first(req, timeout):
         if connected:
-            req._kp_watchdog.attach(object())
+            with _socket.socket() as connected_socket:
+                req._kp_watchdog.attach(connected_socket)
         raise original
 
     monkeypatch.setattr(upnp._Watchdog, "start", lambda self: None)
