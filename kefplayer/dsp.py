@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 
+from .input_json import unique_fields
 from .true_peak import RESERVE_DB, estimate
 
 SQRT_HALF = math.sqrt(0.5)
@@ -320,6 +321,8 @@ class Profile:
             k = str(key).strip().upper()
             if k not in CHANNEL_INDEX:
                 raise ValueError(f"Unbekannter Kanal {key!r} (erlaubt: L, R)")
+            if CHANNEL_INDEX[k] in channels:
+                raise ValueError(f"Doppelter Kanal {k} in den Profileinstellungen")
             if not isinstance(spec, dict):
                 raise ValueError(f"Kanal {key} muss ein Objekt sein (war {_typename(spec)})")
             bad = set(spec) - {"gain_db", "delay_ms", "filters"}
@@ -342,7 +345,7 @@ class Profile:
         p = Path(path)
         text = p.read_text(encoding="utf-8-sig")
         if p.suffix.lower() == ".json":
-            d = json.loads(text)
+            d = json.loads(text, object_pairs_hook=unique_fields)
             if not isinstance(d, dict):  # F-19: vor setdefault pruefen
                 raise ValueError(f"Profil muss ein JSON-Objekt sein (war {_typename(d)})")
             d.setdefault("name", p.stem)

@@ -14,6 +14,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
+from .input_json import unique_fields
+
 UA = "kefplayer-radio"
 CONNECT_TIMEOUT_S = 10.0
 
@@ -208,7 +210,7 @@ def load_favorites(path: str | Path) -> list[dict]:
     Fehler.
     """
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
     except (OSError, ValueError) as e:
         raise RadioError(
             "favorites_invalid", f"Favoritenliste nicht lesbar: {type(e).__name__}."
