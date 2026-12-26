@@ -50,8 +50,10 @@ def test_advice_precedes_play_and_does_not_convert(tmp_path, capsys, monkeypatch
     renderer.play.assert_called_once()
     assert original.read_bytes() == b"synthetic test input"
     assert len(events) == 1
-    for line in (viewmodel._player_line(events[0]), capsys.readouterr().out):
-        assert line and "Warnung" in line and "--format wav" in line and "--format flac" not in line
+    line = viewmodel._player_line(events[0])
+    assert line and "Warnung" in line and "umwandeln" in line and "--format" not in line
+    terminal = capsys.readouterr().out
+    assert "Warnung" in terminal and "--format wav" in terminal and "--format flac" not in terminal
 
 
 def test_failed_query_does_not_reuse_previous_queue():

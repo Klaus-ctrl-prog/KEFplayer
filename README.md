@@ -64,6 +64,16 @@ Bei einer Abweichung erscheint ein Hinweis im Terminal und im Protokoll der Ober
 
 **Kurze Rückmeldung** · Geräteart, Hersteller und Modell, Dateiformat mit Hz und Bit, Original oder Umwandlung und das Ergebnis (spielt, startet nicht, bricht ab). Bitte keine IP-Adresse, Seriennummer, privaten Pfade, Musikdateien oder vollständigen Protokolle beifügen.
 
+### Mit und ohne Profil vergleichen
+
+```text
+kefplayer compare "Titel.flac" --profile "Raum.json" --start 30 --seconds 45 --out "Vergleich"
+```
+
+Der Befehl erstellt einen neuen Ordner mit A.wav und B.wav in zufälliger Reihenfolge. Er spielt nichts ab. Ohne Zeitangaben wird die gesamte Datei verglichen. Die Quelle muss in den Arbeitsspeicher passen. Beide WAVs haben 24 Bit und dieselbe Kanalzahl, Länge und Abtastrate. Zuerst den ganzen Titel filtern, dann denselben Ausschnitt wählen. Bei getrennten Monoeinstellungen wird auch die Referenz auf Stereo erweitert. Am Titelende wird die zusätzliche Laufzeit bei Delay berücksichtigt.
+
+Zuordnung.json nennt die Profilseite, Anfangslautheit, Absenkungen, Endlautheit und geschätzte Spitzen. Erst nach dem Vergleich ansehen. Der Abgleich senkt ausschließlich ab. Die integrierte Lautheit orientiert sich an [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770-5-202311-I/en). Tiefbass wird anders gewichtet als beim Hören in Zimmerlautstärke. Die digitale Lautheit bestimmt keinen sicheren Wiedergabepegel. Nach der Rundung werden höchstens 0,1 LU Unterschied und eine geschätzte Spitze bis −1 dBTP akzeptiert. Stille und Abschnitte unter 400 ms liefern keinen Vergleich. Ein vorhandenes Ziel wird nie ersetzt.
+
 ### Spielt der Titel mit EQ?
 
 Sobald das Gerät Wiedergabe meldet, zeigt das Fenster beim Titel die für diese Ausgabe eingesetzten Filter pro Kanal, den Vorpegel und gegebenenfalls Kanalpegel, Delay und Schutzabsenkung. Der Vorpegel allein beschreibt keine Lautheitsänderung. Das geladene Profil und der gerade gesendete Titel können voneinander abweichen. Das Terminal zeigt denselben Status auch für Radio an. Bei Durchleitung bleibt der Stream ohne EQ. Bei fehlenden Angaben steht „EQ unbekannt“.

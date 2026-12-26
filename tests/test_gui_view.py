@@ -5,10 +5,13 @@ Laufen nur, wenn tkinter importierbar ist und ein Display zur Verfuegung steht (
 sonst werden sie uebersprungen.
 """
 
+import gc
 import json
 import subprocess
 import sys
 import time
+import traceback
+import weakref
 from pathlib import Path
 
 import pytest
@@ -50,16 +53,62 @@ def pump_until(root, win, pred, timeout=20.0):
     return False
 
 
-@pytest.fixture
-def gui(tmp_path):
+def _new_root():
     try:
-        root = tk.Tk()
-    except tk.TclError as e:  # kein Display
-        pytest.skip(f"kein Display: {e}")
+        return tk.Tk()
+    except tk.TclError as exc:
+        # Ein teilweise erzeugter Interpreter darf nicht mit dem Fehler-Traceback
+        # bis zum naechsten GC in einem Serverthread am Leben bleiben.
+        message = str(exc)
+        traceback.clear_frames(exc.__traceback__)
+    gc.collect()
+    if "display" in message.lower():
+        pytest.skip(f"kein Display: {message}")
+    pytest.fail(f"Tk-Initialisierung fehlgeschlagen: {message}")
+
+
+def test_failed_tk_start_releases_partial_root(monkeypatch):
+    class PartialRoot:
+        pass
+
+    refs = []
+
+    def fail():
+        partial = PartialRoot()
+        refs.append(weakref.ref(partial))
+        raise tk.TclError("init.tcl fehlt")
+
+    monkeypatch.setattr(tk, "Tk", fail)
+    with pytest.raises(pytest.fail.Exception, match="init.tcl fehlt") as caught:
+        _new_root()
+    assert caught.value.__context__ is None
+    assert refs[0]() is None
+
+
+@pytest.fixture(scope="module")
+def tk_host():
+    # Nur einen Tcl-Interpreter initialisieren. Jeder Test bekommt ein eigenes
+    # Fenster, auch die Layouttests mit geaenderter Skalierung.
+    host = _new_root()
+    host.withdraw()
+    try:
+        yield host
+    finally:
+        host.destroy()
+        del host
+        gc.collect()
+
+
+@pytest.fixture
+def gui(tmp_path, tk_host):
+    original_scaling = tk_host.tk.call("tk", "scaling")
+    root = tk.Toplevel(tk_host)
     root.withdraw()
     made = {}
 
-    def build(**settings_kw):
+    def build(*, scaling=None, **settings_kw):
+        if scaling is not None:
+            root.tk.call("tk", "scaling", scaling)
         mock = MockRenderer().start()
         settings_kw.update(
             bind="127.0.0.1",
@@ -77,14 +126,24 @@ def gui(tmp_path):
         made.update(mock=mock, c=c, win=win, dlg=dlg)
         return root, win, c, mock, dlg
 
-    yield build
-    if "c" in made:
-        made["c"].shutdown(5.0)
-        made["mock"].stop()
     try:
-        root.destroy()
-    except tk.TclError:
-        pass
+        yield build
+    finally:
+        try:
+            if "c" in made:
+                made["c"].shutdown(5.0)
+                made["mock"].stop()
+        finally:
+            try:
+                if "win" in made and made["win"]._after_id is not None:
+                    root.after_cancel(made["win"]._after_id)
+                root.destroy()
+            except tk.TclError:
+                pass  # on_close hat das Fenster bereits zerstoert
+            tk_host.tk.call("tk", "scaling", original_scaling)
+            made.clear()
+            root = None  # auch die Referenz im zurueckgegebenen build aufheben
+            gc.collect()
 
 
 def ttk_style_lookup(root, style, option):
@@ -306,46 +365,22 @@ def test_layout_keeps_all_sections_visible_at_100_and_200_percent(gui, scaling):
     """Regression (ASUS, 200 %): Warteschlange und Protokoll verschwanden bei fester
     Pixelgroesse.
     """
-    import tkinter as tk_
-    try:
-        root_probe = tk_.Tk()
-    except tk_.TclError as exc:
-        pytest.skip(f"Tcl/Tk runtime unavailable: {exc}")
-    root_probe.withdraw()
-    root_probe.tk.call("tk", "scaling", scaling)
-    root_probe.destroy()
-    root, win, c, mock, dlg = gui()
-    root.tk.call("tk", "scaling", scaling)
-    win2 = None
-    try:
-        # neues Fenster im selben Tk bei geaenderter Skalierung aufbauen
-        for ch in list(root.winfo_children()):
-            ch.destroy()
-        win2 = MainWindow(root, c, dlg)
-        root.deiconify()
-        root.update()
-        assert win2.ui_scale == pytest.approx(scaling / (96 / 72), rel=0.01)
-        for name in ("tree", "log_text", "warn_text", "btn_play", "btn_stop"):
-            w = getattr(win2, name)
-            assert w.winfo_height() > 0 and w.winfo_ismapped(), name
-        import tkinter.font as tkfont_
+    # Eine Ansicht pro Interpreter. Ein zweiter Aufbau auf demselben Tk
+    # liess den Timer der alten Ansicht auf zerstoerte Widgets zugreifen.
+    root, win, _, _, _ = gui(scaling=scaling)
+    root.deiconify()
+    root.update()
+    assert win.ui_scale == pytest.approx(scaling / (96 / 72), rel=0.01)
+    for name in ("tree", "log_text", "warn_text", "btn_play", "btn_stop"):
+        w = getattr(win, name)
+        assert w.winfo_height() > 0 and w.winfo_ismapped(), name
+    import tkinter.font as tkfont_
 
-        rowh = int(ttk_style_lookup(root, "Treeview", "rowheight"))
-        assert rowh >= tkfont_.nametofont("TkDefaultFont").metrics("linespace"), (
-            rowh
-        )  # Zeilen nicht abgeschnitten
-        assert win2.tree.winfo_height() >= 60 and win2.log_text.winfo_height() >= 60
-        # Fenster passt auf den Bildschirm
-        assert (
-            root.winfo_width() <= root.winfo_screenwidth()
-            and root.winfo_height() <= root.winfo_screenheight()
-        )
-    finally:
-        if win2 is not None:
-            win2.shutdown_ok = None
-            if win2._after_id:
-                root.after_cancel(win2._after_id)
-        root.withdraw()
+    rowh = int(ttk_style_lookup(root, "Treeview", "rowheight"))
+    assert rowh >= tkfont_.nametofont("TkDefaultFont").metrics("linespace"), rowh
+    assert win.tree.winfo_height() >= 60 and win.log_text.winfo_height() >= 60
+    assert root.winfo_width() <= root.winfo_screenwidth()
+    assert root.winfo_height() <= root.winfo_screenheight()
 
 
 def test_close_when_idle_does_not_ask(gui):

@@ -363,7 +363,9 @@ class MainWindow:
             self._started_ts, self._pause_requested = r.get("ts"), False
             self._set_row(r["index"], "laeuft")
         elif ev == "track_end":
-            self._set_row(r["index"], vm.end_text(r.get("end_reason")))
+            self._set_row(
+                r["index"], vm.end_text(r.get("end_reason"), r.get("ended_early", False))
+            )
 
     def _set_row(self, play_index: int, text: str) -> None:
         if 0 <= play_index < len(self._play_map):

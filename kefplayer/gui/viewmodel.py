@@ -77,7 +77,9 @@ END_TEXT = {
 }
 
 
-def end_text(reason: str | None) -> str:
+def end_text(reason: str | None, early: bool = False) -> str:
+    if early:
+        return "vorzeitig beendet"
     return END_TEXT.get(reason or "", reason or "unbekannt")
 
 
@@ -153,6 +155,11 @@ def _player_line(r: dict) -> str | None:
         }.get(r.get("mime_in_sink"))
         fmt = f"{f.get('format', '?')} {f.get('samplerate', '?')} Hz {f.get('bits', '?')} Bit"
         advice = str(r.get("format_advice") or "")
+        if advice:
+            advice = (
+                "Warnung: Das Gerät meldet dieses Format nicht. Der Versuch läuft weiter. "
+                "Bei Problemen die Datei zuvor in WAV oder FLAC umwandeln und neu hinzufügen."
+            )
         return (
             (advice + "\n" if advice else "")
             + f"> {r['index'] + 1:03d} {Path(r['path']).name} [{fmt}, {r.get('mime')} ({sink})"
@@ -168,7 +175,7 @@ def _player_line(r: dict) -> str | None:
             extra.append("Ende frueher als die Dauer")
         if r.get("error"):
             extra.append(str(r["error"]))
-        return f"  Ende: {end_text(r.get('end_reason'))}" + (
+        return f"  Ende: {end_text(r.get('end_reason'), r.get('ended_early', False))}" + (
             f" ({'; '.join(extra)})" if extra else ""
         )
     if ev == "cleanup_failed":
