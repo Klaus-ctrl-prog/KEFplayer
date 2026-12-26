@@ -640,9 +640,10 @@ def cmd_radio(args) -> int:
     if e1b:
         assert profile is not None
         rate = choose_rate(rep.sample_rate, args.radio_rate)
-        # ffmpeg mischt Mono bei -ac 2 mit Pegeländerung. Native Mono-PCM
-        # bis zur Kanalaufteilung im DSP erhalten.
-        inputs = 1 if rep.channels == 1 else 2
+        # Bei getrennten Einstellungen Mono erst direkt vor dem DSP aufteilen.
+        # Sonst wie bisher ffmpeg in Stereo dekodieren lassen, inklusive Pegel.
+        source_mono = rep.channels == 1
+        inputs = 1 if source_mono and profile.output_channels(1) == 2 else 2
         pipe = RadioPipeline(None, profile, rate=rate, channels=inputs, supervised=True)
         for w in pipe.stats().warnings:
             _err(f"Hinweis: {w}")
@@ -671,7 +672,7 @@ def cmd_radio(args) -> int:
                 hls_ok=True,
             )
             if v2.ok:
-                if (1 if report.channels == 1 else 2) != inputs:
+                if (report.channels == 1) != source_mono:
                     raise radio.RadioError(
                         "stream_format_unsupported", "Kanalzahl geändert. Radio neu starten."
                     )

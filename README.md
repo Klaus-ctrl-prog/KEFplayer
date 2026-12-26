@@ -17,9 +17,12 @@ Ein Klanggewinn durch KEFplayer ist noch **nicht nachgewiesen** (siehe „Stand 
 Hat ein Profil für links oder rechts einen Filter, Pegelversatz oder Delay,
 kopiert KEFplayer Mono vor der Bearbeitung auf beide Seiten. Jede Seite
 bekommt ihre eigene Kette. Die automatische Vorabsenkung richtet sich nach
-der lauteren Seite. Im Protokoll steht der Wechsel zu Stereo. Bei reinen
-gemeinsamen Einstellungen bleibt Mono erhalten. Für Radio mit EQ muss
-die Qualitätsprüfung den Sender als Mono erkennen. Die direkten Python-Aufrufe
+der lauteren Seite. Im Protokoll steht der Wechsel zu Stereo. Bei Radio mit EQ
+setzt diese Aufteilung voraus, dass die Qualitätsprüfung Mono erkennt.
+
+Bei ausschließlich gemeinsamen Einstellungen bleiben Monodateien einkanalig.
+Radio mit EQ nutzt dann wie bisher die Stereoausgabe von ffmpeg samt deren Pegel.
+Die direkten Python-Aufrufe
 `apply_profile` und `StreamingProfile` verarbeiten wie bisher genau die
 übergebenen Kanäle. Für Audiodateien übernimmt `apply_source` die Aufteilung.
 
