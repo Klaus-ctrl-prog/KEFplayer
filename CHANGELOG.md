@@ -6,6 +6,7 @@
 
 ### Behoben
 
+- Auch beim direkten Python-Aufruf lässt `limit_peak` Stille und Signale bis zur Pegelgrenze unverändert. Eine erneute Prüfung erhält die bereits protokollierte Absenkung.
 - Bricht eine HTTP-Antwort vor der angekündigten Länge ab, meldet KEFplayer einen Verbindungsfehler. Das gilt auch für Fehlerantworten.
 - Radio mit EQ gibt Monosender bei ausschließlich gemeinsamen Einstellungen wieder in Stereo mit dem bisherigen Decoderpegel aus.
 - Bei getrennten Kanaleinstellungen wird Mono vor der Verarbeitung auf beide Seiten verteilt. Das gilt für Dateien, Wiedergabe und erkannte Monosender mit EQ.

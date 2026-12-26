@@ -673,11 +673,19 @@ def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float 
 
 
 def limit_peak(out: np.ndarray, info: dict, ceiling: float) -> None:
-    """Ein gemeinsamer Faktor für den ganzen Titel und alle Kanäle, in-place."""
+    """Nur bei Überschreitung den ganzen Titel auf allen Kanälen gemeinsam absenken."""
     peak = info["peak_out"]
     if not math.isfinite(peak):
         raise ValueError("Nicht endliche Spitze nach der Filterung")
+    if not math.isfinite(ceiling) or ceiling <= 0:
+        raise ValueError("Die Pegelgrenze muss endlich und positiv sein")
+    if peak < 0:
+        raise ValueError("Die Spitze darf nicht negativ sein")
+    if peak <= ceiling:
+        return
     scale = ceiling / peak
+    if scale == 0:
+        raise ValueError("Absenkung nicht darstellbar")
     out *= scale
     info["guard_gain_db"] = 20.0 * math.log10(scale)
     info["warnings"].append(

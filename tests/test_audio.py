@@ -12,6 +12,31 @@ from kefplayer import cli
 
 
 
+@pytest.mark.parametrize("fs", [44100, 48000])
+def test_silent_mono_pcm16_and_right_only_delay(tmp_path, fs):
+    src = tmp_path / "input.wav"
+    inp = np.zeros(1024)
+    sf.write(src, inp, fs, subtype="PCM_24")
+    profile = Profile(filters=[Filter("peq", 1000, -6.0)])
+    report = audio.process_file(src, tmp_path / "filtered", profile, fmt="WAV", bits=16,
+                                dither=False)
+    data, rate = sf.read(report["dst"], always_2d=True)
+    assert rate == fs and data.shape == (1024, 1) and not data.any()
+    assert report["guard_gain_db"] == 0
+
+    inp[200] = 0.5
+    shifted = tmp_path / "impulse.wav"
+    sf.write(shifted, inp, fs, subtype="PCM_24")
+    profile = Profile(channels={1: ChannelSpec(delay_ms=1)})
+    report = audio.process_file(shifted, tmp_path / "delay", profile, fmt="WAV", bits=16,
+                                dither=False)
+    data, rate = sf.read(report["dst"], always_2d=True)
+    delay = round(fs / 1000)
+    assert rate == fs and data.shape == (len(inp) + delay, 2)
+    np.testing.assert_array_equal(data[:, 0], np.pad(inp, (0, delay)))
+    np.testing.assert_array_equal(data[:, 1], np.pad(inp, (delay, 0)))
+
+
 @pytest.mark.parametrize("fs", [44100, 48000, 96000])
 @pytest.mark.parametrize("subtype", ["PCM_16", "PCM_24"])
 def test_neutral_roundtrip_is_bit_exact(tone_factory, tmp_path, fs, subtype):
