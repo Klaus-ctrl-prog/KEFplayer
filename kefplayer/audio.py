@@ -13,6 +13,7 @@ import time
 import warnings
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import soundfile as sf
@@ -63,7 +64,7 @@ def _check_wave(path: str | Path, frames: int, uncompressed: bool) -> None:
         head = stream.read(12)
         if head[:4] not in (b"RIFF", b"RIFX") or head[8:] != b"WAVE":
             return  # Other containers, including RF64, have different size rules.
-        order = "little" if head[:4] == b"RIFF" else "big"
+        order: Literal["little", "big"] = "little" if head[:4] == b"RIFF" else "big"
         length = int.from_bytes(head[4:8], order)
         physical = os.fstat(stream.fileno()).st_size
         # Streaming writers may not know the RIFF length at the start.
