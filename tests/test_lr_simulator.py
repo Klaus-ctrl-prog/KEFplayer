@@ -10,20 +10,8 @@ nach dem lauteren Kanal, wirkt auf beide). Das ist ein Signal- und Simulatortest
 ueber das
 Verhalten einer echten KEF und nichts ueber Klang.
 
-T6c und T12 beschreiben den AKTUELLEN Stand und bewerten ihn nicht:
-  * T6c: Eine Mono-Datei mit einem Profil, das nur Kanal R (Index 1) nennt, gilt nicht als neutral,
-  wird neu kodiert,
-    die R-Kette hat keine Wirkung (die Datei hat keinen zweiten Kanal), Warnung 'Kanal 1 ...
-    ignoriert'.
-    Bei 16 Bit mit Dither weicht die Ausgabe vom Eingang um hoechstens 1 LSB ab; ohne Dither ist
-    sie bitgleich.
-  * T12: Bei 16-Bit-Ausgabe wird auch ein ungefilterter Kanal mit Dither neu quantisiert
-  (hoechstens 1 LSB Abweichung).
-    Bei 24 Bit, ohne Dither und bei neutralem Profil bleibt er bitgleich.
-Eine Aenderung dieses Verhaltens ist nicht beschlossen (Mono und Dither: keine Aenderung nur
-deshalb, weil ein Kanal
-ungefiltert ist). Die Tests halten den Ist-Zustand fest, damit eine spaetere Aenderung bewusst und
-sichtbar geschieht.
+T6c: Bei einem wirksamen L- oder R-Eintrag vor dem Filtern zu Stereo erweitern.
+T12: Auch ein ungefilterter Kanal wird bei aktiver 16-Bit-Ausgabe mit Dither neu quantisiert.
 Der neutrale 16-Bit-Fall (bitgleich, ohne Dither) ist bereits in test_audio.py abgedeckt und hier
 nicht wiederholt.
 """
@@ -174,19 +162,18 @@ def test_mono_uses_common_filters_and_the_L_chain(profile, delay, rig, tmp_path)
     res = player.play_queue([src])[0]
     assert res["end_reason"] == "ended" and res["processed"] is True
     got, _ = decode(mock.fetched[0]["data"])
-    assert got.shape == (ref.shape[0] + delay, 1)
+    channels = 2 if profile.channels else 1
+    assert got.shape == (ref.shape[0] + delay, channels)
+    if channels == 2:
+        np.testing.assert_allclose(got[:len(ref), 1], ref[:, 0], atol=LSB24)
     assert level_db(got[delay : delay + ref.shape[0], 0], ref[:, 0]) == pytest.approx(
         -6.0, abs=0.05
     )
-    assert (
-        res["served_format"]["channels"] == 1 and mock.metadata[0]["res"]["nrAudioChannels"] == "1"
-    )
+    assert res["served_format"]["channels"] == channels
+    assert mock.metadata[0]["res"]["nrAudioChannels"] == str(channels)
 
 
-def test_mono_with_only_an_R_entry_is_processed_but_unchanged_T6c(rig, tmp_path):
-    """T6c, Ist-Zustand: nicht neutral, neu kodiert, Inhalt (24 Bit) bitgleich, Warnung statt
-    Wirkung.
-    """
+def test_mono_with_only_an_R_entry_corrects_right_T6c(rig, tmp_path):
     src = write_source(tmp_path / "mono.flac", channels=1)
     prof = Profile(channels={1: ChannelSpec(filters=[Filter("peq", 1000, -6.0, 2.0)])})
     assert prof.is_neutral() is False
@@ -195,16 +182,15 @@ def test_mono_with_only_an_R_entry_is_processed_but_unchanged_T6c(rig, tmp_path)
     assert res["end_reason"] == "ended" and res["processed"] is True and res["served"] != str(src)
     got, _ = decode(mock.fetched[0]["data"], "int32")
     exp, _ = sf.read(str(src), dtype="int32", always_2d=True)
-    assert np.array_equal(got, exp)
+    assert got.shape == (len(exp), 2)
+    assert np.array_equal(got[:, 0], exp[:, 0])
+    assert level_db(got[:, 1].astype(float), exp[:, 0].astype(float)) == pytest.approx(-6, abs=.05)
     proc = next(e for e in read_log(tmp_path) if e["event"] == "track_processed")
-    assert any("Kanal 1" in w and "ignoriert" in w for w in proc["warnings"])
+    assert any("Mono" in w for w in proc["warnings"])
     assert proc["preamp_db"] == 0.0
 
 
-def test_mono_with_different_lr_chains_applies_only_the_L_chain(rig, tmp_path):
-    """T6d ohne Upmix, Ist-Zustand: Die R-Kette (Pegel, Delay, Filter) hat bei Mono keine
-    Wirkung, Warnung.
-    """
+def test_mixed_queue_applies_both_chains_to_mono_and_stereo(rig, tmp_path):
     src = write_source(tmp_path / "mono.flac", channels=1)
     ref, _ = sf.read(str(src), dtype="float64", always_2d=True)
     prof = Profile(
@@ -214,12 +200,19 @@ def test_mono_with_different_lr_chains_applies_only_the_L_chain(rig, tmp_path):
         }
     )
     mock, server, player = rig(prof)
-    player.play_queue([src])
+    stereo = write_source(tmp_path / "stereo.flac", channels=2)
+    result = player.play_queue([src, stereo])
+    assert [r["end_reason"] for r in result] == ["ended", "ended"]
     got, _ = decode(mock.fetched[0]["data"])
-    assert got.shape == ref.shape  # kein Delay der R-Kette
-    assert level_db(got[:, 0], ref[:, 0]) == pytest.approx(-6.0, abs=0.05)
-    proc = next(e for e in read_log(tmp_path) if e["event"] == "track_processed")
-    assert any("Kanal 1" in w and "ignoriert" in w for w in proc["warnings"])
+    assert got.shape == (len(ref) + 96, 2)
+    assert level_db(got[:len(ref), 0], ref[:, 0]) == pytest.approx(-6.0, abs=0.05)
+    assert not np.any(got[:96, 1])
+    assert level_db(got[96:, 1], ref[:, 0]) == pytest.approx(-3.1, abs=0.1)
+    other, _ = decode(mock.fetched[1]["data"])
+    original, _ = sf.read(str(stereo), dtype="float64", always_2d=True)
+    assert level_db(other[96:, 1], original[:, 1]) == pytest.approx(-6.0, abs=0.05)
+    logs = [e for e in read_log(tmp_path) if e["event"] == "track_processed"]
+    assert [any("Mono" in w for w in e["warnings"]) for e in logs] == [True, False]
 
 
 # ---- T6c / T12 Ist-Zustand bei 16 Bit und Dither
@@ -229,7 +222,7 @@ def int16(path):
     return sf.read(str(path), dtype="int16", always_2d=True)[0].astype(np.int64)
 
 
-def test_mono_16bit_with_only_an_R_entry_changes_samples_by_dither_only_T6c(tmp_path):
+def test_mono_16bit_with_only_an_R_entry_preserves_left_without_dither_T6c(tmp_path):
     src = write_source(tmp_path / "mono16.flac", channels=1, subtype="PCM_16")
     prof = Profile(channels={1: ChannelSpec(filters=[Filter("peq", 1000, -6.0, 2.0)])})
     a = int16(src)
@@ -241,10 +234,10 @@ def test_mono_16bit_with_only_an_R_entry_changes_samples_by_dither_only_T6c(tmp_
         and without["dither"] is False
     )
     b, c = int16(with_dither["dst"]), int16(without["dst"])
-    assert np.array_equal(c, a)  # ohne Dither bitgleich
-    assert (
-        0 < int(np.sum(b != a)) and int(np.max(np.abs(b - a))) == 1
-    )  # mit Dither einzelne Samples um genau 1 LSB
+    assert c.shape == b.shape == (len(a), 2)
+    assert np.array_equal(c[:, 0], a[:, 0])
+    assert np.max(abs(c[:, 1] - a[:, 0])) > 1
+    assert np.max(abs(b[:, 0] - a[:, 0])) == 1
 
 
 def test_stereo_16bit_unfiltered_channel_is_dithered_filtered_channel_within_one_lsb_T12(tmp_path):

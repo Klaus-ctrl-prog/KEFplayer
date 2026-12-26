@@ -182,6 +182,8 @@ def cmd_process(args) -> int:
             overwrite=args.overwrite,
         )
         log.write("process", **rep)
+        for warning in rep["warnings"]:
+            _err(f"Hinweis: {warning}")
         o = rep["out"]
         print(
             f"{f} -> {Path(rep['dst']).name}: {o['format']} {o['samplerate']} Hz {o['bits']} "
@@ -638,9 +640,13 @@ def cmd_radio(args) -> int:
     if e1b:
         assert profile is not None
         rate = choose_rate(rep.sample_rate, args.radio_rate)
-        pipe = RadioPipeline(None, profile, rate=rate, channels=2, supervised=True)
+        # ffmpeg mischt Mono bei -ac 2 mit Pegeländerung. Native Mono-PCM
+        # bis zur Kanalaufteilung im DSP erhalten.
+        inputs = 1 if rep.channels == 1 else 2
+        pipe = RadioPipeline(None, profile, rate=rate, channels=inputs, supervised=True)
         for w in pipe.stats().warnings:
             _err(f"Hinweis: {w}")
+            player.log.write("radio_warning", message=w)
         print(
             "Hinweis: die Lautstaerke des Renderers wird nicht veraendert. Radio mit Raum-EQ "
             f"ueber ffmpeg: {rate} Hz, "
@@ -655,7 +661,7 @@ def cmd_radio(args) -> int:
         def gate(u):
             if cached:
                 return cached.pop()
-            i2, _, v2 = radio.quality_gate(
+            i2, report, v2 = radio.quality_gate(
                 u,
                 favorite=fav,
                 ffprobe=args.ffprobe,
@@ -665,11 +671,15 @@ def cmd_radio(args) -> int:
                 hls_ok=True,
             )
             if v2.ok:
+                if (1 if report.channels == 1 else 2) != inputs:
+                    raise radio.RadioError(
+                        "stream_format_unsupported", "Kanalzahl geändert. Radio neu starten."
+                    )
                 chosen["url"] = i2.url
             return v2
 
         def make(u):
-            d = decoder.Decoder(ff, chosen["url"], rate=rate, channels=2)
+            d = decoder.Decoder(ff, chosen["url"], rate=rate, channels=inputs)
             d.start()
             return d
 

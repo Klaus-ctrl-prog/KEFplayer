@@ -236,7 +236,7 @@ def process_file(
         obits = _BITS[subtype]
         neutral = profile.is_neutral()
         ceiling = None if subtype == "FLOAT" else 1.0 - 2.0 ** -(obits - 1)
-        out, pinfo = dsp.apply_profile(data, fs, profile, ceiling=ceiling)
+        out, pinfo = dsp.apply_source(data, fs, profile, ceiling=ceiling)
         if not np.isfinite(out).all():
             raise ValueError("Nicht endliches Signal nach der Filterung")
         if ceiling is None:

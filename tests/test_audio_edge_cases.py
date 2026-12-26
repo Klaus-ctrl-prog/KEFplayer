@@ -199,18 +199,18 @@ def test_channel_counts_index_0_is_L_1_is_R_others_get_only_common_filters(nch, 
     )
     rep = audio.process_file(src, tmp_path / "out", prof, fmt=fmt)
     out, _ = sf.read(rep["dst"], dtype="float64", always_2d=True)
-    assert out.shape == ref.shape and rep["out"]["channels"] == nch
+    expected = max(nch, 2)
+    assert out.shape == (len(ref), expected) and rep["out"]["channels"] == expected
     want = {
         0: -5.0,
         1: -6.0,
     }  # gemeinsamer Filter -3 dB, dazu L -2 dB bzw. R -3 dB (zweiter Filter gleicher Art)
-    for ch in range(nch):
-        assert level_db(out[:, ch], ref[:, ch], fs) == pytest.approx(
+    for ch in range(expected):
+        assert level_db(out[:, ch], ref[:, ch % nch], fs) == pytest.approx(
             want.get(ch, -3.0), abs=0.05
         ), f"Kanal {ch}"
     assert rep["preamp_db"] == 0.0
-    ignored = [w for w in rep["warnings"] if "Kanal 1" in w and "ignoriert" in w]
-    assert bool(ignored) == (nch == 1)  # nur bei Mono fehlt der Kanal, den das Profil nennt
+    assert any("Mono" in w for w in rep["warnings"]) == (nch == 1)
 
 
 def test_six_channel_delay_pads_every_channel_to_the_common_length(tmp_path):
