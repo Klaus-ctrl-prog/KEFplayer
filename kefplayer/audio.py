@@ -10,6 +10,7 @@ import errno
 import os
 import secrets
 import time
+import warnings
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -63,24 +64,40 @@ def _check_wave(path: str | Path, frames: int, uncompressed: bool) -> None:
         if head[:4] not in (b"RIFF", b"RIFX") or head[8:] != b"WAVE":
             return  # Other containers, including RF64, have different size rules.
         order = "little" if head[:4] == b"RIFF" else "big"
-        end = 8 + int.from_bytes(head[4:8], order)
-        if end > os.fstat(stream.fileno()).st_size:
+        length = int.from_bytes(head[4:8], order)
+        physical = os.fstat(stream.fileno()).st_size
+        # Streaming writers may not know the RIFF length at the start.
+        end = physical if length in (0, 0xFFFFFFFF) else 8 + length
+        if end > physical:
             raise InvalidWave("WAV-Datei abgeschnitten. Vollständige Quelle prüfen.")
         alignment = 0
         found = False
         while stream.tell() < end:
+            if found and end - stream.tell() < 8:
+                break  # Short trailer after a complete data chunk.
             chunk = stream.read(8)
             if len(chunk) != 8:
                 raise InvalidWave("WAV-Blockkopf unvollständig.")
             size = int.from_bytes(chunk[4:], order)
+            unknown = chunk[:4] == b"data" and size == 0xFFFFFFFF
+            if unknown:
+                size = end - stream.tell()
             next_offset = stream.tell() + size
             if next_offset > end:
                 raise InvalidWave("WAV-Block reicht über das Dateiende hinaus.")
             if chunk[:4] == b"fmt " and size >= 16:
                 alignment = int.from_bytes(stream.read(16)[12:14], order)
             if chunk[:4] == b"data":
+                if not length and not size:
+                    raise InvalidWave("WAV-Datei ohne Größenangaben.")
                 if found or (uncompressed and (not alignment or size != frames * alignment)):
                     raise InvalidWave("WAV-Audiodaten und Anzahl der Samples widersprechen sich.")
+                if unknown:
+                    warnings.warn(
+                        "WAV-Datenlänge unbekannt. Vollständigkeit nicht prüfbar.",
+                        RuntimeWarning,
+                        stacklevel=3,
+                    )
                 found = True
             stream.seek(next_offset + size % 2)
         if not found:

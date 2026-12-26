@@ -17,6 +17,45 @@ def _wav():
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
+@pytest.mark.parametrize("riff_size,data_size,tail", [
+    (0xFFFFFFFF, 0xFFFFFFFF, b""),
+    (0, 14400, b""),
+    (0xFFFFFFFF, 14400, b""),
+    (None, 14400, b"tail"),
+])
+def test_complete_wave_with_stream_header_or_trailing_bytes(tmp_path, riff_size, data_size, tail):
+    import warnings
+
+    src = tmp_path / "stream.wav"
+    pcm = b"\x00\x00\x20" * 4800
+    raw = bytearray(_wav()[:-30] + pcm + tail)
+    struct.pack_into("<I", raw, 4, len(raw) - 8 if riff_size is None else riff_size)
+    struct.pack_into("<I", raw, raw.index(b"data") + 4, data_size)
+    src.write_bytes(raw)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        if data_size == 0xFFFFFFFF:
+            with pytest.warns(RuntimeWarning, match="Vollständigkeit"):
+                data, rate, info = audio.read_audio(src)
+        else:
+            data, rate, info = audio.read_audio(src)
+    assert info.frames == len(data) == 4800 and rate == 48000
+    assert (data == 0.25).all()
+
+
+@pytest.mark.parametrize("riff_size,data_size,missing", [
+    (0, 0, 0), (0xFFFFFFFF, 30, 3), (0, 30, 1), (0xFFFFFFFF, 0xFFFFFFFF, 1),
+])
+def test_stream_header_does_not_hide_proven_damage(tmp_path, riff_size, data_size, missing):
+    src = tmp_path / "bad.wav"
+    raw = bytearray(_wav())
+    struct.pack_into("<I", raw, 4, riff_size)
+    struct.pack_into("<I", raw, raw.index(b"data") + 4, data_size)
+    src.write_bytes(raw[:len(raw) - missing])
+    with pytest.raises(audio.InvalidWave):
+        audio.read_audio(src)
+
+
 def test_valid_wave_with_padded_chunk(tmp_path):
     src = tmp_path / "audio.wav"
     src.write_bytes(_wav())
