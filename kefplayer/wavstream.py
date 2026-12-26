@@ -1,8 +1,13 @@
 """WAV-PCM-24-Bit-Verpackung fuer Live-Streams (Phase E1b, E-16). Reiner Python/NumPy-Code, kein
 ffmpeg.
 
-ANNAHME (an echter KEF Gen1 ungeprueft): ein WAV mit Groessenfeldern 0xFFFFFFFF wird als Endlosstrom
-akzeptiert. Kein Dither; Spitzen ueber Vollaussteuerung werden begrenzt UND gezaehlt (clip counter).
+Ob die KEF Gen1 0xFFFFFFFF als Endlosstrom akzeptiert, ist am eigenen Geraet ungeprueft.
+ls50stream berichtet fuer die LS50 Wireless Gen1, dass die Box am angegebenen Datenende
+trennt. Dort wird WAVE_FORMAT_EXTENSIBLE verwendet, hier PCM. Bei woertlicher Auslegung
+reichen die Daten bei 24 Bit Stereo und 44,1 kHz fuer rund 4,5 Stunden.
+https://github.com/kaihagseth/ls50stream/blob/d5c1b85fa30d9ff1e1e6309d21843fe667f84f96/engine/src/stream.rs#L11-L15
+
+Kein Dither. Spitzen ueber Vollaussteuerung werden begrenzt UND gezaehlt (clip counter).
 """
 from __future__ import annotations
 
