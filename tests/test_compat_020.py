@@ -18,7 +18,8 @@ voneinander unabhaengige
     dsp.py). Auch der
     Frequenzgang (kefplayer response) und die Auto-Preamp-Regel werden gegen diese Referenz
     geprueft.
-(c) Warnungen und Fehlermeldungen (Wortlaut) sind identisch zu 0.2.0.
+(c) Warnungen und Fehlermeldungen (Wortlaut) sind identisch zu 0.2.0 bis auf die
+    zusätzliche Absenkung im 24-Bit-Dateiweg bei j3. Dafür gilt die neue True-Peak-Referenz.
 
 Die gespeicherten 0.2.0-Werte stehen in data/compat_020/expected.json (erzeugt mit
 data/compat_020/make_expected.py
@@ -258,11 +259,31 @@ def test_process_file_24bit_matches_020(name, tmp_path):
     out, ofs = sf.read(rep["dst"], dtype="float64", always_2d=True)
     assert ofs == fs and list(out.shape) == ex["shape"]
     assert rep["preamp_db"] == ex["preamp_db"] and rep["delay_samples"] == ex["delay_samples"]
-    assert rep["warnings"] == exp["validate"] + ex["warnings"]
+    expected_warnings = exp["validate"] + ex["warnings"]
+    ratio = 1.0
+    if name == "j3_manual_preamp_delay.json":
+        # Only this fixture reaches the guard. Keep the original 0.2.0 snapshot
+        # and independently compute the additional gain on decoded source PCM.
+        from kefplayer.true_peak import FIR
+
+        pcm, _ = sf.read(src, always_2d=True)
+        ref = ref_apply(exp["to_dict"], pcm, fs, ex["preamp_db"], ex["delay_samples"], 0.0)
+        sample = np.max(np.abs(ref))
+        peak = max(sample, np.max(np.abs(signal.upfirdn(FIR, ref, up=4, axis=0))))
+        gain = 20 * math.log10(cc.CEILING / peak) - 0.70
+        assert gain < ex["guard_gain_db"] and rep["guard_gain_db"] == pytest.approx(gain)
+        expected_warnings[-1] = (
+            f"Clipping-Schutz: Stueck um {-gain:.2f} dB abgesenkt "
+            f"(Spitze {20 * math.log10(sample):+.2f} dBFS)"
+        )
+        np.testing.assert_allclose(out, ref * 10 ** (gain / 20), rtol=0, atol=0.5001 * LSB24)
+        ratio = 10 ** ((gain - ex["guard_gain_db"]) / 20)
+    assert rep["warnings"] == expected_warnings
     assert rep["neutral"] == exp["is_neutral"]
     for c in range(nch):
-        assert float(np.sqrt(np.mean(out[:, c] ** 2))) == pytest.approx(ex["rms"][c], abs=3 * LSB24)
-        assert float(np.max(np.abs(out[:, c]))) == pytest.approx(ex["peak"][c], abs=3 * LSB24)
+        rms = float(np.sqrt(np.mean(out[:, c] ** 2)))
+        assert rms == pytest.approx(ex["rms"][c] * ratio, abs=3 * LSB24)
+        assert np.max(np.abs(out[:, c])) == pytest.approx(ex["peak"][c] * ratio, abs=3 * LSB24)
 
 
 def test_neutral_profile_file_roundtrip_is_bit_exact_like_020(tmp_path):
