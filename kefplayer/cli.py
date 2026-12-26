@@ -13,6 +13,7 @@ from . import __version__, audio, dsp, upnp
 import soundfile as sf
 from .mediaserver import MediaServer, local_ip_for
 from .player import Player, collect_files
+from .processing import FIREWALL_HINT
 from .runlog import RunLog
 from .true_peak import peak_text
 
@@ -236,6 +237,8 @@ def _print_event(rec: dict) -> None:
         if rec.get("error"):
             extra.append(rec["error"])
         print(f"  Ende: {rec['end_reason']}" + (" (" + "; ".join(extra) + ")" if extra else ""))
+        if rec["end_reason"] == "never_started" and not rec.get("requests"):
+            print(FIREWALL_HINT)
     elif ev == "processing":
         print(f"  {rec['text']}", flush=True)
     elif ev == "stream_start":
