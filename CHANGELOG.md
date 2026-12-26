@@ -6,6 +6,7 @@
 
 ### Behoben
 
+- Bricht eine HTTP-Antwort vor der angekündigten Länge ab, meldet KEFplayer einen Verbindungsfehler. Das gilt auch für Fehlerantworten.
 - Der Zeitgeber für HTTP-Antworten verwendet einen eigenen Socket-Handle. Die Gesamtfrist bleibt auch dann wirksam, wenn der Leser seine Verbindung gleichzeitig schließt.
 
 ### Hinzugefügt

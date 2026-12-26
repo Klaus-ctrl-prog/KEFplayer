@@ -186,8 +186,18 @@ def check_url(url: str, *, what: str = "URL", anchor: str | None = None) -> str:
 def _read_limited(resp, limit: int) -> bytes:
     getheader = getattr(resp, "getheader", None)
     cl = getheader("Content-Length") if callable(getheader) else None
-    if cl and cl.strip().isdigit() and int(cl) > limit:
-        raise UpnpError(None, f"Antwort zu gross (Content-Length {int(cl)} > {limit} Byte)")
+    # Kein Rumpf bei 204/304. Bei chunked bestimmt die Chunkfolge die Länge.
+    framed = getattr(resp, "status", None) not in (204, 304) and not getattr(resp, "chunked", False)
+    expected = None
+    if framed and cl is not None:
+        value = cl.strip()
+        if not value.isascii() or not value.isdigit():
+            raise ConnectionError("HTTP-Antwort mit ungültiger Content-Length")
+        # Auch ein sehr langes Feld ohne unbeschränkte Ganzzahlkonvertierung behandeln.
+        digits = value.lstrip("0") or "0"
+        if len(digits) > len(str(limit)) or int(digits) > limit:
+            raise UpnpError(None, f"Antwort zu gross (Content-Length > {limit} Byte)")
+        expected = int(digits)
     try:
         buf = bytearray()
         while True:
@@ -197,12 +207,17 @@ def _read_limited(resp, limit: int) -> bytes:
             buf += chunk
             if len(buf) > limit:
                 raise UpnpError(None, f"Antwort zu gross (> {limit} Byte)")
-        return bytes(buf)
+        data = bytes(buf)
+    except http.client.IncompleteRead as exc:
+        raise ConnectionError("HTTP-Antwort unvollständig") from exc
     except TypeError:  # einfache Antwortobjekte ohne read(n)
         data = resp.read()
         if len(data) > limit:
             raise UpnpError(None, f"Antwort zu gross (> {limit} Byte)") from None
-        return data
+    # read(n) kann bei vorzeitigem EOF still einen zu kurzen Rumpf liefern.
+    if expected is not None and len(data) != expected:
+        raise ConnectionError(f"HTTP-Antwort unvollständig ({len(data)} von {expected} Byte)")
+    return data
 
 
 class _TrackedRequest(urllib.request.Request):
@@ -229,8 +244,6 @@ def _fetch(req: _TrackedRequest, timeout: float) -> tuple[int, bytes]:
         except urllib.error.HTTPError as e:
             try:
                 body = _read_limited(e, MAX_RESPONSE_BYTES)
-            except (OSError, http.client.HTTPException):
-                body = b""
             finally:
                 e.close()
             return e.code, body
