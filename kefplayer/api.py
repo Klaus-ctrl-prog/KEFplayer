@@ -57,6 +57,7 @@ REJECT_LINGER_S = (
     2.0  # so lange darf ein abgewiesener Client seine Anfrage noch loswerden und selbst schliessen
 )
 REJECT_DRAIN_MAX = 65536  # so viele Bytes werden dabei hoechstens gelesen und verworfen
+METHOD_LINGER_S = 0.1  # 405 im normalen Anfrage-Thread nur kurz nachlaufen lassen
 MAX_REJECT_THREADS = 8  # gleichzeitig wartende Abweisungen; darueber wird sofort hart geschlossen
 MIN_LIVE_INTERVAL_S = 0.5
 READ_ONLY_ACTIONS = ("GetTransportInfo", "GetPositionInfo")
@@ -1879,6 +1880,25 @@ def _build_503() -> bytes:
 _RESPONSE_503 = _build_503()
 
 
+def _finish_rejection(request: socket.socket, deadline: float, remaining: int) -> None:
+    """Antwort beenden und noch ausstehende Bytes begrenzt verwerfen.
+
+    Ungelesene TCP-Daten koennen unter Windows die Antwort beim Schliessen
+    durch einen Reset verlieren lassen. Was der HTTP-Parser schon gepuffert
+    hat, ist bereits vom Socket gelesen. Keine Laengenangabe des Clients nutzen.
+    """
+    request.shutdown(socket.SHUT_WR)
+    while remaining > 0:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            break
+        request.settimeout(left)
+        chunk = request.recv(min(remaining, 4096))
+        if not chunk:
+            break
+        remaining -= len(chunk)
+
+
 class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = (
@@ -1943,17 +1963,7 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
             deadline = time.monotonic() + REJECT_LINGER_S
             request.settimeout(REJECT_LINGER_S)
             request.sendall(_RESPONSE_503)
-            request.shutdown(socket.SHUT_WR)
-            drained = 0
-            while drained < REJECT_DRAIN_MAX:
-                left = deadline - time.monotonic()
-                if left <= 0:
-                    break
-                request.settimeout(left)
-                chunk = request.recv(4096)
-                if not chunk:  # Client hat selbst geschlossen: sauberes Ende ohne Reset
-                    break
-                drained += len(chunk)
+            _finish_rejection(request, deadline, REJECT_DRAIN_MAX)
         except OSError:
             # Client weg, Zeit abgelaufen oder Verbindung schon zurueckgesetzt: nichts mehr zu
             # retten
@@ -2025,9 +2035,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self, code, message=None, explain=None
     ):  # JSON statt HTML; unbekannte Methoden -> 405
         if code == 501:
-            return self._error(
-                405, "Nur GET und HEAD erlaubt (nur lesende API)", {"Allow": "GET, HEAD"}
-            )
+            return self._reject_method()
         try:
             short = HTTPStatus(code).phrase
         except ValueError:
@@ -2036,7 +2044,43 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _method_not_allowed(self):
         self.server.collector.count_request("rejected_method")
+        self._reject_method()
+
+    def _reject_method(self) -> None:
+        # Windows kann die 405 beim Schliessen mit ungelesenen Daten verwerfen.
+        # Einen kleinen angekuendigten Inhalt vor der Antwort lesen. Keine
+        # Steuerdaten auswerten und nie unbegrenzt auf fehlende Bytes warten.
+        deadline = time.monotonic() + METHOD_LINGER_S
+        left = REJECT_DRAIN_MAX
+        lengths = self.headers.get_all("Content-Length", [])
+        length = lengths[0].strip() if len(lengths) == 1 else ""
+        if (
+            "Expect" not in self.headers
+            and "Transfer-Encoding" not in self.headers
+            and re.fullmatch(r"[0-9]{1,10}", length)
+            and 0 < int(length) <= left
+        ):
+            wanted = int(length)
+            try:
+                while wanted:
+                    seconds = deadline - time.monotonic()
+                    if seconds <= 0:
+                        break
+                    self.connection.settimeout(seconds)
+                    chunk = self.rfile.read1(min(wanted, 4096))
+                    if not chunk:
+                        break
+                    wanted -= len(chunk)
+                    left -= len(chunk)
+            except OSError:
+                pass  # Auch bei unvollstaendigem Inhalt die Ablehnung senden.
+            finally:
+                self.connection.settimeout(self.timeout)
         self._error(405, "Nur GET und HEAD erlaubt (nur lesende API)", {"Allow": "GET, HEAD"})
+        try:
+            _finish_rejection(self.connection, deadline, left)
+        except OSError:
+            pass  # Gegenstelle hat geschlossen oder das Zeitbudget ist verbraucht.
 
     do_POST = do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _method_not_allowed
 

@@ -206,6 +206,127 @@ def _raw(port, payload, timeout=3.0, read=True):
         s.close()
 
 
+@pytest.mark.parametrize(
+    "headers,body",
+    [
+        (b"Content-Length: 9", b"abc"),
+        (b"Content-Length: 1", b"more bytes"),
+        (b"Content-Length: invalid", b"abc"),
+        (b"Content-Length: 3\r\nContent-Length: 7", b"abc"),
+        (b"Transfer-Encoding: chunked", b"3\r\nabc\r\n0\r\n\r\n"),
+        (b"Content-Length: 99999999999999999999999999", b"x" * 32768),
+    ],
+)
+def test_post_rejected_without_trusting_framing(srv, headers, body):
+    before = srv.collector.snapshot()["seq"]
+    request = b"POST /api/v1/status HTTP/1.1\r\nHost: localhost\r\n" + headers + b"\r\n\r\n"
+    response = _raw(srv.port, request + body)
+    head, data = response.split(b"\r\n\r\n", 1)
+    assert head.startswith(b"HTTP/1.0 405 ") and b"Allow: GET, HEAD" in head
+    assert json.loads(data)["error"]["status"] == 405
+    assert call(srv.port, "/api/v1/status")[0] == 200
+    assert srv.collector.snapshot()["seq"] == before
+
+
+def test_small_post_is_read_before_405_with_one_budget(monkeypatch):
+    from email.message import Message
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    handler = object.__new__(api._Handler)
+    handler.headers = Message()
+    handler.headers["Content-Length"] = "7"
+    handler.connection = Mock()
+    handler.rfile = Mock()
+    handler.rfile.read1.side_effect = [b"abc", b"defg"]
+    events = []
+
+    def reply(code, message, extra):
+        assert code == 405 and extra["Allow"] == "GET, HEAD"
+        events.append(handler.rfile.read1.call_count)
+
+    handler._error = reply
+    drain = Mock()
+    monkeypatch.setattr(api, "_finish_rejection", drain)
+    clock = iter([1.0, 1.01, 1.02])
+    monkeypatch.setattr(api, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    handler._reject_method()
+    assert events == [2]
+    assert [c.args[0] for c in handler.rfile.read1.call_args_list] == [7, 4]
+    assert [c.args[0] for c in handler.connection.settimeout.call_args_list] == pytest.approx(
+        [api.METHOD_LINGER_S - 0.01, api.METHOD_LINGER_S - 0.02, handler.timeout]
+    )
+    drain.assert_called_once_with(
+        handler.connection, 1.0 + api.METHOD_LINGER_S, api.REJECT_DRAIN_MAX - 7
+    )
+
+
+def test_oversized_post_does_not_hold_server(srv):
+    before = srv.collector.snapshot()["seq"]
+    payload = b"x" * (api.REJECT_DRAIN_MAX * 4)
+    header = f"POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: {len(payload)}\r\n\r\n"
+    try:
+        data = _raw(srv.port, header.encode() + payload, timeout=1.5)
+    except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+        # Jenseits des Leselimits darf der Peer beim Senden schon getrennt sein.
+        data = b""
+    assert not data or data.startswith(b"HTTP/1.0 405 ")
+    assert call(srv.port, "/api/v1/status")[0] == 200
+    assert srv.collector.snapshot()["seq"] == before
+
+
+@pytest.mark.parametrize("length", [20, 500000])
+def test_incomplete_post_gets_405_and_releases_slot(srv, monkeypatch, length):
+    # Der Absender wartet auf die Antwort und sendet den Rest nie.
+    done = threading.Event()
+    finish = api._Handler.finish
+
+    def watched(handler):
+        try:
+            finish(handler)
+        finally:
+            if handler.command == "POST":
+                done.set()
+
+    monkeypatch.setattr(api._Handler, "finish", watched)
+    with socket.create_connection(("127.0.0.1", srv.port), timeout=1.5) as s:
+        s.sendall(
+            f"POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: {length}\r\n\r\nx".encode()
+        )
+        assert call(srv.port, "/api/v1/status")[0] == 200
+        assert s.recv(4096).startswith(b"HTTP/1.0 405 ")
+        assert done.wait(1.0)
+
+
+def test_discard_stops_at_byte_limit_or_absolute_deadline(monkeypatch):
+    from types import SimpleNamespace
+
+    class Peer:
+        def __init__(self):
+            self.sizes = []
+            self.timeouts = []
+
+        def shutdown(self, how):
+            assert how == socket.SHUT_WR
+
+        def settimeout(self, seconds):
+            self.timeouts.append(seconds)
+
+        def recv(self, n):
+            self.sizes.append(n)
+            return b"x" * n
+
+    peer = Peer()
+    api._finish_rejection(peer, time.monotonic() + 10, 4101)
+    assert peer.sizes == [4096, 5]
+    peer = Peer()
+    ticks = iter([1.0, 1.2])
+    monkeypatch.setattr(api, "time", SimpleNamespace(monotonic=lambda: next(ticks)))
+    api._finish_rejection(peer, 1.1, 4101)
+    assert peer.sizes == [4096]
+    assert peer.timeouts == pytest.approx([0.1])
+
+
 def test_garbage_and_oversize_requests_get_json_errors_and_server_survives(srv):
     for payload in (
         b"GARBAGE\r\n\r\n",
