@@ -488,6 +488,57 @@ def test_f06_uebergrosse_soap_antwort(monkeypatch):
         own.close()
 
 
+@pytest.mark.parametrize("status", [b"200 OK", b"500 Internal Server Error"])
+@pytest.mark.parametrize("count", [0, 5, 39])
+def test_incomplete_response_is_connection_error(status, count):
+    def short(conn):
+        conn.sendall(b"HTTP/1.1 " + status + b"\r\nContent-Length: 40\r\n\r\n" + b"x" * count)
+
+    server = _RawServer(short)
+    try:
+        with pytest.raises(ConnectionError, match=rf"{count} von 40 Byte"):
+            upnp.http_get(server.url(), timeout=2)
+    finally:
+        server.close()
+
+
+@pytest.mark.parametrize("header,body,expected", [
+    (b"Content-Length: 5", b"12345", b"12345"),
+    (b"Content-Length: 0", b"", b""),
+    (b"Connection: close", b"123", b"123"),
+    (b"Transfer-Encoding: chunked", b"3\r\n123\r\n0\r\n\r\n", b"123"),
+])
+def test_valid_framing(header, body, expected):
+    server = _RawServer(lambda c: c.sendall(b"HTTP/1.1 200 OK\r\n" + header + b"\r\n\r\n" + body))
+    try:
+        assert upnp.http_get(server.url(), timeout=2) == expected
+    finally:
+        server.close()
+
+
+@pytest.mark.parametrize("length", [b"-1", b"none", b"3, 5"])
+def test_invalid_length(length):
+    reply = b"HTTP/1.1 200 OK\r\nContent-Length: " + length + b"\r\n\r\nabc"
+    server = _RawServer(lambda c: c.sendall(reply))
+    try:
+        with pytest.raises(ConnectionError, match="Content-Length"):
+            upnp.http_get(server.url(), timeout=2)
+    finally:
+        server.close()
+
+
+def test_short_read_without_size_parameter():
+    class Reply:
+        def getheader(self, name):
+            return "7"
+
+        def read(self):
+            return b"short"
+
+    with pytest.raises(ConnectionError, match="5 von 7 Byte"):
+        upnp._read_limited(Reply(), 7)
+
+
 @pytest.mark.parametrize("phase", ["header", "body"])
 def test_f06_tropfende_antwort_endet_in_gesamtfrist(phase):
     stop = threading.Event()
