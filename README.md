@@ -12,6 +12,14 @@ Im Bass prägt der Raum den Klang oft stärker als Lautsprecher oder Quelle: Rau
 
 Ein Klanggewinn durch KEFplayer ist noch **nicht nachgewiesen** (siehe „Stand der Prüfung“).
 
+## Messungstitel bei REW-Textdateien
+
+Steht direkt nach `Equaliser:` eine Anweisung wie `Channel: L` oder
+`Preamp: -6 dB`, kann sie auch der Messungstitel sein. KEFplayer zeigt
+beim Import einen Hinweis und verarbeitet die Zeile weiterhin als Anweisung.
+War sie als Titel gedacht, die Messung vor dem Abspielen umbenennen
+(z. B. in „Sofa links“), erneut exportieren und die Kanäle und Pegel prüfen.
+
 ## Mono und getrennte Einstellungen
 
 Hat ein Profil für links oder rechts einen Filter, Pegelversatz oder Delay,

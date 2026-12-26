@@ -6,6 +6,7 @@
 
 ### Behoben
 
+- Der Textimport weist auf eine mögliche Verwechslung von REW-Messungstitel und erster Anweisung mit Zeilennummer hin. Die Auswertung gültiger Anweisungen bleibt erhalten.
 - Auch beim direkten Python-Aufruf lässt `limit_peak` Stille und Signale bis zur Pegelgrenze unverändert. Eine erneute Prüfung erhält die bereits protokollierte Absenkung.
 - Bricht eine HTTP-Antwort vor der angekündigten Länge ab, meldet KEFplayer einen Verbindungsfehler. Das gilt auch für Fehlerantworten.
 - Radio mit EQ gibt Monosender bei ausschließlich gemeinsamen Einstellungen wieder in Stereo mit dem bisherigen Decoderpegel aus.

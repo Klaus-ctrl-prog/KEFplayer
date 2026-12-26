@@ -374,6 +374,44 @@ def test_rew_ohne_titel_verschluckt_keine_unbekannte_zeile(zeile):
         dsp.parse_apo(REW_OHNE_TITEL + zeile + "\n" + FILTERZEILE)
 
 
+@pytest.mark.parametrize("command", [
+    "Channel: L", "Preamp: -6 dB", "Delay: 2 ms", "Filter 5: ON PK Fc 70 Hz Gain -2 dB Q 1",
+])
+def test_rew_ambiguous_title_keeps_directive_and_warns(command, capsys, tmp_path):
+    from kefplayer import cli
+
+    path = tmp_path / "export.txt"
+    text = REW_OHNE_TITEL + "\n" + command + "\n" + FILTERZEILE
+    path.write_text(text, encoding="utf-8")
+    profile = cli.load_profile(str(path))
+    expected = dsp.parse_apo(command + "\n" + FILTERZEILE)
+    assert profile.channels == expected.channels
+    assert profile.filters == expected.filters
+    assert profile.preamp_db == expected.preamp_db
+    notice = [s for s in profile.notes if "Messungstitel" in s]
+    assert len(notice) == 1 and "Zeile 10" in notice[0]
+    assert notice[0] in capsys.readouterr().err
+
+
+def test_rew_ambiguous_title_does_not_consume_next_channel():
+    profile = dsp.parse_apo(REW_OHNE_TITEL + "Channel: L\nChannel: R\n" + FILTERZEILE)
+    assert not profile.channel_filters(0)
+    assert [f.fc for f in profile.channel_filters(1)] == [100]
+    assert any("Messungstitel" in s for s in profile.notes)
+
+
+@pytest.mark.parametrize("heading", ["Sofa links", "# Kommentar"])
+def test_rew_unambiguous_heading_does_not_warn(heading):
+    profile = dsp.parse_apo(REW_OHNE_TITEL + heading + "\n" + FILTERZEILE)
+    assert len(profile.filters) == 1
+    assert not profile.notes
+
+
+def test_rew_invalid_directive_is_still_rejected():
+    with pytest.raises(ValueError, match="Zeile 9"):
+        dsp.parse_apo(REW_OHNE_TITEL + "Filter: Test\nChannel: R\n" + FILTERZEILE)
+
+
 def test_rew_ohne_titel_behaelt_erste_anweisung():
     links = dsp.parse_apo(REW_OHNE_TITEL + "Channel: L\n" + FILTERZEILE)
     assert not links.filters and len(links.channels[0].filters) == 1 and 1 not in links.channels

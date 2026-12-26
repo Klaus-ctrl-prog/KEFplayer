@@ -12,6 +12,22 @@ from kefplayer import cli
 
 
 
+@pytest.mark.parametrize("bits", [16, 24, 32])
+def test_integer_pcm_level_from_hand_packed_wav(tmp_path, bits):
+    import wave
+
+    path = tmp_path / "reference.wav"
+    full = 1 << (bits - 1)
+    values = [-full, -full // 2, -1, 0, 1, full // 2, full - 1]
+    packed = b"".join(n.to_bytes(bits // 8, "little", signed=True) for n in values)
+    with wave.open(str(path), "wb") as stream:
+        stream.setparams((1, bits // 8, 48000, 0, "NONE", "NONE"))
+        stream.writeframes(packed)
+    data, fs, info = audio.read_audio(path)
+    assert info.bits == bits and fs == 48000
+    np.testing.assert_array_equal(data[:, 0], np.asarray(values, dtype=float) / full)
+
+
 @pytest.mark.parametrize("fs", [44100, 48000])
 def test_silent_mono_pcm16_and_right_only_delay(tmp_path, fs):
     src = tmp_path / "input.wav"

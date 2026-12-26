@@ -70,6 +70,7 @@ def read_audio(path: str | Path):
     info = probe(path)
     if info.subtype.startswith("PCM"):
         raw, fs = sf.read(str(path), dtype="int32", always_2d=True)
+        # libsndfile liefert PCM linksbündig in int32, auch bei 16 und 24 Bit.
         data = raw.astype(np.float64) / 2147483648.0
     else:
         data, fs = sf.read(str(path), dtype="float64", always_2d=True)
