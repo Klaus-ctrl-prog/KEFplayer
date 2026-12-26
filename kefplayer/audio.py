@@ -10,8 +10,10 @@ import errno
 import os
 import secrets
 import time
+import warnings
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import soundfile as sf
@@ -51,8 +53,70 @@ class AudioInfo:
         return asdict(self)
 
 
+class InvalidWave(ValueError):
+    """The physical file contradicts its WAVE header. Never pass it through."""
+
+
+def _check_wave(path: str | Path, frames: int, uncompressed: bool) -> None:
+    # libsndfile can shorten the reported frame count to the available bytes.
+    # Check the original RIFF lengths without allocating the declared chunks.
+    with Path(path).open("rb") as stream:
+        head = stream.read(12)
+        if head[:4] not in (b"RIFF", b"RIFX") or head[8:] != b"WAVE":
+            return  # Other containers, including RF64, have different size rules.
+        order: Literal["little", "big"] = "little" if head[:4] == b"RIFF" else "big"
+        length = int.from_bytes(head[4:8], order)
+        physical = os.fstat(stream.fileno()).st_size
+        # Streaming writers may not know the RIFF length at the start.
+        end = physical if length in (0, 0xFFFFFFFF) else 8 + length
+        if end > physical:
+            raise InvalidWave("WAV-Datei abgeschnitten. Vollständige Quelle prüfen.")
+        alignment = 0
+        found = False
+        while stream.tell() < end:
+            if found and end - stream.tell() < 8:
+                break  # Short trailer after a complete data chunk.
+            chunk = stream.read(8)
+            if len(chunk) != 8:
+                raise InvalidWave("WAV-Blockkopf unvollständig.")
+            size = int.from_bytes(chunk[4:], order)
+            unknown = chunk[:4] == b"data" and size == 0xFFFFFFFF
+            if unknown:
+                size = end - stream.tell()
+            next_offset = stream.tell() + size
+            if next_offset > end:
+                raise InvalidWave("WAV-Block reicht über das Dateiende hinaus.")
+            if chunk[:4] == b"fmt " and size >= 16:
+                alignment = int.from_bytes(stream.read(16)[12:14], order)
+            if chunk[:4] == b"data":
+                if not length and not size:
+                    raise InvalidWave("WAV-Datei ohne Größenangaben.")
+                if found or (uncompressed and (not alignment or size != frames * alignment)):
+                    raise InvalidWave("WAV-Audiodaten und Anzahl der Samples widersprechen sich.")
+                if unknown:
+                    warnings.warn(
+                        "WAV-Datenlänge unbekannt. Vollständigkeit nicht prüfbar.",
+                        RuntimeWarning,
+                        stacklevel=3,
+                    )
+                found = True
+            stream.seek(next_offset + size % 2)
+        if not found:
+            raise InvalidWave("WAV-Audiodaten fehlen.")
+
+
 def probe(path: str | Path) -> AudioInfo:
-    i = sf.info(str(path))
+    try:
+        i = sf.info(str(path))
+    except sf.LibsndfileError as exc:
+        if Path(path).is_file():
+            with Path(path).open("rb") as stream:
+                head = stream.read(12)
+            if head[:4] in (b"RIFF", b"RIFX") and head[8:] == b"WAVE":
+                raise InvalidWave("WAV-Datei unlesbar oder unvollständig.") from exc
+        raise
+    if i.format in ("WAV", "WAVEX"):
+        _check_wave(path, i.frames, i.subtype in _BITS)
     return AudioInfo(
         format=i.format,
         subtype=i.subtype,
@@ -76,6 +140,10 @@ def read_audio(path: str | Path):
     else:
         data, fs = sf.read(str(path), dtype="float64", always_2d=True)
         _check_samples(data)
+    if int(fs) != info.samplerate or data.shape[1] != info.channels or (
+        info.subtype in _BITS and len(data) != info.frames
+    ):
+        raise ValueError("Gelesene Audiodaten stimmen nicht mit den Dateiangaben überein.")
     return data, int(fs), info
 
 
@@ -265,7 +333,7 @@ def process_file(
         data, fs, info = read_audio(src)
     except AudioProcessError:
         raise
-    except sf.LibsndfileError as exc:
+    except (sf.LibsndfileError, InvalidWave) as exc:
         if classify_errors:
             raise AudioProcessError("source_format", str(exc)) from exc
         raise

@@ -362,6 +362,8 @@ class Player:
             )
         try:
             info = audio.probe(path)
+        except audio.InvalidWave as exc:
+            raise audio.AudioProcessError("source_format", str(exc)) from exc
         except Exception:  # noqa: BLE001 - z. B. Format, das libsndfile nicht liest; wird dann unveraendert gereicht
             info = None
         if report is None and info is not None and info.subtype in ("FLOAT", "DOUBLE"):
