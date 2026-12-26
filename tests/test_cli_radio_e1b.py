@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from kefplayer import cli, decoder, radio_supervisor
+from kefplayer import cli, decoder, radio_pipeline, radio_supervisor
 from kefplayer.decoder import FfmpegInfo
 from conftest import make_tone
 from mock_renderer import MockRenderer
@@ -60,6 +60,10 @@ def _args(tmp_path, mock, target, extra=()):
 
 
 def test_e1b_ende_zu_ende_wav_mit_eq_und_pin(tmp_path, monkeypatch, capsys):
+    # Der separate Decoderprozess kann auf belegten Windows-Laeufern laenger
+    # als 200 ms zum Starten brauchen. Hier die vollstaendige PCM-Folge pruefen.
+    # Die 20 ms Ersatzstille sind separat in test_radio_pipeline abgedeckt.
+    monkeypatch.setattr(radio_pipeline, "UNDERRUN_WAIT_S", 3.0)
     exe, seen = _fake_ffmpeg(monkeypatch, tmp_path, frames=96000)
     prof = tmp_path / "p.json"
     prof.write_text(json.dumps({"name": "t", "preamp_db": -6.0, "filters": []}), encoding="utf-8")
