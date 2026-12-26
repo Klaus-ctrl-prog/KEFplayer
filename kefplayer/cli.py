@@ -211,6 +211,8 @@ def _print_event(rec: dict) -> None:
             "Rechenzeit"
         )
     elif ev == "track_start":
+        if rec.get("format_advice"):
+            print(rec["format_advice"], flush=True)
         f = rec.get("served_format") or {}
         fmt = (
             f"{f.get('format', '?')} {f.get('samplerate', '?')} Hz {f.get('bits', '?')} Bit "
@@ -234,13 +236,10 @@ def _print_event(rec: dict) -> None:
         if rec.get("error"):
             extra.append(rec["error"])
         print(f"  Ende: {rec['end_reason']}" + (" (" + "; ".join(extra) + ")" if extra else ""))
+    elif ev == "processing":
+        print(f"  {rec['text']}", flush=True)
     elif ev == "stream_start":
-        how = (
-            "dekodiert, Raum-EQ, 24 Bit"
-            if rec["mime"] == "audio/wav"
-            else "unveraendert durchgeleitet"
-        )
-        print(f"> Radio: {rec['title']}  [{rec['mime']}, {how}, Quelle {rec['source']}]")
+        print(f"> Radio: {rec['title']}  [{rec['mime']}, Quelle {rec['source']}]")
     elif ev == "stream_end":
         error_info = f" ({rec['error']})" if rec.get("error") else ""
         print(f"  Ende: {rec['end_reason']}{error_info}")
@@ -276,7 +275,8 @@ def _check_api_args(args) -> None:
         )
     if args.api_live_interval < 0.5:
         sys.exit(
-            "--api-live-interval: mindestens 0.5 s (sonst zu viel zusaetzlicher Verkehr zur KEF)."
+            "--api-live-interval: mindestens 0.5 s (sonst zu viel "
+            "zusaetzlicher Verkehr zum Geraet)."
         )
 
 
@@ -302,7 +302,7 @@ def _start_api(api_mod, collector, args):
         return None
     print(
         f"Status-API: http://127.0.0.1:{srv.port}/api/v1/diagnostics (nur lesend, nur lokal)"
-        + (", Live-Abfrage an (zusaetzlicher Verkehr zur KEF)" if args.api_live else "")
+        + (", Live-Abfrage an (zusaetzlicher Verkehr zum Geraet)" if args.api_live else "")
     )
     return srv
 
@@ -545,7 +545,7 @@ def cmd_radio_check(args) -> int:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
     print(
         "Hinweis: Ergebnis nur fuer diesen Zeitpunkt; nichts an einen Renderer gesendet; nicht "
-        "an einer KEF Gen1 geprueft."
+        "an echter Hardware geprueft."
     )
     return 0
 
@@ -556,7 +556,7 @@ def _print_radio_event(ev: str, kw: dict) -> None:
     elif ev == "radio_gap":
         rc = kw.get("decoder_exit")
         extra = f", Decoder-Exitcode {rc}" if rc not in (None, 0) else ""
-        print(f"  Radio: Luecke ({kw.get('reason')}{extra}); KEF bekommt Stille")
+        print(f"  Radio: Luecke ({kw.get('reason')}{extra}); Geraet bekommt Stille")
         if rc not in (None, 0) and kw.get("decoder_stderr"):
             print(f"    Decoder: {kw['decoder_stderr']}")
     elif ev == "radio_reconnect_wait":
@@ -610,13 +610,13 @@ def cmd_radio(args) -> int:
     except (
         KeyboardInterrupt
     ):  # F-09: Abbruch waehrend des Qualitaetschecks: nichts gesendet, kein Traceback
-        print("\nAbgebrochen (waehrend der Qualitaetspruefung; nichts an die KEF gesendet).")
+        print("\nAbgebrochen (waehrend der Qualitaetspruefung; nichts an das Geraet gesendet).")
         return 130
     _print_verdict(name, rep, verdict)
     if not verdict.ok:
         _err(
             f"Fehler ({verdict.category}): Stream erfuellt die Qualitaetsregel nicht; nichts an "
-            "die KEF gesendet."
+            "das Geraet gesendet."
         )
         return 2
     renderer = resolve_renderer(args)
@@ -652,9 +652,9 @@ def cmd_radio(args) -> int:
             _err(f"Hinweis: {w}")
             player.log.write("radio_warning", message=w)
         print(
-            "Hinweis: die Lautstaerke des Renderers wird nicht veraendert. Radio mit Raum-EQ "
+            "Hinweis: die Lautstaerke des Renderers wird nicht veraendert. Radio "
             f"ueber ffmpeg: {rate} Hz, "
-            "WAV PCM 24 Bit (an echter KEF Gen1 ungeprueft). Reconnect: "
+            "WAV PCM 24 Bit (an echtem Geraet ungeprueft). Reconnect: "
             f"{'aus' if args.no_reconnect else 'an'}."
         )
         cached = [verdict]
@@ -741,6 +741,7 @@ def cmd_radio(args) -> int:
                 name,
                 radio.mask_url(info.url),
                 source_done=source_done,
+                processing=pipe.dsp.processing,
             )
         else:
             res = player.play_stream(
@@ -749,6 +750,7 @@ def cmd_radio(args) -> int:
                 info.ext,
                 name,
                 radio.mask_url(info.url),
+                processing="ohne EQ · Radio durchgeleitet",
             )
     except KeyboardInterrupt:
         player.stop()
@@ -1047,7 +1049,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--api-live",
         action="store_true",
         help="Position/Transportstatus per gedrosselter, nur lesender Renderer-Abfrage liefern "
-        "(zusaetzlicher Verkehr zur KEF; Standard: aus)",
+        "(zusaetzlicher Verkehr zum Geraet; Standard: aus)",
     )
     pl.add_argument(
         "--api-live-interval",

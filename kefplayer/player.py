@@ -21,6 +21,7 @@ from pathlib import Path
 import soundfile as sf
 
 from . import audio, dsp, upnp
+from .processing import describe
 from .mediaserver import MediaServer
 from .runlog import RunLog
 
@@ -120,6 +121,7 @@ class Prepared:
     in_sink: bool | None
     info: audio.AudioInfo | None
     report: dict | None
+    processing: str = "EQ unbekannt"
 
 
 class Player:
@@ -313,6 +315,7 @@ class Player:
         return results
 
     def _load_sink(self) -> None:
+        self.sink_mimes = []
         try:
             infos = self.renderer.sink_protocol_infos()
         except (upnp.UpnpError, OSError) as e:
@@ -320,22 +323,27 @@ class Player:
             return
         mimes: list[str] = []
         for entry in infos:
-            parts = entry.split(":")
-            if len(parts) >= 3 and parts[2] not in mimes:
-                mimes.append(parts[2])
+            parts = entry.split(":", 3)
+            if len(parts) != 4 or parts[0].strip().lower() not in ("http-get", "*"):
+                continue
+            mime = parts[2].strip()
+            if mime and (mime == "*" or "/" in mime) and mime not in mimes:
+                mimes.append(mime)
         self.sink_mimes = mimes
         self._emit("sink", protocol_infos=infos, mimes=mimes)
 
     def _prepare(self, i: int, track: Track) -> Prepared:
-        if self.profile.is_neutral() and self.serve_original and not self.convert_requested:
+        profile = self.profile
+        if profile.is_neutral() and self.serve_original and not self.convert_requested:
             path, report = track.path, None
+            processing = "ohne EQ · Datei unverändert"
         else:
             if self._cache is None:
                 raise RuntimeError("Kein Arbeitsordner für die Audiokonvertierung")
             report = audio.process_file(
                 track.path,
                 self._cache,
-                self.profile,
+                profile,
                 fmt=self.fmt,
                 bits=self.bits,
                 dither=self.dither,
@@ -343,6 +351,9 @@ class Player:
                 classify_errors=True,
             )
             path = Path(report["dst"])
+            processing = describe(
+                profile, report["preamp_db"], report["delay_samples"], report["guard_gain_db"]
+            )
             self._emit(
                 "track_processed",
                 index=i,
@@ -374,7 +385,7 @@ class Player:
             mime, in_sink = upnp.pick_mime(
                 path.suffix, self.sink_mimes, info.format if info else None
             )
-        return Prepared(path, mime, in_sink, info, report)
+        return Prepared(path, mime, in_sink, info, report, processing)
 
     def _remove(self, path: Path) -> None:
         """Temporaere Datei loeschen. Schlaegt das fehl (unter Windows z. B. durch Virenscanner
@@ -393,7 +404,8 @@ class Player:
             self._emit("stop_failed", error=str(e))
 
     def play_stream(
-        self, opener, mime: str, ext: str, title: str, source: str, *, source_done=None
+        self, opener, mime: str, ext: str, title: str, source: str, *, source_done=None,
+        processing: str = "EQ unbekannt",
     ) -> dict:
         """Live-Stream (Radio) ueber den Medienserver abspielen. ``source`` ist bereits maskiert.
 
@@ -419,7 +431,9 @@ class Player:
                     self._call("set_uri", self.renderer.set_uri, url, didl)
                     t_play = _clock()
                     self._call("play", self.renderer.play)
-                res.update(self._wait(t_play, None, live=True, source_done=source_done))
+                res.update(self._wait(
+                    t_play, None, processing, live=True, source_done=source_done
+                ))
             except (upnp.UpnpError, OSError) as e:
                 res.update(
                     {"end_reason": "error", "error": str(e), "error_category": classify_error(e)}
@@ -473,6 +487,8 @@ class Player:
                 "mime_in_sink": prep.in_sink,
                 "served_format": info.to_dict() if info else None,
             }
+            if prep.in_sink is False:
+                res["format_advice"] = upnp.format_advice(prep.mime, self.sink_mimes)
             self._emit("track_start", **res)
         except BaseException:
             self.server.unregister(token)
@@ -483,7 +499,7 @@ class Player:
                 self._call("set_uri", self.renderer.set_uri, url, didl)
                 t_play = _clock()
                 self._call("play", self.renderer.play)
-            res.update(self._wait(t_play, duration))
+            res.update(self._wait(t_play, duration, prep.processing))
         except (upnp.UpnpError, OSError) as e:
             res.update(
                 {"end_reason": "error", "error": str(e), "error_category": classify_error(e)}
@@ -513,7 +529,8 @@ class Player:
         return res
 
     def _wait(
-        self, t_play: float, duration: float | None, *, live: bool = False, source_done=None
+        self, t_play: float, duration: float | None, processing: str = "EQ unbekannt",
+        *, live: bool = False, source_done=None
     ) -> dict:
         r = self.renderer
         eof_since: float | None = None
@@ -521,6 +538,7 @@ class Player:
         last_pos: float | None = None
         paused_total = 0.0
         paused_since: float | None = None
+        displayed_state = ""
         errors = 0
         max_wall = float("inf") if live else (duration * 2 + 60 if duration else 3600.0)
 
@@ -588,6 +606,12 @@ class Player:
                 if errors >= 5:
                     self._safe_stop()
                     return finish("error", error=str(e), error_category=classify_error(e))
+            else:
+                if state in ("PLAYING", "PAUSED_PLAYBACK") and state != displayed_state:
+                    displayed_state = state
+                    prefix = "Spielt" if state == "PLAYING" else "Pausiert"
+                    sep = " · " if processing == "EQ unbekannt" else " "
+                    self._emit("processing", text=prefix + sep + processing)
             if source_done is not None and live:
                 try:
                     done = bool(source_done())

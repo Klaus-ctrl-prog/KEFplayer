@@ -224,7 +224,8 @@ def test_play_stream_end_to_end_simulated(rig, tmp_path):
     assert not player.track_active.is_set()
     assert server.streams == {}
     names = [e["event"] for e in events]
-    assert names == ["stream_start", "stream_end"]
+    assert names == ["stream_start", "processing", "stream_end"]
+    assert events[1]["text"] == "Spielt · EQ unbekannt"
     dump = json.dumps(events)
     assert (
         "GEHEIM123" not in dump and "/live/stream" not in dump

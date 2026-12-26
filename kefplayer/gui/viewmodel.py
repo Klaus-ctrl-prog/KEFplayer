@@ -152,8 +152,10 @@ def _player_line(r: dict) -> str | None:
             None: "Sink unbekannt",
         }.get(r.get("mime_in_sink"))
         fmt = f"{f.get('format', '?')} {f.get('samplerate', '?')} Hz {f.get('bits', '?')} Bit"
+        advice = str(r.get("format_advice") or "")
         return (
-            f"> {r['index'] + 1:03d} {Path(r['path']).name} [{fmt}, {r.get('mime')} ({sink})"
+            (advice + "\n" if advice else "")
+            + f"> {r['index'] + 1:03d} {Path(r['path']).name} [{fmt}, {r.get('mime')} ({sink})"
             f"{', verarbeitet' if r.get('processed') else ', unveraendert'}]"
         )
     if ev == "track_end":

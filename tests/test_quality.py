@@ -338,7 +338,7 @@ def test_radio_check_cli(tmp_path, capsys):
         and by["MP3"]["category"] == "stream_format_unsupported"
     )
     assert by["Leer"]["level"] == "no_url" and by["Weg"]["category"] == "stream_unreachable"
-    assert "GEHEIM123" not in out and "nicht an einer KEF Gen1" in out
+    assert "GEHEIM123" not in out and "nicht an echter Hardware" in out
 
 
 def test_radio_check_only_and_unknown_name(tmp_path, capsys):
@@ -398,7 +398,7 @@ def test_radio_rejected_stream_sends_nothing_to_renderer(tmp_path, capsys):
         )
         assert mock.actions == []
     cap = capsys.readouterr()
-    assert rc == 2 and "ABGELEHNT" in cap.out and "nichts an die KEF gesendet" in cap.err
+    assert rc == 2 and "ABGELEHNT" in cap.out and "nichts an das Geraet gesendet" in cap.err
     assert "GEHEIM123" not in cap.out + cap.err
 
 

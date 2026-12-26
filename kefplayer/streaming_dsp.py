@@ -17,6 +17,7 @@ import numpy as np
 from scipy import signal
 
 from .dsp import Profile, db_to_lin
+from .processing import describe
 
 
 class StreamingProfile:
@@ -61,6 +62,7 @@ class StreamingProfile:
                 self._sos.append(None)
                 self._zi.append(None)
         self._delay = [np.zeros(d, dtype=np.float64) for d in self.delay_samples]
+        self.processing = describe(profile, self.preamp_db, self.delay_samples)
 
     def reset(self) -> None:
         """Zustand loeschen (z. B. nach laengerer Luecke/Reconnect, damit keine alten Samples
