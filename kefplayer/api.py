@@ -205,6 +205,17 @@ def encode_json(obj, pretty: bool = False) -> bytes:
     ).encode("ascii")
 
 
+def _peak_fields(rec: dict) -> dict:
+    """Expose only the measured numbers, and only for processed integer PCM."""
+    tp = rec.get("true_peak")
+    keys = ("before_dbtp", "after_dbtp", "reserve_db")
+    if not isinstance(tp, dict) or any(
+        type(tp.get(k)) is not float or not math.isfinite(tp[k]) for k in keys
+    ):
+        return {}
+    return {"true_peak": {k: tp[k] for k in keys}}
+
+
 def _stats(values) -> dict:
     v = sorted(
         float(x)
@@ -488,6 +499,7 @@ class StatusCollector:
                 peak_in_dbfs=g("peak_in_dbfs"),
                 peak_out_dbfs=g("peak_out_dbfs"),
                 guard_gain_db=g("guard_gain_db"),
+                **_peak_fields(rec),
                 warnings=list(g("warnings") or []),
                 elapsed_s=g("elapsed_s"),
             )
@@ -575,6 +587,7 @@ class StatusCollector:
                 "peak_in_dbfs": g("peak_in_dbfs"),
                 "peak_out_dbfs": g("peak_out_dbfs"),
                 "guard_gain_db": g("guard_gain_db"),
+                **_peak_fields(rec),
                 "warnings": [str(w) for w in (g("warnings") or [])][:20],
                 "elapsed_s": g("elapsed_s"),
                 "_src": g("src"),
@@ -809,8 +822,10 @@ class StatusApp:
                     "peak_in_dbfs",
                     "peak_out_dbfs",
                     "guard_gain_db",
+                    "true_peak",
                     "elapsed_s",
                 )
+                if k in p
             }
         return out
 
@@ -1124,8 +1139,10 @@ class StatusApp:
                                 "peak_in_dbfs",
                                 "peak_out_dbfs",
                                 "guard_gain_db",
+                                "true_peak",
                                 "elapsed_s",
                             )
+                            if k in p
                         },
                     }
                 )
@@ -1143,8 +1160,10 @@ class StatusApp:
                             "peak_in_dbfs",
                             "peak_out_dbfs",
                             "guard_gain_db",
+                            "true_peak",
                             "elapsed_s",
                         )
+                        if k in p
                     },
                     "current": True,
                 }

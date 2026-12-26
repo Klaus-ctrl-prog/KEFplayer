@@ -6,6 +6,7 @@ neutrales Profil bitgenau durchlaeuft. Ganze Datei liegt als float64 im Speicher
 
 from __future__ import annotations
 
+import errno
 import os
 import secrets
 import time
@@ -172,6 +173,51 @@ def _same_file(a: Path, b: Path) -> bool:
         return False
 
 
+def _rename_exclusive(source: str | Path, target: Path) -> None:
+    """Ein einziger Systemaufruf. Ein Platzhalter mit replace wäre austauschbar."""
+    import ctypes
+    import sys
+
+    src, dst = os.fsencode(source), os.fsencode(target)
+    if b"\0" in src or b"\0" in dst:
+        raise ValueError("Nullbyte im Dateinamen")
+    if sys.platform in ("linux", "darwin"):
+        libc = ctypes.CDLL(None, use_errno=True)
+        path, flag = ctypes.c_char_p, ctypes.c_uint
+        if sys.platform == "linux" and hasattr(libc, "renameat2"):
+            rename = libc.renameat2
+            rename.argtypes = [ctypes.c_int, path, ctypes.c_int, path, flag]
+            rename.restype = ctypes.c_int
+            result = rename(-100, src, -100, dst, 1)  # AT_FDCWD, RENAME_NOREPLACE
+        elif sys.platform == "darwin" and hasattr(libc, "renamex_np"):
+            rename = libc.renamex_np
+            rename.argtypes = [path, path, flag]
+            rename.restype = ctypes.c_int
+            result = rename(src, dst, 4)  # RENAME_EXCL
+        else:
+            result = None
+        if result == 0:
+            return
+        if result is not None:
+            code = ctypes.get_errno()
+            raise OSError(code, os.strerror(code), target)
+    raise OSError(errno.ENOTSUP, "Sicheres Anlegen fehlt. Anderes Ziel wählen.", target)
+
+
+def publish_new_file(source: str | Path, target: Path) -> None:
+    """Fertige Datei im Zielordner ohne Ersetzen veröffentlichen. Tempname beim Aufrufer."""
+    if os.name == "nt":
+        os.rename(source, target)
+        return
+    try:
+        os.link(source, target)
+    except OSError as exc:
+        unsupported = {errno.EPERM, errno.EACCES, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}
+        if exc.errno not in unsupported:
+            raise
+        _rename_exclusive(source, target)
+
+
 def process_file(
     src: str | Path,
     dst_dir: str | Path,
@@ -259,16 +305,14 @@ def process_file(
         try:
             _write(tmp, out, fs, subtype, fmt.upper(), use_dither, seed)
             out_info = probe(tmp)
-            if (
-                not overwrite and dst.exists()
-            ):  # erneut pruefen: Datei kann waehrend der Verarbeitung entstanden sein
-                raise FileExistsError(
-                    f"Ausgabedatei existiert bereits (nicht ueberschrieben): {dst}"
-                )
-            os.replace(tmp, dst)
+            # Der Name kann auch nach der Vorprüfung belegt werden.
+            if overwrite:
+                os.replace(tmp, dst)
+            else:
+                publish_new_file(tmp, dst)
         finally:
             try:
-                tmp.unlink()  # nach os.replace nicht mehr vorhanden
+                tmp.unlink(missing_ok=True)
             except OSError:
                 pass
     except (OSError, sf.LibsndfileError) as exc:
@@ -291,6 +335,7 @@ def process_file(
         "peak_in_dbfs": dsp.lin_to_db(pinfo["peak_in"]),
         "peak_out_dbfs": dsp.lin_to_db(pinfo["peak_out"]),
         "guard_gain_db": pinfo["guard_gain_db"],
+        "true_peak": pinfo.get("true_peak"),
         "delay_samples": pinfo["delay_samples"],
         "dither": use_dither,
         "warnings": profile.validate() + pinfo["warnings"],

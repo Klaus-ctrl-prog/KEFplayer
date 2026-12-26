@@ -14,6 +14,7 @@ import soundfile as sf
 from .mediaserver import MediaServer, local_ip_for
 from .player import Player, collect_files
 from .runlog import RunLog
+from .true_peak import peak_text
 
 RESPONSE_FREQS = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500,
                   1000, 2000, 4000, 8000, 16000]
@@ -189,6 +190,7 @@ def cmd_process(args) -> int:
             f"{f} -> {Path(rep['dst']).name}: {o['format']} {o['samplerate']} Hz {o['bits']} "
             f"Bit, Preamp {rep['preamp_db']:+.2f} dB, "
             f"Spitze {rep['peak_in_dbfs']:+.2f} -> {rep['peak_out_dbfs']:+.2f} dBFS"
+            + peak_text(rep)
             + (", Clipping-Schutz aktiv" if rep["guard_gain_db"] else "")
         )
     return 0
@@ -202,9 +204,10 @@ def _print_event(rec: dict) -> None:
         print(f"Hinweis: Sink-Formate nicht lesbar ({rec['error']}), Standard-MIME wird verwendet")
     elif ev == "track_processed":
         guard = rec.get("guard_gain_db", 0.0)
-        note = f", Clipping-Schutz {guard:+.3f} dB" if guard else ""
+        note = peak_text(rec) or (f", Clipping-Schutz {guard:+.3f} dB" if guard else "")
         print(
-            f"  verarbeitet: Preamp {rec['preamp_db']:+.2f} dB{note}, {rec['elapsed_s']} s "
+            f"  verarbeitet: Preamp {rec['preamp_db']:+.2f} dB{note}, "
+            f"{rec['elapsed_s']} s "
             "Rechenzeit"
         )
     elif ev == "track_start":
@@ -770,6 +773,10 @@ def cmd_radio(args) -> int:
             f"{ps.underruns}, "
             f"Ueberlauf {ps.overrun_bytes} Byte, uebersteuerte Samples {ps.clipped_samples}"
         )
+        tp = getattr(ps, "true_peak_estimate_dbtp", None)
+        if tp is not None:
+            print(f"True-Peak-Schätzung im letzten Decoderabschnitt vor PCM: {tp:+.2f} dBTP "
+                  "(nur Anzeige)")
         if ss.last_category and ss.state == "failed" and ss.last_category != "stream_ended":
             _err(f"Fehler ({ss.last_category}): {ss.last_error}")
             ok = False

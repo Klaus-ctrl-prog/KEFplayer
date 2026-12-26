@@ -17,7 +17,8 @@ from typing import Protocol
 
 import numpy as np
 
-from .dsp import MONO_NOTICE, Profile
+from .dsp import MONO_NOTICE, Profile, lin_to_db
+from .true_peak import PeakMeter
 from .ringbuffer import ByteRing
 from .streaming_dsp import StreamingProfile
 from .wavstream import pack_s24le, wav_header_24
@@ -65,6 +66,7 @@ class PipelineStats:
         None  # nur Klassenname der Ausnahme bei state=failed (keine Meldung, keine URL)
     )
     warnings: list[str] = field(default_factory=list)
+    true_peak_estimate_dbtp: float | None = None
 
 
 class RadioPipeline:
@@ -138,7 +140,19 @@ class RadioPipeline:
         self.ring.close()
 
     def _pump(self, dec) -> str:
-        """Liest, bis der Decoder endet. Rueckgabe: 'eof' | 'stop'."""
+        """Separate Schätzung je Decoder. Kein Eingriff in Pegel oder Stream."""
+        meter = PeakMeter(self.channels)
+        with self._lock:
+            self._stats.true_peak_estimate_dbtp = None
+        try:
+            return self._read_blocks(dec, meter)
+        finally:
+            peak = meter.finish()
+            with self._lock:
+                if self._stats.true_peak_estimate_dbtp is not None:
+                    self._stats.true_peak_estimate_dbtp = lin_to_db(peak)
+
+    def _read_blocks(self, dec, meter: PeakMeter) -> str:
         frame_bytes = 4 * self.input_channels
         want = self.block_frames * frame_bytes
         while not self._stop.is_set():
@@ -167,7 +181,10 @@ class RadioPipeline:
             out = self.dsp.process(block.astype(np.float64))
             raw, clipped, bad = pack_s24le(out)
             self.ring.put(raw)
+            # Dieselben ungültigen Werte wie beim Packen nur für die Anzeige ausblenden.
+            peak = meter.feed(np.where(np.isfinite(out), out, 0.0) if bad else out)
             with self._lock:
+                self._stats.true_peak_estimate_dbtp = lin_to_db(peak)
                 self.last_data = time.monotonic()
                 self._stats.frames_in += n_frames
                 self._stats.clipped_samples += clipped
