@@ -1,11 +1,11 @@
-# RoomEQ Player 0.5.0 mit einem DLNA-Gerät testen
+# RoomEQ Player 0.5.1 mit einem DLNA-Gerät testen
 
 [English](TESTING.md) · [Einrichtung](../README.md#wenn-windows-die-exe-blockiert)
 
 Geprüft wurde nur der Simulator. Kein echtes Gerät wurde getestet, auch keine KEF. Verwende ein eigenes Gerät und stelle die Lautstärke vor dem Start leise ein.
 
 1. Windows-ZIP vollständig entpacken und RoomEQ Player.exe öffnen. Blockiert Windows den Start, etwa mit Fehler 4551, den Schutz eingeschaltet lassen und die kostenlose Python-Anleitung im README verwenden.
-2. **Suchen**, Gerät auswählen und **Verbinden**. Über **Dateien hinzufuegen** einen kurzen eigenen Titel wählen. Das Profil neutral lassen.
+2. Automatische Suche abwarten, Gerät auswählen und **Verbinden**. Über **Dateien hinzufuegen** einen kurzen eigenen Titel wählen. Das Profil neutral lassen.
 3. **Abspielen**, dann **Stopp** wählen. Beobachten, ob die Wiedergabe startet, abbricht oder das Ende erreicht. Bei einer Formatwarnung das Format notieren. Optional über die Kommandozeile mit WAV-Umwandlung versuchen.
 4. [Kurze Rückmeldung](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/issues/new/choose) mit Gerät, Modell, Format und Ergebnis. Nur eine bereinigte Meldung teilen. Keine Adressen, Pfade, Seriennummern oder vollständigen Protokolle.
 

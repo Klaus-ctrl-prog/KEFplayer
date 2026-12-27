@@ -48,12 +48,16 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 2
+    from .appearance import preference
     from .controller import Controller
     from .view_main import MainWindow
 
     dpi = "übersprungen (--no-dpi)" if args.no_dpi else _set_dpi_awareness()
     root = tk.Tk()
-    win = MainWindow(root, Controller())
+    folder = None if args.selftest else preference().parent / "discovery"
+    win = MainWindow(root, Controller(auto_folder=folder))
+    if not args.selftest:
+        root.after_idle(win.on_search)
     if args.selftest:
         root.update()
         print(f"Python {sys.version.split()[0]} auf {sys.platform}")

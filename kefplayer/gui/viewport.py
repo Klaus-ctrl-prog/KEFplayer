@@ -27,6 +27,18 @@ class Viewport:
         self.root.bind("<Configure>", self._schedule, add="+")
         self.root.bind("<FocusIn>", self._reveal, add="+")
 
+        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.root.bind(event, self._wheel, add="+")
+
+    def _wheel(self, event):
+        # Keep native wheel behaviour for lists, the log and the device picker.
+        if event.widget.winfo_class() in {"Text", "Treeview", "TCombobox"}:
+            return
+        if self.canvas.yview() == (0.0, 1.0):
+            return
+        up = event.num == 4 or event.delta > 0
+        self.canvas.yview_scroll(-1 if up else 1, "units")
+
     def _schedule(self, event):
         if not self._pending:
             self._pending = True

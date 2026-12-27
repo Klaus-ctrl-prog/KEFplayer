@@ -1,4 +1,22 @@
-# RoomEQ Player 0.5.0 · Handbuch
+# RoomEQ Player 0.5.1 · Handbuch
+
+## Automatische Suche im Fenster ab 0.5.1
+
+Beim Öffnen sucht der Player im lokalen Netz. Mit „Stopp“ brichst du die Suche ab.
+Er versucht es höchstens dreimal mit je zwei Sekunden Pause. Er sucht je zwei Sekunden
+und liest bis zu acht Gerätebeschreibungen für je höchstens zwei Sekunden.
+Beim zweiten gleichen Fehler hält er an. Mit „Suchen“ kannst du erneut beginnen.
+Der Fenstertest mit --selftest und die Kommandozeile starten diese Suche nicht.
+
+Der Player merkt sich für die Vorauswahl einen lokalen Prüfwert aus Gerätekennung,
+Hersteller und Modell. Er liegt neben der Farbeinstellung im Ordner discovery.
+Dort steht auch das Suchprotokoll. Prüfe das vorgeschlagene Gerät vor „Verbinden“.
+Ein Gerätename allein reicht nicht. Die Kennung ist eine Selbstauskunft des Empfängers.
+
+Bei einem Netzwerkfehler während der Wiedergabe hält die Warteschlange an.
+Nur wenn derselbe Empfänger eindeutig wiedergefunden wird, verbindet der Player ihn neu.
+Er startet weder die Wiedergabe noch den nächsten Titel und ändert die Lautstärke nicht.
+Prüfe am Empfänger, ob der alte Titel noch zu hören ist. Starte nur selbst erneut.
 
 **Vorabversion · früher KEFplayer**
 

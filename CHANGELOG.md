@@ -1,5 +1,11 @@
 # Changelog
 
+## RoomEQ Player 0.5.1 · in Vorbereitung
+
+- Die Oberfläche sucht beim Öffnen Empfänger und schlägt das letzte eindeutige Gerät vor.
+- Bei Verbindungsverlust hält die Warteschlange an. Der Player sucht nur nach demselben Empfänger.
+- Das Mausrad bewegt auch die Seite, wenn die Fensterhöhe nicht ausreicht.
+
 ## RoomEQ Player 0.5.0 · 27.12.2026 · Vorabversion
 
 - Aus KEFplayer wird RoomEQ Player. Der bisherige Befehl bleibt verwendbar.

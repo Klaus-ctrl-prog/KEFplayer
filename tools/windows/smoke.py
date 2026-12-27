@@ -26,7 +26,7 @@ def verify(exe: Path | None) -> None:
             )
             return result.stdout.decode("utf-8", errors="replace")
 
-        version = "RoomEQ Player 0.5.0" if exe else "kefplayer 0.5.0"
+        version = "RoomEQ Player 0.5.1" if exe else "kefplayer 0.5.1"
         if run("--version").strip() != version:
             raise RuntimeError("Unexpected version")
         if "RoomEQ Player" not in run("--help") or "Tk " not in run("--selftest"):

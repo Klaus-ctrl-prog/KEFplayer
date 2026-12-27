@@ -1,4 +1,4 @@
-# RoomEQ Player 0.5.0
+# RoomEQ Player 0.5.1
 
 **Vorabversion · früher KEFplayer** · [English](README.en.md) · [Handbuch](HANDBUCH.md)
 
@@ -17,7 +17,7 @@ dein Gerät annimmt und ob ein Filter am Hörplatz hilft, musst du selbst prüfe
 ## Start in drei Schritten
 
 1. Entpacke die [Windows-Vorabversion](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) vollständig. Lass `RoomEQ Player.exe` und `_internal` zusammen. „Latest“ bleibt 0.3.0.
-2. Öffne das Fenster. „Dunkel / Hell“ merkt sich deine Wahl. Wähle „Suchen“ und verbinde deinen eigenen Empfänger im lokalen Netz.
+2. Öffne das Fenster. „Dunkel / Hell“ merkt sich deine Wahl. Die Suche im lokalen Netz beginnt von selbst. Wähle deinen Empfänger und klicke auf „Verbinden“.
 3. Stelle am Gerät eine niedrige Lautstärke ein. Füge eine Datei hinzu und starte zunächst mit dem Profil „Neutral“. Der Player ändert die Gerätelautstärke nicht.
 
 ## Prüfstand
