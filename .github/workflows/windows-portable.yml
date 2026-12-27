@@ -26,7 +26,8 @@ jobs:
           }
           $aria = (Get-Command aria2c.exe -ErrorAction Stop).Source
           New-Item -ItemType Directory -Path $wheels -Force | Out-Null
-          foreach ($line in Get-Content -LiteralPath .\tools\windows\requirements-build.txt) {
+          $locks = @('tools/windows/requirements-build.txt', 'tools/windows/requirements-smoke.txt')
+          foreach ($line in Get-Content -LiteralPath $locks) {
               if (!$line -or $line.StartsWith("#")) { continue }
               if ($line -notmatch '^([\w-]+)==([\d.]+) --hash=sha256:([a-f0-9]{64})$') {
                   throw "Unbekanntes Zeilenformat"
@@ -46,6 +47,9 @@ jobs:
           }
           python -I -B tools/windows/build_windows.py --wheels $wheels --out $out
           if ($LASTEXITCODE) { throw "Build failed" }
+          # The mock receiver is only needed after the ZIP has been built.
+          python -I -B -m pip --isolated --disable-pip-version-check --python "$out/umgebung/Scripts/python.exe" install --no-index --no-compile --no-deps --no-cache-dir --only-binary=:all: --require-hashes --find-links "$wheels" -r tools/windows/requirements-smoke.txt
+          if ($LASTEXITCODE) { throw "Test dependency installation failed" }
       - name: Verify ZIP, extract, open the window and play silence on loopback
         shell: pwsh
         run: |

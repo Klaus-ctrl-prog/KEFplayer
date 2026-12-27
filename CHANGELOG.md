@@ -2,6 +2,8 @@
 
 ## RoomEQ Player 0.5.1 · in Vorbereitung
 
+- Der Medienserver prüft angeforderte Dateibereiche mit begrenzter Eingabelänge.
+- Der simulierte Testempfänger lehnt XML mit einer Dokumenttypdefinition ab.
 - Die Oberfläche sucht beim Öffnen Empfänger und schlägt das letzte eindeutige Gerät vor.
 - Bei Verbindungsverlust hält die Warteschlange an. Der Player sucht nur nach demselben Empfänger.
 - Das Mausrad bewegt auch die Seite, wenn die Fensterhöhe nicht ausreicht.
