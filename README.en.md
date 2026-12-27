@@ -1,6 +1,6 @@
-# RoomEQ Player 0.5.1
+# RoomEQ Player 0.6.0
 
-### ⬇️ [Download: RoomEQ Player 0.5.1 for Windows (ZIP, 56 MB)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.5.1/RoomEQ-Player-0.5.1-windows-portable.zip)
+### ⬇️ [Download: RoomEQ Player 0.6.0 for Windows (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.6.0/RoomEQ-Player-0.6.0-windows-portable.zip)
 
 **Preview · formerly KEFplayer**
 
@@ -30,7 +30,7 @@ The Python window opened and sent a silent FLAC to a local simulator. Windows bl
 
 ## Window
 
-In the **Radio** tab, use **Senderliste laden** to import a trusted local DPL, M3U or PLS file. The app contacts the listed stations for a silent format check. Click a row to start or switch stations. **Stopp** ends playback. The desktop tab relays MP3 at 192 kbit/s or higher, AAC in ADTS frames and native FLAC without room EQ. Favourites are stored locally with the full station URLs. Keep that file private.
+In the **Radio** tab, use **Senderliste laden** to import a trusted local DPL, M3U or PLS file. The app contacts the listed stations for a silent format check. Click a row to start or switch stations. **Stopp** ends playback. The desktop tab relays MP3 at 192 kbit/s or higher, AAC in ADTS frames and native FLAC without room EQ. Favourites are stored locally with the full station URLs. Keep that file private. If your receiver requests a new connection after an initial probe, the player checks the stream again. Codec and sample rate must match.
 
 ![Dark theme with empty queue and neutral profile](docs/en-dark.png)
 
@@ -79,7 +79,7 @@ When the renderer reports playback, check the line under the current track. It d
 
 Please include device type, manufacturer, model, source format, sample rate, bit depth, original or converted stream and outcome (plays, fails to start, stops early). Omit personal file names, IP addresses, serial numbers, audio files and full logs.
 
-## Discovery in 0.5.1
+## Automatic discovery since 0.5.1
 
 The window searches on launch. Stop cancels discovery. Up to three attempts run two seconds
 apart. Each includes a two-second search and up to eight descriptions at two seconds each.

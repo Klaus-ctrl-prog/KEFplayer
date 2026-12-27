@@ -1,4 +1,4 @@
-# RoomEQ Player 0.5.1 · Handbuch
+# RoomEQ Player 0.6.0 · Handbuch
 
 ## Automatische Suche im Fenster ab 0.5.1
 
@@ -97,6 +97,8 @@ Bei einer Abweichung erscheint ein Hinweis im Terminal und im Protokoll der Ober
 
 Radio leitet den geprüften Stream ohne Raumkorrektur weiter. Der Player ändert weder die Lautstärke am Gerät noch das Profil für Dateien. Für das Radio brauchst du keinen zusätzlichen Decoder auf dem PC. Ob der Empfänger das Format annimmt, muss am jeweiligen Gerät geprüft werden. Beim Öffnen der gespeicherten Liste startet kein Sender.
 
+Manche Empfänger fragen zuerst eine kurze Probe ab. Für jeden weiteren Abruf prüft der Player den Sender erneut. Codec und Abtastrate müssen gleich bleiben. Je Start sind bis zu fünf weitere Abrufe und höchstens zwei offene Verbindungen möglich. **Stopp** beendet die Verbindungen.
+
 Die Favoriten liegen unter Windows im lokalen Anwendungsordner unter RoomEQ Player/Radio/stations.json. Die Datei enthält die Senderadressen im Klartext und kann private Zugangsparameter enthalten. Halte sie privat. Der Reiter verarbeitet bis zu 100 Einträge und 512 KiB pro Liste. [Prüfkriterien und Einschränkungen](docs/radio.md)
 
 ### Vorher und Nachher im Fenster
@@ -129,7 +131,7 @@ Sobald das Gerät Wiedergabe meldet, zeigt das Fenster beim Titel die für diese
 
 Die Anzeige beschreibt die von RoomEQ Player angebotene Fassung. Was das Gerät intern verarbeitet und was am Hörplatz ankommt, lässt sich daraus nicht ablesen.
 
-Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.5.1 die Datei `RoomEQ-Player-0.5.1-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
+Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.6.0 die Datei `RoomEQ-Player-0.6.0-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
 
 ### Wenn Windows die EXE blockiert
 
@@ -149,9 +151,9 @@ Windows kann die unsignierte EXE durch die Anwendungssteuerung sperren, etwa mit
 
 Zum erneuten Start genügt der letzte Befehl im selben Ordner. Die [Anleitung zum Bau der Windows-ZIP](tools/windows/README.md) richtet sich an Entwickler.
 
-Für die Installation von Version 0.5.1 mit Git und Python ab 3.10 gilt
+Für die Installation von Version 0.6.0 mit Git und Python ab 3.10 gilt
 
-    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.5.1
+    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.6.0
 
 Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Issue](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/issues) reicht. Wer genauer prüfen möchte: [docs/TESTEN.md](docs/TESTEN.md) (English: [docs/TESTING.md](docs/TESTING.md)). Die Lautstärke wird nie verändert.
 

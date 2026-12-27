@@ -866,7 +866,7 @@ def test_version_is_reported():
     from kefplayer import __version__
 
     assert (
-        body(api.StatusCollector(), "/api/v1/status")["kefplayer_version"] == __version__ == "0.5.1"
+        body(api.StatusCollector(), "/api/v1/status")["kefplayer_version"] == __version__ == "0.6.0"
     )
 
 
