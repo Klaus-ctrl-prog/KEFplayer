@@ -2010,6 +2010,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = (
         "HTTP/1.0"  # eine Antwort je Verbindung: kein Festhalten durch traege Clients
     )
+    # Kleine Antworten (insbesondere 405) zusammen an den Socket geben.
+    # Grosse Antworten weiterhin mit begrenztem Puffer ausgeben.
+    wbufsize = 8192
     server_version = "kefplayer-status-api"
     sys_version = ""
     timeout = 5.0
@@ -2042,6 +2045,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)
+            self.wfile.flush()  # vor dem einseitigen Schliessen in _finish_rejection
         except OSError:
             pass  # Client weg
         self.close_connection = True
