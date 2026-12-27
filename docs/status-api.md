@@ -1,6 +1,6 @@
 # Status-API (ab Version 0.2.0)
 
-Lokale, **ausschließlich lesende** Schnittstelle (HTTP + JSON), mit der der Laufzeitzustand des KEFplayers abgefragt und für die gemeinsame technische Analyse exportiert werden kann. Modul: `kefplayer/api.py`.
+Lokale, **ausschließlich lesende** Schnittstelle (HTTP + JSON), mit der der Laufzeitzustand des RoomEQ Players abgefragt und für die gemeinsame technische Analyse exportiert werden kann. Modul: `kefplayer/api.py`.
 
 Stand: 15.11.2026. Die Status-API wurde nur gegen einen simulierten Renderer getestet, nicht mit einer echten KEF. Die Testsuite lief unter Linux (CPython 3.10–3.13) und unter Windows 11 (CPython 3.12.10), Einzelheiten im README, Abschnitt „Tests und Prüfstand“. **Die PowerShell-Beispiele in diesem Dokument wurden bisher nicht ausgeführt.** Die Endpunkte selbst sind mit Python-Clients getestet.
 
@@ -213,10 +213,10 @@ Immer `127.0.0.1` verwenden, nicht `localhost` (kann zuerst IPv6 versuchen; der 
 
     # Diagnose abfragen und exportieren (Beispiel aus der Anfrage; -Depth 15 ist nötig, der Standard 2 kürzt die Ausgabe)
     $D = Invoke-RestMethod "http://127.0.0.1:8766/api/v1/diagnostics"
-    $D | ConvertTo-Json -Depth 15 | Set-Content "$HOME\Desktop\KEFplayer-Diagnose.json" -Encoding utf8
+    $D | ConvertTo-Json -Depth 15 | Set-Content "$HOME\Desktop\RoomEQ Player-Diagnose.json" -Encoding utf8
 
     # Oder die Antwort des Servers unverändert speichern (reines ASCII, eingerückt, bis zu 300 Ereignisse)
-    Invoke-WebRequest "http://127.0.0.1:8766/api/v1/diagnostics?pretty=1&events=300" -OutFile "$HOME\Desktop\KEFplayer-Diagnose.json"
+    Invoke-WebRequest "http://127.0.0.1:8766/api/v1/diagnostics?pretty=1&events=300" -OutFile "$HOME\Desktop\RoomEQ Player-Diagnose.json"
 
     # Aktuellen Titel und Position (Position nur mit --api-live), alle 2 s
     while ($true) {

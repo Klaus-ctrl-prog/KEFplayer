@@ -188,19 +188,19 @@ def test_status_follows_current_audio_instead_of_profile_panel(gui):
 def test_initial_state_and_forbidden_controls(gui):
     root, win, c, mock, dlg = gui()
     root.update()
-    assert "KEFplayer GUI" in root.title()
+    assert "RoomEQ Player" in root.title()
     for b in (win.btn_play, win.btn_pause, win.btn_skip, win.btn_stop):
         assert "disabled" in b.state()
     assert "!disabled" in win.btn_search.state() or "disabled" not in win.btn_search.state()
     assert win.profile_var.get().startswith(
-        "Profil: neutral. Dateien werden unveraendert gesendet."
+        "Profil: neutral. Dateien werden unverändert gesendet."
     )
     assert win.warn_text.get("1.0", "end-1c") == "Keine Warnungen."
     assert "Protokolldatei" in win.log_contents()
     kinds = {type(w).__name__ for w in widgets(root)}
     assert not kinds & {"Scale", "Spinbox"}  # keine Lautstaerke-/Pegelregler
     all_text = " ".join(str(w.cget("text")) for w in widgets(root) if "text" in w.keys()).lower()
-    assert "lautstaerke des geraets wird nicht veraendert" in all_text
+    assert "lautstärke des geräts wird nicht verändert" in all_text
     assert "bass" not in all_text and "preset" not in all_text
     assert "Equalizer APO" in " ".join(
         str(w.cget("text")) for w in widgets(root) if "text" in w.keys()
@@ -288,11 +288,11 @@ def test_pause_skip_stop_buttons(gui, tone_factory):
     assert pump_until(root, win, lambda: mock.state == "PLAYING")
     win.on_pause()
     assert pump_until(root, win, lambda: mock.state == "PAUSED_PLAYBACK")
-    assert "Pause/Weiter angefordert (Zustand nicht bestaetigt)" in win.now_var.get()
+    assert "Pause/Weiter angefordert (Zustand nicht bestätigt)" in win.now_var.get()
     win.on_pause()
     assert pump_until(root, win, lambda: mock.state == "PLAYING")
     win.on_skip()
-    assert pump_until(root, win, lambda: win.tree.item("0", "values")[3] == "uebersprungen")
+    assert pump_until(root, win, lambda: win.tree.item("0", "values")[3] == "übersprungen")
     assert pump_until(root, win, lambda: win.now_var.get().startswith("Titel 2 von 2"))
     assert "angefordert" not in win.now_var.get()  # Anzeige nach neuem Titel zurueckgesetzt
     win.on_stop()
@@ -333,7 +333,7 @@ def test_url_connect_validation(gui):
     win.on_connect_url()
     assert "Adresse muss mit http://" in win.log_contents()
     win.on_connect()  # ohne Suche, nichts in der Liste
-    assert "Kein Geraet in der Liste" in win.log_contents()
+    assert "Kein Gerät in der Liste" in win.log_contents()
     win.url_var.set(mock.location)
     win.on_connect_url()
     assert pump_until(root, win, lambda: win.device_var.get().startswith("Verbunden"))
@@ -360,8 +360,8 @@ def test_close_during_playback_asks_then_shuts_down(gui, tone_factory):
         root.title()
 
 
-@pytest.mark.parametrize("scaling", [1.333, 2.667])
-def test_layout_keeps_all_sections_visible_at_100_and_200_percent(gui, scaling):
+@pytest.mark.parametrize("scaling", [1.333, 1.667, 2.0, 2.667])
+def test_layout_keeps_all_sections_visible_from_100_to_200_percent(gui, scaling):
     """Regression (ASUS, 200 %): Warteschlange und Protokoll verschwanden bei fester
     Pixelgroesse.
     """
@@ -402,5 +402,42 @@ def test_selftest_option_runs_and_prints_tk_data():
         pytest.skip("kein Display")
     assert r.returncode == 0, r.stderr
     assert (
-        "Tk 8." in r.stdout and "tk scaling" in r.stdout and "DPI-Aufruf: uebersprungen" in r.stdout
+        "Tk 8." in r.stdout and "tk scaling" in r.stdout and "DPI-Aufruf: übersprungen" in r.stdout
     )
+
+
+def test_dark_light_keyboard_and_saved_choice(gui, monkeypatch, tmp_path):
+    from kefplayer.gui import appearance, farben
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(farben, "high_contrast", lambda: False)
+    root, win, _, _, _ = gui()
+    root.update()
+    assert win.log_text.cget("background") == farben.DARK["field"]
+    assert ttk_style_lookup(root, "TButton", "focuscolor") == farben.DARK["text"]
+    win.theme_button.invoke()
+    assert appearance.is_light()
+    assert win.warn_text.cget("background") == farben.LIGHT["field"]
+    assert ttk_style_lookup(root, "Treeview", "fieldbackground") == farben.LIGHT["field"]
+
+
+@pytest.mark.parametrize("width,height,scale", [(1024, 768, 1.333), (1280, 720, 2.0)])
+def test_small_screen_keeps_readouts_and_scrolls(gui, monkeypatch, width, height, scale):
+    monkeypatch.setattr(tk.Toplevel, "winfo_screenwidth", lambda self: width)
+    monkeypatch.setattr(tk.Toplevel, "winfo_screenheight", lambda self: height)
+    root, win, _, _, _ = gui(scaling=scale)
+    root.deiconify()
+    root.update()
+    for requested in (None, "780x540"):
+        if requested:
+            root.geometry(requested)
+            root.update()
+        assert win.tree.winfo_height() >= 60
+        assert win.log_text.winfo_height() >= 60
+        c = win.viewport.canvas
+        if win.viewport.body.winfo_height() > c.winfo_height():
+            assert win.viewport.v.winfo_ismapped()
+            c.yview_moveto(1)
+            root.update()
+            bottom = win.theme_button.winfo_rooty() + win.theme_button.winfo_height()
+            assert bottom <= c.winfo_rooty() + c.winfo_height()

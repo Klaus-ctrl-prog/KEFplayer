@@ -859,10 +859,13 @@ def _output_args(p: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="kefplayer",
-        description="Dateien (optional gefiltert) per UPnP/DLNA an einen Renderer streamen.",
+        prog="roomeq-player" if Path(sys.argv[0]).stem.lower() == "roomeq-player" else "kefplayer",
+        description="RoomEQ Player · Dateien per UPnP/DLNA mit optionalem Filterprofil senden.",
     )
-    p.add_argument("--version", action="version", version=f"kefplayer {__version__}")
+    if getattr(sys, "frozen", False):
+        p.prog = "RoomEQ Player.exe"
+    label = "kefplayer" if p.prog == "kefplayer" else "RoomEQ Player"
+    p.add_argument("--version", action="version", version=f"{label} {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     d = sub.add_parser("discover", help="Renderer im Netz suchen (SSDP)")

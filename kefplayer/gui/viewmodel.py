@@ -62,17 +62,17 @@ def item_row(index: int, item: ctl.Item) -> tuple[str, str, str, str]:
         f"{index + 1:03d}",
         item.path.name,
         "nicht lesbar",
-        "uebersprungen: " + (item.error or "?"),
+        "übersprungen: " + (item.error or "?"),
     )
 
 
 END_TEXT = {
     "ended": "gespielt",
-    "skipped": "uebersprungen",
+    "skipped": "übersprungen",
     "stopped": "gestoppt",
     "error": "Fehler",
     "never_started": "startete nie",
-    "timeout": "Zeitueberschreitung",
+    "timeout": "Zeitüberschreitung",
     "prepare_error": "Vorbereitung fehlgeschlagen",
 }
 
@@ -98,7 +98,7 @@ def now_text(
     txt = f"Titel {now['index'] + 1} von {now['total']}: {now['name']}"
     txt += f" | Wandzeit seit Titelstart {fmt_hms(wall_since(started_ts, now_utc))}"
     if pause_requested:
-        txt += " | Pause/Weiter angefordert (Zustand nicht bestaetigt)"
+        txt += " | Pause/Weiter angefordert (Zustand nicht bestätigt)"
     return txt
 
 
@@ -111,7 +111,7 @@ def log_line(msg: ctl.Msg) -> str | None:
         return "FEHLER: " + d["text"]
     if k == "devices":
         n = len(d["devices"])
-        return f"{n} Geraet(e) gefunden." if n else (d.get("hint") or "Keine Geraete gefunden.")
+        return f"{n} Gerät(e) gefunden." if n else (d.get("hint") or "Keine Geräte gefunden.")
     if k == "device":
         return f"Verbunden: {d.get('name') or d.get('host')} ({d.get('host')})"
     if k == "profile":
@@ -163,23 +163,23 @@ def _player_line(r: dict) -> str | None:
         return (
             (advice + "\n" if advice else "")
             + f"> {r['index'] + 1:03d} {Path(r['path']).name} [{fmt}, {r.get('mime')} ({sink})"
-            f"{', verarbeitet' if r.get('processed') else ', unveraendert'}]"
+            f"{', verarbeitet' if r.get('processed') else ', unverändert'}]"
         )
     if ev == "track_end":
         extra = []
         if r.get("startup_delay_s") is not None:
             extra.append(f"Start nach {r['startup_delay_s']} s")
         if r.get("gap_before_s") is not None:
-            extra.append(f"Luecke zum Vorgaenger {r['gap_before_s']} s")
+            extra.append(f"Lücke zum Vorgänger {r['gap_before_s']} s")
         if r.get("ended_early"):
-            extra.append("Ende frueher als die Dauer")
+            extra.append("Ende früher als die Dauer")
         if r.get("error"):
             extra.append(str(r["error"]))
         return f"  Ende: {end_text(r.get('end_reason'), r.get('ended_early', False))}" + (
             f" ({'; '.join(extra)})" if extra else ""
         )
     if ev == "cleanup_failed":
-        return "Hinweis: temporaere Datei konnte nicht geloescht werden (Wiedergabe laeuft weiter)."
+        return "Hinweis: temporäre Datei konnte nicht gelöscht werden (Wiedergabe läuft weiter)."
     if ev == "stop_failed":
         return f"Hinweis: Stop am Renderer fehlgeschlagen ({r.get('error')})."
     if ev == "queue_end":

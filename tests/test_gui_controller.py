@@ -135,7 +135,7 @@ def test_remove_move_clear(env, tone_factory):
 
 def test_summary_neutral_and_convert(env):
     _, c, _ = env()
-    assert c.summary() == "Profil: neutral. Dateien werden unveraendert gesendet."
+    assert c.summary() == "Profil: neutral. Dateien werden unverändert gesendet."
     c.settings.bits = 16
     assert "umgewandelt" in c.summary() and "16 Bit" in c.summary()
     c.settings.bits, c.settings.always_process = None, True
@@ -233,7 +233,7 @@ def test_connect_unreachable_reports_error_and_returns_to_idle(env):
 def test_start_requires_device_and_playable_files(env, tone_factory, tmp_path):
     mock, c, col = env()
     assert not c.start()
-    assert "Kein Geraet" in col.of("error")[-1]["text"]
+    assert "Kein Gerät" in col.of("error")[-1]["text"]
     connect(c, col, mock)
     assert not c.start()
     assert "keine abspielbaren" in col.of("error")[-1]["text"]
@@ -356,7 +356,7 @@ def test_second_start_while_playing_is_refused(env, tone_factory):
     assert not c.start()
     assert not c.search()
     errs = [e["text"] for e in col.of("error")]
-    assert sum("laeuft bereits" in e for e in errs) == 2
+    assert sum("läuft bereits" in e for e in errs) == 2
     c.stop()
     assert col.wait_kind("playback_done")
 

@@ -1,0 +1,62 @@
+name: Windows portable smoke test
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12.10"
+          architecture: x64
+      - name: Build with pinned wheels
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $wheels = Join-Path $env:RUNNER_TEMP Wheels
+          $out = Join-Path $env:RUNNER_TEMP Build
+          if (!(Get-Command aria2c.exe -ErrorAction SilentlyContinue)) {
+            choco install aria2 --version=1.37.0 -y --no-progress
+            if ($LASTEXITCODE) { throw "aria2 installation failed" }
+          }
+          $aria = (Get-Command aria2c.exe -ErrorAction Stop).Source
+          New-Item -ItemType Directory -Path $wheels -Force | Out-Null
+          foreach ($line in Get-Content -LiteralPath .\tools\windows\requirements-build.txt) {
+              if (!$line -or $line.StartsWith("#")) { continue }
+              if ($line -notmatch '^([\w-]+)==([\d.]+) --hash=sha256:([a-f0-9]{64})$') {
+                  throw "Unbekanntes Zeilenformat"
+              }
+              $name, $version, $sha = $Matches[1], $Matches[2], $Matches[3]
+              $metadata = Invoke-RestMethod "https://pypi.org/pypi/$name/$version/json"
+              $wheel = @($metadata.urls | Where-Object { $_.digests.sha256 -eq $sha })
+              if ($wheel.Count -ne 1 -or $wheel[0].filename -notmatch '^[\w.-]+\.whl$' -or
+                  $wheel[0].url -notlike 'https://files.pythonhosted.org/*') {
+                  throw "Kein eindeutiges Wheel für $name"
+              }
+              $filename, $url = $wheel[0].filename, $wheel[0].url
+              & $aria --disable-ipv6=true --async-dns=false --check-certificate=true -c -x 16 -s 16 -j 1 -k 1M `
+                  --file-allocation=none --max-tries=0 --retry-wait=3 "--checksum=sha-256=$sha" `
+                  -d $wheels -o $filename $url
+              if ($LASTEXITCODE) { throw "Download fehlgeschlagen für $name" }
+          }
+          python -I -B tools/windows/build_windows.py --wheels $wheels --out $out
+          if ($LASTEXITCODE) { throw "Build failed" }
+      - name: Verify ZIP, extract, open the window and play silence on loopback
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $out = Join-Path $env:RUNNER_TEMP Build
+          $zip = Join-Path $out "Paket/RoomEQ-Player-0.5.0-windows-portable.zip"
+          $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+          if ($sha -ne ((Get-Content -LiteralPath "$zip.sha256") -split ' ')[0]) { throw "ZIP mismatch" }
+          Write-Output "Tested ZIP SHA-256 $sha"
+          $dir = Join-Path $env:RUNNER_TEMP "Player test"
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $exe = Join-Path $dir "RoomEQ Player/RoomEQ Player.exe"
+          & "$out/umgebung/Scripts/python.exe" -I -B tools/windows/smoke.py --exe $exe
+          if ($LASTEXITCODE) { throw "Portable test failed" }

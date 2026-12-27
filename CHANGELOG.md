@@ -1,20 +1,33 @@
 # Changelog
 
-## 0.4.0 (noch nicht veröffentlicht)
+## RoomEQ Player 0.5.0 · 27.12.2026 · Vorabversion
 
-Änderungen gegenüber 0.3.0 (Tag `v0.3.0`, Commit `f2d880c`). Stand: `main` am 17.11.2026. Es gibt noch **keinen** Tag und kein Release 0.4.0.
+- Aus KEFplayer wird RoomEQ Player. Der bisherige Befehl bleibt verwendbar.
+- Vor dem Start meldet der Player mögliche Formatprobleme beim Empfänger.
+- Die Anzeige nennt die Filter der tatsächlich vorbereiteten Ausgabe.
+- Zwei zufällig zugeordnete WAV-Dateien ermöglichen einen lautheitsangepassten Vergleich.
+- Der Player erkennt vorzeitige Abbrüche und Stillstand am Titelende.
+- Unvollständige Dateien und mehrdeutige Profile werden abgewiesen.
+- Getestet wurde nur mit einem Simulator. Auch für KEF fehlt ein Gerätetest.
 
-### Behoben
+### Weitere Änderungen seit v0.4.1
 
-- Bei aktiver PCM-Bearbeitung berücksichtigen Datei und Player auch geschätzte Spitzen zwischen Samples und 0,70 dB Reserve. Die Radio-Pipeline meldet die Schätzung ohne Pegeländerung.
-- Ohne Überschreibfreigabe bleibt eine Ausgabedatei auch dann erhalten, wenn ein anderer Prozess sie erst unmittelbar vor dem Speichern anlegt.
-- Der Textimport weist auf eine mögliche Verwechslung von REW-Messungstitel und erster Anweisung mit Zeilennummer hin. Die Auswertung gültiger Anweisungen bleibt erhalten.
-- Auch beim direkten Python-Aufruf lässt `limit_peak` Stille und Signale bis zur Pegelgrenze unverändert. Eine erneute Prüfung erhält die bereits protokollierte Absenkung.
-- Bricht eine HTTP-Antwort vor der angekündigten Länge ab, meldet KEFplayer einen Verbindungsfehler. Das gilt auch für Fehlerantworten.
-- Radio mit EQ gibt Monosender bei ausschließlich gemeinsamen Einstellungen wieder in Stereo mit dem bisherigen Decoderpegel aus.
-- Bei getrennten Kanaleinstellungen wird Mono vor der Verarbeitung auf beide Seiten verteilt. Das gilt für Dateien, Wiedergabe und erkannte Monosender mit EQ.
-- Gekennzeichnete Spatial-Profile mit fehlenden Kanälen oder falschen Filterzahlen werden abgewiesen.
-- Der Zeitgeber für HTTP-Antworten verwendet einen eigenen Socket-Handle. Die Gesamtfrist bleibt auch dann wirksam, wenn der Leser seine Verbindung gleichzeitig schließt.
+- Das Fenster startet dunkel. „Dunkel / Hell“ speichert die Wahl. Windows-Kontrast hat beim Start Vorrang.
+
+- Neuer Befehl `roomeq-player`. Das Python-Paket, der Befehl `kefplayer`, die API-Felder und die bisherigen Speicherorte bleiben erhalten.
+- Kanalangaben, Mono mit getrennten Filtern, Vorpegel, Spitzenschätzung und exklusives Speichern verbessert. REW-Textimport ergänzt.
+- Unvollständige HTTP-Antworten, fehlerhafte Radiodaten, Zeitgrenzen für Verbindungen und abgelehnte Anfragen werden zuverlässiger behandelt.
+- Prüfung des Monitorwechsels sowie automatisierte Tests und Codeprüfung erweitert.
+
+## KEFplayer 0.4.1 · 22.12.2026 · Vorabversion
+
+- Portables Windows-Paket und Anleitung bei Windows-Fehler 4551 ergänzt.
+- Ungültige Audiodaten, Spitzen bei der PCM-Umwandlung und unvollständige APO-Eingaben abgefangen.
+- Fehler im Monitorneustart, beim Beenden des Medienservers und bei der Übertragung einer 503-Antwort behoben.
+
+## KEFplayer 0.4.0 · 18.11.2026
+
+Änderungen gegenüber KEFplayer 0.3.0.
 
 ### Hinzugefügt
 
@@ -39,7 +52,6 @@
 
 ### Behoben
 
-- Status-API: Abgelehnte Methoden (POST, PUT, DELETE …) lesen einen mitgesendeten Inhalt begrenzt (höchstens 64 KiB und 0,1 s) aus. Unter Windows ging die Antwort 405 sonst gelegentlich durch einen Verbindungsabbruch verloren. Der Inhalt wird nie ausgewertet.
 - Radio: Weiterleitungen beim Stream-Abruf (`radio.open_stream`, damit auch HLS-Prüfung) werden geprüft: kein `ftp://`, keine Zugangsdaten im Ziel, nie von https auf http, höchstens 5 Weiterleitungen. Vorher folgte urllib auch `ftp://`-Zielen. Betrifft nur den Abruf zur Qualitätsprüfung; ffmpeg arbeitet mit Protokoll-Whitelist.
 - Test `test_unreachable_upstream_gives_502_not_hang` war ein Race (Protokolleintrag wird nach der Antwort geschrieben); wartet jetzt.
 - D0/D1: Gruppenkollision zwischen Befunden gleichen Codes und Evidenz-Aliasing; Härtung gegen fehlerhafte Kategorien und Eingaben.

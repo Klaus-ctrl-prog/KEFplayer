@@ -15,7 +15,8 @@ from tkinter import filedialog, messagebox, ttk
 
 from .. import __version__
 from . import controller as ctl
-from . import texts, viewmodel as vm
+from . import appearance, texts, viewmodel as vm
+from .viewport import Viewport
 
 POLL_MS = 100
 LOG_MAX_LINES = 2000
@@ -28,12 +29,12 @@ class Dialogs:
     def open_files(self, parent):
         return filedialog.askopenfilenames(
             parent=parent,
-            title="Audiodateien waehlen",
+            title="Audiodateien wählen",
             filetypes=[("Audiodateien", AUDIO_PATTERN), ("Alle Dateien", "*.*")],
         )
 
     def open_folder(self, parent):
-        return filedialog.askdirectory(parent=parent, title="Ordner waehlen", mustexist=True)
+        return filedialog.askdirectory(parent=parent, title="Ordner wählen", mustexist=True)
 
     def open_profile(self, parent):
         return filedialog.askopenfilename(
@@ -47,7 +48,7 @@ class Dialogs:
 
     def confirm_quit(self, parent) -> bool:
         return messagebox.askokcancel(
-            "KEFplayer", "Die Wiedergabe laeuft noch. Stoppen und beenden?", parent=parent
+            "RoomEQ Player", "Die Wiedergabe läuft noch. Stoppen und beenden?", parent=parent
         )
 
 
@@ -65,15 +66,20 @@ class MainWindow:
         self._closing = False
         self.shutdown_ok: bool | None = None
         self._after_id = None
-        root.title(f"KEFplayer GUI (Entwurf, Kern {__version__})")
+        root.title(f"RoomEQ Player {__version__} · Vorabversion")
         # Skalierung relativ zu 96 dpi (1.0 bei 100 %, 2.0 bei 200 %): Pixelwerte muessen mitwachsen
         self.ui_scale = max(1.0, float(root.tk.call("tk", "scaling")) / (96 / 72))
         self._wrap = int(720 * self.ui_scale)
+        self.light = appearance.is_light()
+        appearance.apply(self)
+        self.viewport = Viewport(root)
         self._build()
+        self.viewport.prepare(self.tree, self.log_text)
+        appearance.apply(self)
         root.update_idletasks()
         w, h, minw, minh = vm.window_size(
-            root.winfo_reqwidth(),
-            root.winfo_reqheight(),
+            self.viewport.body.winfo_reqwidth(),
+            self.viewport.body.winfo_reqheight(),
             self.ui_scale,
             root.winfo_screenwidth(),
             root.winfo_screenheight(),
@@ -93,14 +99,14 @@ class MainWindow:
     # ---- Aufbau
     # -----------------------------------------------------------------------------------
     def _build(self) -> None:
-        r = self.root
+        r = self.viewport.body
         r.columnconfigure(0, weight=1)
-        r.rowconfigure(1, weight=1, minsize=int(130 * self.ui_scale))  # nie auf null schrumpfen
-        r.rowconfigure(3, weight=1, minsize=int(150 * self.ui_scale))
-        padx, pady = 8, 4
+        r.rowconfigure(1, weight=1)
+        r.rowconfigure(3, weight=1)
+        padx, pady = 8, 2 if self.root.winfo_screenheight() <= 800 else 4
 
         # Geraet
-        dev = ttk.LabelFrame(r, text="Geraet")
+        dev = ttk.LabelFrame(r, text="Gerät")
         dev.grid(row=0, column=0, sticky="ew", padx=padx, pady=pady)
         dev.columnconfigure(1, weight=1)
         self.btn_search = ttk.Button(dev, text="Suchen", command=self.on_search)
@@ -115,7 +121,7 @@ class MainWindow:
         self.url_entry.grid(row=1, column=1, sticky="ew", padx=4, pady=(0, 4))
         self.btn_url = ttk.Button(dev, text="Adresse verbinden", command=self.on_connect_url)
         self.btn_url.grid(row=1, column=2, padx=4, pady=(0, 4))
-        self.device_var = tk.StringVar(value="Kein Geraet verbunden.")
+        self.device_var = tk.StringVar(value="Kein Gerät verbunden.")
         ttk.Label(dev, textvariable=self.device_var).grid(
             row=2, column=0, columnspan=3, sticky="w", padx=4, pady=(0, 4)
         )
@@ -155,8 +161,8 @@ class MainWindow:
         bf.grid(row=1, column=0, columnspan=2, sticky="w", padx=4, pady=(0, 4))
         self.queue_buttons = []
         for text, cmd in (
-            ("Dateien hinzufuegen", self.on_add_files),
-            ("Ordner hinzufuegen", self.on_add_folder),
+            ("Dateien hinzufügen", self.on_add_files),
+            ("Ordner hinzufügen", self.on_add_folder),
             ("Entfernen", self.on_remove),
             ("Nach oben", lambda: self.on_move(-1)),
             ("Nach unten", lambda: self.on_move(1)),
@@ -205,10 +211,10 @@ class MainWindow:
         w.rowconfigure(3, weight=1)
         tf = ttk.Frame(w)
         tf.grid(row=0, column=0, sticky="w", padx=4, pady=4)
-        self.btn_play = ttk.Button(tf, text="Abspielen", command=self.on_play)
+        self.btn_play = ttk.Button(tf, text="Abspielen", style="Main.TButton", command=self.on_play)
         self.btn_pause = ttk.Button(tf, text="Pause / Weiter", command=self.on_pause)
-        self.btn_skip = ttk.Button(tf, text="Naechster Titel", command=self.on_skip)
-        self.btn_stop = ttk.Button(tf, text="Stopp", command=self.on_stop)
+        self.btn_skip = ttk.Button(tf, text="Nächster Titel", command=self.on_skip)
+        self.btn_stop = ttk.Button(tf, text="Stopp", style="Stop.TButton", command=self.on_stop)
         for b in (self.btn_play, self.btn_pause, self.btn_skip, self.btn_stop):
             b.pack(side="left", padx=3)
         self.now_var = tk.StringVar(value=vm.now_text(None, None, pause_requested=False))
@@ -237,6 +243,15 @@ class MainWindow:
         self.state_var = tk.StringVar(value=vm.STATE_TEXT[ctl.STATE_IDLE])
         ttk.Label(sf, textvariable=self.state_var, width=18).grid(row=0, column=0, sticky="w")
         ttk.Label(sf, text=texts.VOLUME_HINT).grid(row=0, column=1, sticky="e")
+
+        self.theme_button = ttk.Button(sf, command=self.toggle_theme)
+        self.theme_button.grid(row=0, column=2, padx=(8, 0))
+
+    def toggle_theme(self) -> None:
+        self.light = not self.light
+        appearance.apply(self)
+        if not appearance.remember(self.light):
+            self._log("Darstellung nur für dieses Fenster geändert.")
 
     # ---- Protokoll
     # -------------------------------------------------------------------------------------
@@ -278,7 +293,7 @@ class MainWindow:
         preamp = info["preamp"]
         preamp_text = "auto" if preamp == "auto" else f"{preamp:+g} dB"
         self.profile_detail_var.set(
-            f"Preamp: {preamp_text} | Filter: {n_f} | Kanaele mit eigenen Werten: "
+            f"Preamp: {preamp_text} | Filter: {n_f} | Kanäle mit eigenen Werten: "
             f"{', '.join(info['channels']) or 'keine'}"
         )
         lines = ["Hinweis (Import): " + n for n in info["notes"]] + [
@@ -361,7 +376,7 @@ class MainWindow:
                 self._now = {"total": None}
             self._now.update(index=r["index"], name=os.path.basename(r["path"]))
             self._started_ts, self._pause_requested = r.get("ts"), False
-            self._set_row(r["index"], "laeuft")
+            self._set_row(r["index"], "läuft")
         elif ev == "track_end":
             self._set_row(
                 r["index"], vm.end_text(r.get("end_reason"), r.get("ended_early", False))
@@ -377,20 +392,20 @@ class MainWindow:
     # ---- Befehle
     # ----------------------------------------------------------------------------------------
     def on_search(self) -> None:
-        self._log("Suche laeuft ...")
+        self._log("Suche läuft ...")
         self.c.search()
 
     def on_connect(self) -> None:
         idx = self.combo.current()
         if idx < 0 or idx >= len(self.devices):
-            self._log("FEHLER: Kein Geraet in der Liste gewaehlt. Zuerst suchen.")
+            self._log("FEHLER: Kein Gerät in der Liste gewählt. Zuerst suchen.")
             return
         self.c.connect(self.devices[idx]["location"])
 
     def on_connect_url(self) -> None:
         url = self.url_var.get().strip()
         if not url.lower().startswith("http"):
-            self._log("FEHLER: Adresse muss mit http:// beginnen (Geraetebeschreibung).")
+            self._log("FEHLER: Adresse muss mit http:// beginnen (Gerätebeschreibung).")
             return
         self.c.connect(url)
 
