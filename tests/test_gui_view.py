@@ -102,8 +102,10 @@ def tk_host():
 @pytest.fixture
 def gui(tmp_path, tk_host):
     original_scaling = tk_host.tk.call("tk", "scaling")
+    from kefplayer.gui.fenster import hide_test_window
+
     root = tk.Toplevel(tk_host)
-    root.withdraw()
+    hide_test_window(root)
     made = {}
 
     def build(*, scaling=None, **settings_kw):
@@ -441,3 +443,24 @@ def test_small_screen_keeps_readouts_and_scrolls(gui, monkeypatch, width, height
             root.update()
             bottom = win.theme_button.winfo_rooty() + win.theme_button.winfo_height()
             assert bottom <= c.winfo_rooty() + c.winfo_height()
+
+
+def test_invisible_layout_at_work_area(gui, monkeypatch):
+    from kefplayer.gui import fenster
+
+    monkeypatch.setattr(fenster, "work_area", lambda _: (44, 34, 1024, 650))
+    root, win, *_ = gui()
+    assert float(root.attributes("-alpha")) == 0
+    if sys.platform == "win32":
+        assert root.attributes("-disabled")
+    root.deiconify()
+    root.update()
+    assert root.winfo_ismapped() and win.tree.winfo_ismapped()
+    assert float(root.attributes("-alpha")) == 0
+    assert root.geometry().endswith("+44+34")
+    assert root.winfo_rootx() + root.winfo_width() <= 44 + 1024
+    assert root.winfo_rooty() + root.winfo_height() <= 34 + 650
+    root.geometry("+52+48")
+    root.update()
+    assert root.geometry().endswith("+52+48")
+    assert not root.attributes("-topmost")

@@ -5,6 +5,7 @@
 - Die Oberfläche sucht beim Öffnen Empfänger und schlägt das letzte eindeutige Gerät vor.
 - Bei Verbindungsverlust hält die Warteschlange an. Der Player sucht nur nach demselben Empfänger.
 - Das Mausrad bewegt auch die Seite, wenn die Fensterhöhe nicht ausreicht.
+- Das Fenster beginnt links oben im Arbeitsbereich. Layouttests laufen unsichtbar und ohne Eingabe.
 
 ## RoomEQ Player 0.5.0 · 27.12.2026 · Vorabversion
 

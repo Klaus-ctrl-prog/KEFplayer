@@ -17,6 +17,7 @@ from .. import __version__
 from . import controller as ctl
 from . import appearance, texts, viewmodel as vm
 from .viewport import Viewport
+from .fenster import place
 
 POLL_MS = 100
 LOG_MAX_LINES = 2000
@@ -84,8 +85,7 @@ class MainWindow:
             root.winfo_screenwidth(),
             root.winfo_screenheight(),
         )
-        root.geometry(f"{w}x{h}")
-        root.minsize(minw, minh)
+        place(root, w, h, minw, minh)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         self._log(
             "Protokolldatei der Wiedergabe: "
