@@ -2,16 +2,19 @@
 
 E1 leitet den Stream unveraendert durch (kein Decodieren, kein DSP). Metadaten (ICY) werden
 nicht angefordert, der Audiostrom enthaelt dadurch keine eingebetteten Metadatenbloecke.
-Nur hochwertige Codecs; MP3 wird bewusst abgelehnt (Entscheidung E-6 vom 18.11.2026).
+E-6, 27.12.2026: MP3 nur mit Frameprüfung. Der MIME-Typ allein genügt nie.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
+import socket
 import math
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from http.client import HTTPException
 from pathlib import Path
 
 from .input_json import unique_fields
@@ -35,8 +38,8 @@ HLS_MIMES = {
     "audio/mpegurl",
     "audio/x-mpegurl",
 }
-# Ausdruecklich abgelehnt (Richtlinie, kein technischer Fehler).
-REJECTED_MIMES = {"audio/mpeg", "audio/mp3", "audio/x-mpeg", "audio/mpeg3", "audio/x-mp3"}
+# MP3 may only be admitted after frame validation.
+MP3_MIMES = {"audio/mpeg", "audio/mp3", "audio/x-mpeg", "audio/mpeg3", "audio/x-mp3"}
 
 
 class RadioError(Exception):
@@ -90,10 +93,10 @@ def normalize_mime(content_type: str | None) -> str:
 def check_codec(content_type: str | None) -> tuple[str, str]:
     """Gibt (mime, endung) zurueck oder wirft RadioError(stream_format_unsupported)."""
     mime = normalize_mime(content_type)
-    if mime in REJECTED_MIMES:
+    if mime in MP3_MIMES:
         raise RadioError(
             "stream_format_unsupported",
-            f"{mime}: MP3 ist ausgeschlossen (nur AAC ab 128 kbit/s und FLAC).",
+            f"{mime}: MP3 ohne geprüfte Frames.",
         )
     if mime in HLS_MIMES:
         raise RadioError(
@@ -106,6 +109,21 @@ def check_codec(content_type: str | None) -> tuple[str, str]:
             f"Inhaltstyp nicht zugelassen oder unbekannt: {mime or '(keiner)'}.",
         )
     return mime, ALLOWED_MIMES[mime]
+
+
+def public_station(url):
+    """Automatic playlist checks must not contact local services."""
+    parts = urllib.parse.urlsplit(validate_url(url))
+    try:
+        addresses = socket.getaddrinfo(parts.hostname, parts.port or 80, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        raise RadioError("stream_unreachable", "Sender nicht erreichbar.") from None
+    for addr in addresses:
+        ip = ipaddress.ip_address(addr[4][0])
+        if not ip.is_global or ip.is_multicast:
+            raise RadioError("stream_url_invalid", "Keine öffentliche Senderadresse.")
+    if not addresses:
+        raise RadioError("stream_unreachable", "Sender nicht erreichbar.")
 
 
 class _SafeRedirect(urllib.request.HTTPRedirectHandler):
@@ -132,14 +150,24 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
                 "stream_url_invalid",
                 f"Weiterleitung von https auf http abgelehnt ({mask_url(req.full_url)}).",
             )
+        if getattr(self, "public_only", False):
+            public_station(target)
         return super().redirect_request(req, fp, code, msg, headers, target)
 
 
 _OPENER = urllib.request.build_opener(_SafeRedirect)
 
 
+class _PublicRedirect(_SafeRedirect):
+    public_only = True
+
+
+_PUBLIC = urllib.request.build_opener(_PublicRedirect)
+
+
 def open_stream(
-    url: str, timeout: float = CONNECT_TIMEOUT_S, *, byte_range: tuple[int, int] | None = None
+    url: str, timeout: float = CONNECT_TIMEOUT_S, *, byte_range: tuple[int, int] | None = None,
+    public: bool = False,
 ):
     """Quelle oeffnen. Es werden bewusst keine ICY-Metadaten angefordert.
 
@@ -147,13 +175,15 @@ def open_stream(
     EXT-X-BYTERANGE); dann sind
     200 (Server ignoriert Range) und 206 zulaessig, der Aufrufer prueft den Inhalt.
     """
+    if public:
+        public_station(url)
     headers = {"User-Agent": UA, "Accept": "*/*"}
     if byte_range is not None:
         off, length = byte_range
         headers["Range"] = f"bytes={off}-{off + length - 1}"
     req = urllib.request.Request(url, headers=headers)
     try:
-        resp = _OPENER.open(
+        resp = (_PUBLIC if public else _OPENER).open(
             req, timeout=timeout
         )  # Schema vorher auf http/https geprueft, Weiterleitungen werden ebenso geprueft
     except RadioError:
@@ -186,10 +216,12 @@ class StreamInfo:
     hls_master: str | None = (
         None  # nur HLS (E1b): URL der Master-Playlist; ``url`` ist dann die gewaehlte Variante
     )
+    mp3_kbps: int | None = None
+    mp3_hz: int | None = None
 
 
 def probe(url: str, timeout: float = CONNECT_TIMEOUT_S, allow_hls: bool = False) -> StreamInfo:
-    """Einmal verbinden, Inhaltstyp pruefen, wieder schliessen. Es werden keine Audiodaten gelesen.
+    """Einmal verbinden, Inhaltstyp prüfen und bei MP3 zusammenhängende Frames lesen.
 
     ``allow_hls`` (nur E1b mit ffmpeg): ein HLS-Inhaltstyp wird gemeldet statt abgelehnt; die
     Pruefung macht hls.py.
@@ -199,6 +231,16 @@ def probe(url: str, timeout: float = CONNECT_TIMEOUT_S, allow_hls: bool = False)
     try:
         if allow_hls and normalize_mime(resp.headers.get("Content-Type")) in HLS_MIMES:
             return StreamInfo(url, normalize_mime(resp.headers.get("Content-Type")), ".m3u8")
+        if normalize_mime(resp.headers.get("Content-Type")) in MP3_MIMES:
+            from threading import Event
+            from .tuner import Checked
+
+            try:
+                live = Checked(resp, Event())
+            except (OSError, ValueError, EOFError, HTTPException) as exc:
+                raise RadioError("stream_format_unsupported", "MP3 nicht prüfbar.") from exc
+            return StreamInfo(url, live.mime, live.ext, mp3_kbps=live.format.kbps,
+                              mp3_hz=live.format.rate)
         mime, ext = check_codec(resp.headers.get("Content-Type"))
     finally:
         resp.close()
@@ -332,9 +374,16 @@ def quality_gate(
         )
     fav = favorite or {}
     floor = quality.effective_floor(fav.get("min_bitrate_kbps"))
-    rep = quality.native_probe(lambda: open_stream(info.url), warmup_s=warmup_s, window_s=window_s)
-    if ffprobe:
-        rep = quality.merge(rep, quality.ffprobe_probe(info.url, [ffprobe]))
+    if info.mp3_kbps is not None:
+        rep = quality.StreamReport(codec="mp3", sample_rate=info.mp3_hz,
+                                   mp3_frames_kbps=info.mp3_kbps, measured_kbps=info.mp3_kbps)
+    else:
+        rep = quality.native_probe(lambda: open_stream(info.url),
+                                   warmup_s=warmup_s, window_s=window_s)
+        if ffprobe:
+            rep = quality.merge(rep, quality.ffprobe_probe(info.url, [ffprobe]))
+        if rep.codec == "mp3":
+            rep.mp3_frames_kbps = None
     verdict = quality.evaluate(rep, floor_kbps=floor, strict_lc=strict_lc)
     exp = fav.get("expected_codec")
     exp = (
@@ -349,3 +398,16 @@ def quality_gate(
             verdict.flags,
         )
     return info, rep, verdict
+
+
+def relay(info, favorite):
+    if info.ext != ".mp3":
+        return open_stream(info.url)
+    from threading import Event
+    from .tuner import checked
+
+    stream = checked(info.url, Event(), favorite.get("min_bitrate_kbps") or 0)
+    if stream.ext != ".mp3":
+        stream.close()
+        raise RadioError("stream_format_unsupported", "MP3-Format hat gewechselt.")
+    return stream

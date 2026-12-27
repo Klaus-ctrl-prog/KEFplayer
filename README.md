@@ -31,6 +31,8 @@ FLAC-Datei an den Simulator. Ein Klanggewinn ist offen.
 
 ## Fenster
 
+**Radio** übernimmt eine lokale DPL-, M3U- oder PLS-Liste. Nach der stillen Prüfung genügt ein Klick auf den Sender zum Starten oder Wechseln. **Stopp** beendet die Wiedergabe. Im Fenster läuft Radio ohne Raumkorrektur. [Sender und Formate](HANDBUCH.md#radio-im-fenster)
+
 Im Bereich **Vorher / Nachher** wählt der Player einen Ausschnitt und prüft beide Fassungen nach dem Speichern. Du startest jede Wiedergabe mit einem Klick. Der offene Vergleich und der Blindvergleich dauern je Ausschnitt bis zu 20 Sekunden. Der Hörtest gleicht höchstens zehn Sekunden neu ab. Höre A und B einmal und dann je Runde X. Wiederholen ist jederzeit möglich. Der Abgleich gilt für die Dateien. Am Hörplatz kann das Ergebnis abweichen. [So funktioniert der Vergleich](HANDBUCH.md#vorher-und-nachher-im-fenster).
 
 ![Dunkle Ansicht mit leerer Warteschlange und neutralem Profil](docs/de-dark.png)

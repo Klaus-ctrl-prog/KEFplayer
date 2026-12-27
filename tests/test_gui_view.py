@@ -519,3 +519,55 @@ def test_comparison_panel(gui, tone_factory):
     assert all("disabled" not in btn[label].state() for label in "ABX")
     btn["exit"].invoke()
     assert c.listening is None and "disabled" not in win.btn_play.state()
+
+
+def test_radio_tab_click_import_switch_and_restore(gui,monkeypatch,tmp_path):
+    from radio_helpers import FakeStation
+    from test_tuner import live_receiver,mp3
+
+    root,win,c,mock,dlg=gui()
+    connect_first(root,win)
+    live_receiver(mock,monkeypatch)
+    c.radio.folder=tmp_path/"local"
+    with FakeStation(endless_chunk=mp3(),content_type="audio/mpeg") as st, FakeStation(
+        body=mp3(128)*15,content_type="audio/mpeg"
+    ) as low:
+        f=tmp_path/"liste.dpl"
+        f.write_text(f"DAUMPLAYLIST\n1*file*{st.url}\n1*title*Gut\n2*file*{low.url}\n2*title*Klein")
+        dlg.open_stations=lambda _:str(f)
+        tab=win.radio
+        tab.radio.invoke()
+        settle(root,win)
+        assert tab.visible and not win.url_entry.grid_info()
+        tab.load.invoke()
+        assert pump_until(root,win,lambda:c.state=="idle")
+        settle(root,win)
+        assert not mock.fetched and len(c.radio.items)==1,tab.status.get()
+        assert "128" in tab.notice.get() and "GEHEIM" not in tab.notice.get()
+        tab.reasons.invoke()
+        assert len(tab.errors.get_children())==1
+        tab.listing.selection_set("0")
+        settle(root,win)
+        assert not mock.fetched
+        from types import SimpleNamespace
+
+        x, y, w, h = tab.listing.bbox("0", "#1")
+        point = SimpleNamespace(x=x + w//2, y=y + h//2)
+        tab.click(point)
+        assert not c.radio.busy
+        tab.press(point)
+        assert tab.down == "0", (
+            point, (x, y, w, h), tab.listing.winfo_width(),
+            str(tab.listing.identify_region(point.x, point.y)), tab.listing.identify_row(point.y)
+        )
+        tab.click(point)
+        assert c.radio.busy, c.radio.status
+        assert pump_until(root,win,lambda:c.radio.checked),c.radio.status
+        settle(root,win)
+        assert "Läuft" in tab.listing.item("0","values")[-1]
+        assert "disabled" in tab.files.state()
+        tab.stop.invoke()
+        assert pump_until(root,win,lambda:c.state=="idle")
+        tab.files.invoke()
+        settle(root,win)
+        assert not tab.visible and win.url_entry.grid_info()

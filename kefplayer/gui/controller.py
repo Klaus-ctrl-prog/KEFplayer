@@ -23,6 +23,7 @@ from ..mediaserver import MediaServer, local_ip_for
 from ..player import AUDIO_EXTS, TRANSIENT_CATEGORIES, Player
 from ..runlog import RunLog
 from . import discovery, schleife, texts
+from .radio_control import Radio
 
 STATE_IDLE = "idle"
 STATE_BUSY = "busy"  # Suche/Verbinden/Pruefen
@@ -73,6 +74,7 @@ class Controller:
                  auto_folder: Path | None = None):
         self.auto_folder = auto_folder
         self._auto_stop = threading.Event()
+        self.radio = Radio(self)
         self._searching = False
         self.settings = settings or Settings()
         self._ssdp = ssdp_search or upnp.ssdp_search
@@ -709,6 +711,7 @@ class Controller:
         with self._lock:
             p = self._player
             self._auto_stop.set()
+            self.radio.stop()
             self._stop_requested = True
             self._cancel_process = True
             switched = self._state == STATE_PLAYING

@@ -19,6 +19,7 @@ from . import appearance, texts, viewmodel as vm
 from .viewport import Viewport
 from .fenster import place
 from .comparison import Panel
+from .radio_tab import RadioTab
 
 POLL_MS = 100
 LOG_MAX_LINES = 2000
@@ -33,6 +34,12 @@ class Dialogs:
             parent=parent,
             title="Audiodateien wählen",
             filetypes=[("Audiodateien", AUDIO_PATTERN), ("Alle Dateien", "*.*")],
+        )
+
+    def open_stations(self, parent):
+        return filedialog.askopenfilename(
+            parent=parent, title="Lokale Senderliste wählen",
+            filetypes=[("Senderlisten", "*.dpl *.m3u *.m3u8 *.pls")],
         )
 
     def open_folder(self, parent):
@@ -107,8 +114,13 @@ class MainWindow:
         padx, pady = 8, 2 if self.root.winfo_screenheight() <= 800 else 4
 
         # Geraet
-        dev = ttk.LabelFrame(r, text="Gerät")
-        dev.grid(row=0, column=0, sticky="ew", padx=padx, pady=pady)
+        top = ttk.Frame(r)
+        top.grid(row=0, column=0, sticky="ew", padx=padx, pady=pady)
+        top.columnconfigure(0, weight=1)
+        nav = ttk.Frame(top)
+        nav.grid(row=0, column=0, sticky="ew", pady=(0, 3))
+        dev = ttk.LabelFrame(top, text="Gerät")
+        dev.grid(row=1, column=0, sticky="ew")
         dev.columnconfigure(1, weight=1)
         self.btn_search = ttk.Button(dev, text="Suchen", command=self.on_search)
         self.btn_search.grid(row=0, column=0, padx=4, pady=4)
@@ -239,6 +251,8 @@ class MainWindow:
         lsb.grid(row=0, column=1, sticky="ns")
         self.log_text.configure(yscrollcommand=lsb.set)
 
+        self.radio = RadioTab(self, nav, r, (q, p, self.comparison.box, w, *dev.grid_slaves(row=1)))
+
         # Statuszeile
         sf = ttk.Frame(r)
         sf.grid(row=5, column=0, sticky="ew", padx=8, pady=(0, 6))
@@ -333,6 +347,7 @@ class MainWindow:
             on(self.btn_skip, False)
             on(self.btn_pause, False)
         self.comparison.refresh()
+        self.radio.refresh()
         self.state_var.set(vm.STATE_TEXT.get(self.c.state, self.c.state))
 
     # ---- Meldungen

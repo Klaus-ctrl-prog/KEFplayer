@@ -71,7 +71,7 @@ einseitige Belegung ohne Kennung löst einen Hinweis aus.
 - **Ohne Filterprofil:** Die Originaldatei wird unverändert gesendet; der Renderer muss das Format selbst abspielen können.
 - **Mit Filterprofil:** Die Datei wird dekodiert, bearbeitet und als FLAC (Standard) oder WAV (`--format`) neu geschrieben. Bei MP3 bleibt die Qualität der MP3-Quelle die Grenze.
 - **Nicht unterstützt:** ALAC, AAC/M4A, DSD (DSF/DFF), WMA, APE. Solche Dateien vorher z. B. nach FLAC umwandeln.
-- Internetradio hat eigene Regeln (kein MP3), siehe [docs/radio.md](docs/radio.md).
+- Für Radio gelten eigene [Qualitätsregeln](docs/radio.md).
 
 Der neue Befehl heißt `roomeq-player`. Der Befehl `kefplayer` und das gleichnamige Python-Paket bleiben erhalten. Es gilt die MIT-Lizenz. Die [Änderungsübersicht](CHANGELOG.md) beschreibt die bisherigen Versionen.
 
@@ -88,6 +88,16 @@ Mit `kefplayer probe` lassen sich die gemeldeten Formate ansehen. Beim Start ein
 Bei einer Abweichung erscheint ein Hinweis im Terminal und im Protokoll der Oberfläche. Die Wiedergabe wird versucht. Abtastrate, Bittiefe und konkrete Codec-Varianten sind dadurch nicht bestätigt. Ohne Profil und ohne ausdrückliche Umwandlung bleibt die Originaldatei erhalten. Für einen neuen Versuch mit einer WAV-Übertragung etwa `kefplayer play "Titel.flac" --format wav` aufrufen. Alternativ ist `--format flac` möglich.
 
 **Kurze Rückmeldung** · Geräteart, Hersteller und Modell, Dateiformat mit Hz und Bit, Original oder Umwandlung und das Ergebnis (spielt, startet nicht, bricht ab). Bitte keine IP-Adresse, Seriennummer, privaten Pfade, Musikdateien oder vollständigen Protokolle beifügen.
+
+### Radio im Fenster
+
+1. Öffne **Radio** und wähle **Senderliste laden**. Wähle eine lokale Liste aus PotPlayer (DPL), M3U oder PLS. Auch einfache Senderlisten mit der Endung M3U8 sind möglich. Verwende nur Listen aus vertrauenswürdigen Quellen. Beim Laden ruft der Player die enthaltenen Webadressen kurz zur Prüfung ab. Es bleibt still.
+2. Der Player zeigt geeignete Sender mit Format und Bitrate. **Ausgelassene Sender anzeigen** nennt die Gründe. Bei erfolgreichem Import ersetzt die Auswahl die bisherigen lokalen Radiofavoriten. Eine leere oder unlesbare Liste überschreibt sie nicht. Die Datei mit der ursprünglichen Senderliste bleibt erhalten.
+3. Ein Klick in die Senderzeile startet die erneute Prüfung und danach die Wiedergabe. Die laufende Zeile ist mit **Läuft** gekennzeichnet. Klicke zum Wechsel direkt auf einen anderen Sender. Wenn der Empfänger den Stopp des bisherigen Senders nicht bestätigt, bleibt der nächste gesperrt. Mit **Stopp** brichst du auch eine laufende Prüfung ab.
+
+Radio leitet den geprüften Stream ohne Raumkorrektur weiter. Der Player ändert weder die Lautstärke am Gerät noch das Profil für Dateien. Für das Radio brauchst du keinen zusätzlichen Decoder auf dem PC. Ob der Empfänger das Format annimmt, muss am jeweiligen Gerät geprüft werden. Beim Öffnen der gespeicherten Liste startet kein Sender.
+
+Die Favoriten liegen unter Windows im lokalen Anwendungsordner unter RoomEQ Player/Radio/stations.json. Die Datei enthält die Senderadressen im Klartext und kann private Zugangsparameter enthalten. Halte sie privat. Der Reiter verarbeitet bis zu 100 Einträge und 512 KiB pro Liste. [Prüfkriterien und Einschränkungen](docs/radio.md)
 
 ### Vorher und Nachher im Fenster
 
@@ -149,7 +159,7 @@ Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Is
 
 - Entwickelt und getestet ausschließlich gegen einen simulierten Renderer (`tests/mock_renderer.py`). Das Verhalten eines echten Geräts ist damit **nicht belegt**.
 - Das Standardprofil ist **neutral**: ohne Profil und ohne `--format`/`--bits` werden Dateien unverändert gesendet. Es gibt keine Bass-Voreinstellung. Beispielwerte in dieser Datei sind Syntaxbeispiele, keine Empfehlungen und keine Messwerte.
-- Nicht enthalten: Musikbibliothek, Streamingdienste (Spotify, Tidal, Qobuz u. a.), FIR/Faltung, Lautstärkeregelung (die Lautstärke des Renderers wird nie verändert). Internetradio gibt es erst im Entwicklungsstand nach 0.3.0, ohne DSP (siehe [docs/radio.md](docs/radio.md)). Die Oberfläche (tkinter, einfach gehalten, siehe „Oberfläche (GUI, 0.3.0)“) ist ein zusätzlicher Einstieg neben der Kommandozeile.
+- Nicht enthalten: Musikbibliothek, Streamingdienste (Spotify, Tidal, Qobuz u. a.), FIR/Faltung, Lautstärkeregelung (die Lautstärke des Renderers wird nie verändert). Im Reiter **Radio** bleibt das Profil für Dateien unberührt. Die Oberfläche (tkinter, einfach gehalten, siehe „Oberfläche (GUI, 0.3.0)“) ist ein zusätzlicher Einstieg neben der Kommandozeile.
 
 ## Installation
 
@@ -168,7 +178,7 @@ Im Projektordner (dort liegt `pyproject.toml`):
 | `kefplayer probe [--renderer IP-oder-URL]` | Gerät, Dienste, Transportstatus und die vom Gerät gemeldeten Formate (Eigenangabe, kein Wiedergabetest) |
 | `kefplayer response --profile P.json --fs 44100` | Rechnerischen Frequenzgang je Kanal und Preamp anzeigen, ohne etwas abzuspielen |
 | `kefplayer process DATEI... --out ORDNER [--profile P.json]` | Dateien filtern und speichern |
-| `kefplayer radio URL-oder-Favorit [--favorites DATEI]` | Internetradio (Entwicklungsstand nach 0.3.0): Stream wird unverändert durchgeleitet, nur AAC/Ogg/Opus/FLAC (kein MP3), kein Raum-EQ; Details und Grenzen: [docs/radio.md](docs/radio.md) |
+| `kefplayer radio URL-oder-Favorit [--favorites DATEI]` | Internetradio mit geprüften MP3-, AAC- und FLAC-Streams. [Grenzen und Formate](docs/radio.md) |
 | `kefplayer health [--renderer IP-oder-URL] [--json]` | Einmalige Gesundheitsprüfung: Renderer (HTTP, UPnP), Medienserver-Port (ohne laufenden Server muss er frei sein), Cache. Exitcode 1 nur bei `error`; `warn`/`unknown` liefern 0 (Entwicklungsstand nach 0.3.0) |
 | `kefplayer play DATEI-ODER-ORDNER... [--profile P.json]` | Abspielen auf dem Renderer, Protokoll in `kefplayer_log.jsonl`; lokale, lesende Status-API auf `127.0.0.1:8766` (abschaltbar mit `--no-api`) |
 

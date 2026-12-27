@@ -761,7 +761,7 @@ def cmd_radio(args) -> int:
             )
         else:
             res = player.play_stream(
-                lambda: radio.open_stream(info.url),
+                lambda: radio.relay(info, fav),
                 info.mime,
                 info.ext,
                 name,
@@ -931,8 +931,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     rd = sub.add_parser(
         "radio",
-        help="Internetradio (E1): Stream unveraendert durchleiten (nur AAC/Ogg/Opus/FLAC, kein "
-             "MP3, kein Raum-EQ)",
+        help="Internetradio: AAC, FLAC oder geprüftes MP3 ab 192 kbit/s.",
     )
     rd.add_argument("target", help="Stream-URL (http/https) oder Name aus --favorites")
     rd.add_argument("--favorites", help="Favoritenliste (JSON: [{\"name\": ..., \"url\": ...}])")

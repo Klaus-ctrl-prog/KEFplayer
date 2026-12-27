@@ -432,7 +432,13 @@ class Player:
                 raise
             try:
                 with upnp.RENDERER_LOCK:
+                    if self._stop.is_set():
+                        self.server.unregister_stream(token)
+                        return {**res, "end_reason": "stopped", "requests": []}
                     self._call("set_uri", self.renderer.set_uri, url, didl)
+                    if self._stop.is_set():
+                        self.server.unregister_stream(token)
+                        return {**res, "end_reason": "stopped", "requests": []}
                     t_play = _clock()
                     self._call("play", self.renderer.play)
                 res.update(self._wait(

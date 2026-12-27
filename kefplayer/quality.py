@@ -2,7 +2,7 @@
 
 Regel (Nutzerentscheidung 18.11.2026): FLAC und AAC ab 128 kbit/s zulaessig, Ziel 192 kbit/s
 ("volle Qualitaet"); 128 bis unter 192 = "reduzierte Qualitaet" (zulaessig, gekennzeichnet);
-AAC darunter, MP3 und alles andere/unbekannte wird abgelehnt. Unbekannt gilt nie als gut.
+AAC darunter und unbekannte Formate bleiben gesperrt. MP3 seit 27.12. nur mit Framebeleg.
 
 Zwei Messwege:
 - ``native_probe``: liest den Strom selbst (ADTS-Kopf, FLAC/MP3/Ogg-Erkennung, gemessene Bitrate).
@@ -23,6 +23,7 @@ from typing import BinaryIO, Callable
 
 FLOOR_KBPS = 128
 TARGET_KBPS = 192
+MP3_MIN = 192  # E-6, 27.12.2026, working threshold proposed by Opus
 # Arbeitswert (offen E-9): bei GEMESSENER Bitrate zaehlt eine kleine Unterschreitung der Schwelle
 # noch
 # (Messfenster, Protokoll-Overhead). Bei deklarierter Bitrate wird exakt verglichen.
@@ -44,6 +45,7 @@ class StreamReport:
     measured_kbps: float | None = None
     source: str = "native"  # native | ffprobe
     notes: list[str] = field(default_factory=list)
+    mp3_frames_kbps: int | None = None
 
 
 @dataclass
@@ -64,7 +66,10 @@ def evaluate(rep: StreamReport, *, floor_kbps: float = FLOOR_KBPS, target_kbps: 
     """Bewertung nach E-6. ``floor_kbps`` darf nur ANGEHOBEN werden (siehe ``effective_floor``)."""
     floor_kbps = max(float(floor_kbps), FLOOR_KBPS)
     if rep.codec == "mp3":
-        return Verdict("rejected", "stream_format_unsupported", ["MP3 ist ausgeschlossen (E-6)."])
+        rate = rep.mp3_frames_kbps
+        if type(rate) is int and rate >= max(MP3_MIN, floor_kbps):
+            return Verdict("full", None, [f"MP3 {rate} kbit/s (Frames)."], rate)
+        return Verdict("rejected", "stream_format_unsupported", ["MP3 unter Grenze oder offen."])
     if rep.codec == "hls":
         return Verdict(
             "rejected",

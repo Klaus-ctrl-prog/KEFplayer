@@ -23,7 +23,7 @@ class Viewport:
     def prepare(self, tree, log):
         # The two outer grid rows include the frame title, buttons, labels and padding.
         # Measure this overhead in the actual theme instead of scaling a pixel guess.
-        self.rows = ((1, tree.master, tree), (3, log.master.master, log))
+        self.rows = ((1, tree.master, tree), (4, log.master.master, log))
         self.root.bind("<Configure>", self._schedule, add="+")
         self.root.bind("<FocusIn>", self._reveal, add="+")
 
@@ -53,6 +53,9 @@ class Viewport:
         # Each readout retains at least 60 pixels including at small screen sizes.
         minimum = 0
         for row, panel, box in self.rows:
+            if not panel.grid_info():
+                frame.rowconfigure(row, minsize=0)
+                continue
             pad = 2 * int(panel.grid_info()["pady"])
             rowheight = int(ttk.Style(box).lookup("Treeview", "rowheight") or 0) if row == 1 else 0
             space = max(60, 2 * rowheight)
@@ -61,7 +64,7 @@ class Viewport:
             minimum += size
         for panel in frame.grid_slaves():
             info = panel.grid_info()
-            if int(info["row"]) not in (1, 3):
+            if all(panel is not container for _, container, _ in self.rows):
                 pad = info["pady"]
                 minimum += panel.winfo_reqheight() + (
                     sum(map(int, pad)) if isinstance(pad, tuple) else 2 * int(pad)
