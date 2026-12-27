@@ -473,7 +473,6 @@ class Controller:
             )
             if self.auto_folder is not None:
                 player.stop_on_disconnect = True
-                player.retry_attempts = 1
             with self._lock:
                 self._player = player
                 stop_now = self._stop_requested

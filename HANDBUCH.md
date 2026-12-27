@@ -13,7 +13,9 @@ Hersteller und Modell. Er liegt neben der Farbeinstellung im Ordner discovery.
 Dort steht auch das Suchprotokoll. Prüfe das vorgeschlagene Gerät vor „Verbinden“.
 Ein Gerätename allein reicht nicht. Die Kennung ist eine Selbstauskunft des Empfängers.
 
-Bei einem Netzwerkfehler während der Wiedergabe hält die Warteschlange an.
+Bei kurzen Netzwerkausfällen versucht der Player denselben Startbefehl bis zu dreimal.
+Zwischen den Versuchen wartet er eine halbe und dann eine Sekunde. Stopp bricht die Wartezeit ab.
+Scheitert auch der dritte Versuch, hält die Warteschlange an.
 Nur wenn derselbe Empfänger eindeutig wiedergefunden wird, verbindet der Player ihn neu.
 Er startet weder die Wiedergabe noch den nächsten Titel und ändert die Lautstärke nicht.
 Prüfe am Empfänger, ob der alte Titel noch zu hören ist. Starte nur selbst erneut.

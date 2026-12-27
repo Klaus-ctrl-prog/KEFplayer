@@ -80,5 +80,7 @@ apart. Each includes a two-second search and up to eight descriptions at two sec
 The second identical error ends the search. A digest of the receiver's identifier, make and
 model and the search log stay in the local discovery folder next to the colour preference.
 Check the suggestion before connecting. Identity is self-reported.
-On a network disconnect the queue stops. Only a unique matching receiver can reconnect.
+For transient network failures the same start command gets up to three attempts,
+waiting 0.5 and 1 second between them. Stop cancels the wait. After three failed attempts
+the queue stops. Only a unique matching receiver can reconnect.
 Playback requires a new start and volume stays unchanged. Check for residual playback first.

@@ -157,7 +157,7 @@ def test_disconnect_stops_queue_and_never_replays(tmp_path, monkeypatch, stop):
 
     def disconnect(self, i, *args):
         calls.append(i)
-        assert self.retry_attempts == 1
+        assert self.retry_attempts == 3
         if stop:
             c.stop()
         return {"end_reason": "error", "error_category": "renderer_timeout"}
@@ -178,3 +178,50 @@ def test_last_missing_id_clears_previous_suggestion(tmp_path):
     assert discovery.load(tmp_path)
     assert not discovery.remember(tmp_path, device("b", "").info)
     assert discovery.load(tmp_path) is None
+
+
+@pytest.mark.parametrize("command", ["set_uri", "play"])
+@pytest.mark.parametrize("timeouts", [1, 3])
+def test_original_command_retries_before_discovery(tmp_path, monkeypatch, command, timeouts):
+    c, search = setup(monkeypatch, tmp_path, {"new": device("new")})
+    c.settings.player_extra = {"retry_backoff_s": 0}
+    old = device("old")
+    c.renderer = old
+    server = Mock()
+    server.register.return_value = ("http://127.0.0.1/test.wav", "token")
+    server.requests_for.return_value = []
+    monkeypatch.setattr(ctl, "MediaServer", lambda **kwargs: server)
+    monkeypatch.setattr(Player, "_load_sink", lambda self: None)
+    monkeypatch.setattr(
+        Player, "_prepare", lambda self, i, t: Prepared(t.path, "audio/wav", None, None, None)
+    )
+    monkeypatch.setattr(Player, "_wait", lambda *a: {"end_reason": "ended"})
+    actions = {"set_uri": Mock(), "play": Mock(), "stop": Mock()}
+    for name, func in actions.items():
+        monkeypatch.setattr(old, name, func)
+    actions[command].side_effect = [TimeoutError("lost")] * timeouts + [None, None]
+    files = [tmp_path / "a.wav", tmp_path / "b.wav"]
+    for path in files:
+        path.touch()
+    c._play_worker(files, c.profile, old)
+    retries = [
+        m.data["event"]
+        for m in c.drain()
+        if m.kind == "player_event" and m.data["event"]["event"] == "renderer_retry"
+    ]
+    assert [e["attempt"] for e in retries] == ([1] if timeouts == 1 else [1, 2])
+    assert all(e["action"] == command and e["of"] == 3 for e in retries)
+    if timeouts == 1:
+        assert not search.called and c.renderer is old
+        assert [r["end_reason"] for r in c.results] == ["ended", "ended"]
+        assert server.register.call_count == 2
+        assert actions["play"].call_count == (3 if command == "play" else 2)
+        actions["stop"].assert_not_called()
+    else:
+        assert actions[command].call_count == 3
+        assert server.register.call_count == 1
+        assert [r["end_reason"] for r in c.results] == ["error"]
+        assert actions["play"].call_count == (0 if command == "set_uri" else 3)
+        assert search.call_count == 1 and c.renderer.info.location == "new"
+        actions["stop"].assert_called_once()
+    server.stop.assert_called_once()
