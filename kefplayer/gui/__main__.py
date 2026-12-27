@@ -31,19 +31,19 @@ def _set_dpi_awareness() -> str:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="kefplayer.gui", description="KEFplayer GUI (Entwurf)")
+    ap = argparse.ArgumentParser(prog="RoomEQ Player", description="RoomEQ Player GUI")
     ap.add_argument(
         "--no-dpi", action="store_true", help="keinen DPI-Awareness-Aufruf (nur Windows)"
     )
     ap.add_argument(
-        "--selftest", action="store_true", help="Fenster kurz oeffnen, Daten ausgeben, beenden"
+        "--selftest", action="store_true", help="Fenster kurz öffnen, Daten ausgeben, beenden"
     )
     args = ap.parse_args(argv)
     try:
         import tkinter as tk
     except ImportError as e:
         print(
-            f"tkinter nicht verfuegbar ({e}). Bei python.org-Installationen ist es enthalten; "
+            f"tkinter nicht verfügbar ({e}). Bei python.org-Installationen ist es enthalten; "
             "bei Linux Paket python3-tk installieren.",
             file=sys.stderr,
         )
@@ -51,7 +51,7 @@ def main(argv=None) -> int:
     from .controller import Controller
     from .view_main import MainWindow
 
-    dpi = "uebersprungen (--no-dpi)" if args.no_dpi else _set_dpi_awareness()
+    dpi = "übersprungen (--no-dpi)" if args.no_dpi else _set_dpi_awareness()
     root = tk.Tk()
     win = MainWindow(root, Controller())
     if args.selftest:
@@ -71,7 +71,7 @@ def main(argv=None) -> int:
         root.after(1500, win.on_close)
     root.mainloop()
     if win.shutdown_ok is False:
-        print("Hinweis: Nicht alle Vorgaenge endeten rechtzeitig.", file=sys.stderr)
+        print("Hinweis: Nicht alle Vorgänge endeten rechtzeitig.", file=sys.stderr)
     return 0
 
 

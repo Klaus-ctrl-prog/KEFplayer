@@ -1,0 +1,27 @@
+name: "Device report"
+description: "Report a playback test on a DLNA device"
+body:
+  - type: textarea
+    id: field1
+    attributes:
+      label: "Device type and model"
+    validations:
+      required: true
+  - type: textarea
+    id: field2
+    attributes:
+      label: "File format, sample rate and bit depth"
+    validations:
+      required: true
+  - type: textarea
+    id: field3
+    attributes:
+      label: "What worked or failed?"
+    validations:
+      required: true
+  - type: textarea
+    id: field4
+    attributes:
+      label: "Optional redacted message. No addresses, paths, serial numbers or complete logs."
+    validations:
+      required: false

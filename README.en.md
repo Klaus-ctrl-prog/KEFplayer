@@ -1,17 +1,56 @@
-# KEFplayer
+# RoomEQ Player 0.5.0
+
+**Preview · formerly KEFplayer**
+
+Independent project. No affiliation with Room EQ Wizard (REW) or KEF.
+The latest stable release remains 0.3.0. Profile files, radio favourites and log locations remain compatible with 0.4.1.
 
 [Deutsch](README.md)
 
-KEFplayer sends local music files to a UPnP/DLNA media renderer. It was designed with the KEF LS50 Wireless (first generation) in mind. Discovery checks the services a device exposes, regardless of brand. **Only a simulated renderer has been tested. No physical device, including a KEF speaker, has been verified.**
+RoomEQ Player sends local music files to a UPnP/DLNA media renderer. It was designed with the KEF LS50 Wireless (first generation) in mind. Discovery checks the services a device exposes, regardless of brand. **Only a simulated renderer has been tested. No physical device, including a KEF speaker, has been verified.**
 
-## First try
+## Limits
 
-Follow the [installation steps](README.md#installation). Use a device you control on your local network. Set a comfortable volume on the device before playback. KEFplayer leaves its volume control alone.
+The filters apply to audio processed by this player. It cannot measure your room or
+change other sources. Check the supported formats on your receiver.
+
+## Start in three steps
+
+1. Extract the [Windows preview ZIP](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) and keep `RoomEQ Player.exe` next to `_internal`.
+2. Double-click the EXE, select “Suchen” to find your own device and “Verbinden” to connect.
+3. Turn the device volume down first. Use “Dateien hinzufügen” to add a track and “Abspielen” to start with the neutral profile.
+
+In PowerShell use `& ".\RoomEQ Player.exe" --selftest` for a silent window check. Windows may refuse to start the unsigned app, including error 4551. Keep protection on and use the free Python option below.
+
+## Test status
+
+The Python window opened and sent a silent FLAC to a local simulator. Windows blocked the unsigned executable on the test computer. No physical device or acoustic improvement has been verified.
+
+## Window
+
+![Dark theme with empty queue and neutral profile](docs/en-dark.png)
+
+[Light theme](docs/en-light.png) · [German manual](HANDBUCH.md) · [MIT licence](LICENSE)
+
+The interface is in German. Both screenshots include an English caption and an empty log. “Dunkel / Hell” saves the theme. Windows high contrast takes priority at startup.
+
+## Free Python option
+
+With Python 3.12 and Tk installed, open PowerShell in the extracted source folder containing pyproject.toml.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\roomeq-player.exe --version
+.\.venv\Scripts\python.exe -m kefplayer.gui
+```
+
+After activating the environment, either `roomeq-player` or the original `kefplayer` command works. The Python package is still named `kefplayer`. [Device test](docs/TESTING.md). Use a device you control on your local network. Start with a low volume on the device before playback. RoomEQ Player leaves its volume control alone.
 
 ```text
-kefplayer discover
-kefplayer probe
-kefplayer play "track.flac"
+roomeq-player discover
+roomeq-player probe
+roomeq-player play "track.flac"
 ```
 
 With no profile or explicit conversion options the player sends the original file. A profile can apply equalization, gain and delay to the audio before streaming. Other inputs on the device remain unaffected.

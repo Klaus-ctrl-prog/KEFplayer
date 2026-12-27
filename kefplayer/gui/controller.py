@@ -174,7 +174,7 @@ class Controller:
     def remove(self, index: int) -> None:
         with self._lock:
             if self._state == STATE_PLAYING:
-                self._emit("error", text="Die Warteschlange ist waehrend der Wiedergabe gesperrt.")
+                self._emit("error", text="Die Warteschlange ist während der Wiedergabe gesperrt.")
                 return
             if 0 <= index < len(self.items):
                 del self.items[index]
@@ -183,7 +183,7 @@ class Controller:
     def move(self, index: int, delta: int) -> None:
         with self._lock:
             if self._state == STATE_PLAYING:
-                self._emit("error", text="Die Warteschlange ist waehrend der Wiedergabe gesperrt.")
+                self._emit("error", text="Die Warteschlange ist während der Wiedergabe gesperrt.")
                 return
             j = index + delta
             if 0 <= index < len(self.items) and 0 <= j < len(self.items):
@@ -193,7 +193,7 @@ class Controller:
     def clear(self) -> None:
         with self._lock:
             if self._state == STATE_PLAYING:
-                self._emit("error", text="Die Warteschlange ist waehrend der Wiedergabe gesperrt.")
+                self._emit("error", text="Die Warteschlange ist während der Wiedergabe gesperrt.")
                 return
             self.items.clear()
         self._emit("queue_changed", count=0)

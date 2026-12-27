@@ -56,7 +56,7 @@ def package(dist: Path, target: Path, packages: dict[str, Path]) -> Path:
             continue
         rel = file.relative_to(dist)
         if file.resolve() != file or (
-            rel.as_posix() != "kefplayer.exe" and rel.parts[0] != "_internal"
+            rel.as_posix() != "RoomEQ Player.exe" and rel.parts[0] != "_internal"
         ):
             raise ValueError(f"Unexpected build path {rel}")
         blocked = EXCLUDE.intersection(part.lower() for part in rel.parts)
@@ -65,16 +65,16 @@ def package(dist: Path, target: Path, packages: dict[str, Path]) -> Path:
         if file.name in SKIP_METADATA and file.parent.name.endswith(".dist-info"):
             continue
         assets[rel.as_posix()] = file
-    required = {"kefplayer.exe", "_internal/python312.dll", "_internal/_tkinter.pyd",
+    required = {"RoomEQ Player.exe", "_internal/python312.dll", "_internal/_tkinter.pyd",
                 "_internal/tk86t.dll", "_internal/_soundfile_data/libsndfile_x64.dll"}
     if required - assets.keys():
         raise ValueError(f"Missing runtime files {required - assets.keys()}")
     readme = (HERE / "LIESMICH.txt").read_text(encoding="utf-8")
-    if not readme.startswith(f"KEFplayer {version} "):
+    if not readme.startswith(f"RoomEQ Player {version} "):
         raise ValueError("LIESMICH version differs")
     assets["LIESMICH.txt"] = readme.replace("\n", "\r\n").encode("utf-8-sig")
     license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
-    assets["_internal/Lizenzen/KEFplayer.txt"] = license_text.replace("\n", "\r\n").encode()
+    assets["_internal/Lizenzen/RoomEQ Player.txt"] = license_text.replace("\n", "\r\n").encode()
     assets["_internal/Lizenzen/Python.txt"] = Path(sys.base_prefix) / "LICENSE.txt"
     for name in sorted(LICENSES):
         with ZipFile(packages[name]) as wheel:
@@ -88,10 +88,10 @@ def package(dist: Path, target: Path, packages: dict[str, Path]) -> Path:
         raise ValueError("Ambiguous archive names")
     when = datetime.fromtimestamp(EPOCH, timezone.utc).timetuple()[:6]
     target.mkdir()
-    path = target / f"KEFplayer-{version}-windows-portable.zip"
+    path = target / f"RoomEQ-Player-{version}-windows-portable.zip"
     with ZipFile(path, "x") as archive:
         for name, value in sorted(assets.items()):
-            entry = ZipInfo("kefplayer/" + name, when)
+            entry = ZipInfo("RoomEQ Player/" + name, when)
             entry.create_system = 0
             entry.external_attr = 0x20
             data = value if isinstance(value, bytes) else value.read_bytes()
@@ -137,7 +137,7 @@ def main() -> None:
     ])
     run(python, "-B", "-m", "PyInstaller", "--distpath", out / "dist", "--workpath",
         out / "obj", HERE / "kefplayer.spec")
-    package(out / "dist/kefplayer", out / "Paket", packages)
+    package(out / "dist/RoomEQ Player", out / "Paket", packages)
 
 
 if __name__ == "__main__":

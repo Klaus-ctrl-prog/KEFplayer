@@ -63,7 +63,7 @@ def test_now_text_states():
     )
     assert t == "Titel 2 von 12: b.flac | Wandzeit seit Titelstart 01:12"
     t = vm.now_text({"index": 0, "total": 1, "name": "a"}, None, pause_requested=True, now_utc=now)
-    assert "--:--" in t and "nicht bestaetigt" in t  # Pause wird nie als bestaetigt dargestellt
+    assert "--:--" in t and "nicht bestätigt" in t  # Pause wird nie als bestaetigt dargestellt
 
 
 def test_log_lines():
@@ -72,7 +72,7 @@ def test_log_lines():
     assert L("devices", devices=[], hint="Kein Renderer gefunden. Tipps").startswith(
         "Kein Renderer"
     )
-    assert L("devices", devices=[{}, {}], hint=None) == "2 Geraet(e) gefunden."
+    assert L("devices", devices=[{}, {}], hint=None) == "2 Gerät(e) gefunden."
     assert "KEF" in L("device", name="KEF", host="1.2.3.4")
     assert L("profile", name="p", neutral=True) == "Profil: p (neutral)"
     assert L("queue_changed", count=3) is None and L("state", state="idle") is None
@@ -89,7 +89,7 @@ def test_log_lines():
         "served_format": {"format": "FLAC", "samplerate": 44100, "bits": 16},
     }
     s = L("player_event", event=start)
-    assert s.startswith("> 002 b.flac") and "Sink unbekannt" in s and "unveraendert" in s
+    assert s.startswith("> 002 b.flac") and "Sink unbekannt" in s and "unverändert" in s
     end = {
         "event": "track_end",
         "end_reason": "ended",
@@ -98,7 +98,7 @@ def test_log_lines():
         "ended_early": True,
     }
     e = L("player_event", event=end)
-    assert "vorzeitig" in e and "Start nach 0.12 s" in e and "Luecke" in e and "frueher" in e
+    assert "vorzeitig" in e and "Start nach 0.12 s" in e and "Lücke" in e and "früher" in e
     assert "gespielt" not in e
     assert L("player_event", event={"event": "queue_end"}) is None
     assert L("player_event", event={"event": "etwas_neues"}) is None
