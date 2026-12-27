@@ -85,10 +85,11 @@ def test_empty_stream_is_unknown_without_bitrate():
 
 # ------------------------------------------------------------------ Bewertung (E-6)
 
-def R(**kw):
-    base = dict(codec="aac", profile="LC", declared_kbps=None, measured_kbps=None)
-    base.update(kw)
-    return Q.StreamReport(**base)
+def R(*, profile="LC", declared_kbps=None, measured_kbps=None, he_unknown=False):
+    return Q.StreamReport(
+        codec="aac", profile=profile, declared_kbps=declared_kbps,
+        measured_kbps=measured_kbps, he_unknown=he_unknown,
+    )
 
 
 def test_flac_always_full():
