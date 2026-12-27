@@ -65,7 +65,9 @@ If the specific format is absent, the terminal and the GUI log suggest how to re
 
 ## Compare the same excerpt
 
-`kefplayer compare "track.flac" --profile "room.json" --start 30 --seconds 45 --out "pair"` exports two randomly assigned 24-bit WAV files without playback. Choose a new directory. Wait until after listening to open Zuordnung.json. The log lists the applied profile, attenuation and loudness. The comparison only attenuates. After encoding, the allowed difference is 0.1 LU and the estimated ceiling is −1 dBTP. Equal measured loudness can still sound different, particularly for deep bass. The track is processed in memory. Omit both time options for the full track.
+In the desktop window, select a track and an active profile. **Vergleich vorbereiten** silently picks a matching excerpt for **Ohne EQ** and **Mit EQ**. Click to start each playback. Open and blind A/B use up to 20 seconds. ABX rematches up to ten seconds of that passage. Listen to A and B once, then X in each of the 16 rounds. You can replay the references at any time. The final preference is separate from identification. Equal digital loudness cannot establish equality at the seat. Receiver processing and playback timing still need checking.
+
+`kefplayer compare "track.flac" --profile "room.json" --start 30 --seconds 45 --out "pair"` exports two randomly assigned 24-bit WAV files without playback. Choose a new directory. Wait until after listening to open Zuordnung.json. The log lists the applied profile, attenuation and loudness. The comparison only attenuates. After encoding, the allowed difference is 0.01 LU and the estimated ceiling is −1 dBTP. Equal measured loudness can still sound different, particularly for deep bass. The track is processed in memory. Omit both time options for the full track.
 
 ## Is EQ active?
 

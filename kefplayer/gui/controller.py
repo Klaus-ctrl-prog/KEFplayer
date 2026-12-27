@@ -11,13 +11,14 @@ ueber die Queue; die View darf nie aus anderen Threads auf ihre Widgets zugreife
 
 from __future__ import annotations
 
+import tempfile
 import queue
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import audio, dsp, upnp
+from .. import audio, dsp, upnp, hearing
 from ..mediaserver import MediaServer, local_ip_for
 from ..player import AUDIO_EXTS, TRANSIENT_CATEGORIES, Player
 from ..runlog import RunLog
@@ -80,6 +81,8 @@ class Controller:
         self._state = STATE_IDLE
         self._threads: list[threading.Thread] = []
         self.items: list[Item] = []
+        self.listening: hearing.Listening | None = None
+        self.playing_clip = False
         self.profile = dsp.Profile()
         self.profile_path: str | None = None
         self.profile_notes: list[str] = []
@@ -184,6 +187,7 @@ class Controller:
                 self._emit("error", text="Die Warteschlange ist während der Wiedergabe gesperrt.")
                 return
             if 0 <= index < len(self.items):
+                self.listening = None
                 del self.items[index]
         self._emit("queue_changed", count=len(self.items))
 
@@ -202,6 +206,7 @@ class Controller:
             if self._state == STATE_PLAYING:
                 self._emit("error", text="Die Warteschlange ist während der Wiedergabe gesperrt.")
                 return
+            self.listening = None
             self.items.clear()
         self._emit("queue_changed", count=0)
 
@@ -218,6 +223,7 @@ class Controller:
             self._emit("error", text=f"Profil nicht geladen: {e}")
             return False
         with self._lock:
+            self.listening = None
             self.profile, self.profile_path = prof, str(path)
             self.profile_notes = list(prof.notes)
             self.profile_warnings = prof.validate()
@@ -226,6 +232,7 @@ class Controller:
 
     def set_neutral(self) -> None:
         with self._lock:
+            self.listening = None
             self.profile, self.profile_path = dsp.Profile(), None
             self.profile_notes, self.profile_warnings = [], []
         self._emit("profile", **self.profile_info())
@@ -382,7 +389,192 @@ class Controller:
         )
 
     # ---- Wiedergabe ----------------------------------------------------------------
+    def prepare_comparison(self, index, section="auto"):
+        if index is None:
+            valid = [i for i, item in enumerate(self.items) if item.ok]
+            if len(valid) != 1:
+                self._emit("comparison", text="Bitte einen Titel in der Liste anklicken.")
+                return False
+            index = valid[0]
+        if not 0 <= index < len(self.items) or not self.items[index].ok:
+            self._emit("comparison", text="Bitte einen lesbaren Titel wählen.")
+            return False
+        if not self._begin(STATE_PROCESSING):
+            return False
+        self.listening = None
+        self._cancel_process = False
+        self._spawn("match", self._match_worker, self.items[index].path, self.profile, section)
+        return True
+
+    def prepare_abx(self, index, section):
+        with self._lock:
+            s = self.listening
+            if (
+                self.state != STATE_IDLE
+                or not s
+                or s.invalid
+                or s.paused
+                or s.mode != "open"
+                or s.revealed
+            ):
+                return False
+            source = s.pair.source
+            try:
+                valid = (
+                    (
+                        index is None
+                        or (0 <= index < len(self.items) and self.items[index].path == source)
+                    )
+                    and any(item.ok and item.path == source for item in self.items)
+                    and s.pair.current(source, self.profile)
+                )
+            except (OSError, ValueError):
+                valid = False
+            if not valid:
+                s.invalid = True
+                self._emit("comparison", text="Auswahl geändert. Bitte neu vorbereiten.")
+                return False
+            if not self._begin(STATE_PROCESSING):
+                return False
+            self.listening = None
+            self._cancel_process = False
+            self._spawn("abx", self._match_worker, source, self.profile, section, s.pair)
+            return True
+
+    def _match_worker(self, source, profile, section, previous=None):
+        try:
+            abx = previous is not None
+            pair = hearing.prepare(source, profile, section, abx=abx)
+            with self._lock:
+                if (
+                    self._cancel_process
+                    or self.profile is not profile
+                    or not any(i.ok and i.path == source for i in self.items)
+                    or (
+                        previous is not None
+                        and (
+                            previous.signature != pair.signature
+                            or previous.profile != pair.profile
+                            or pair.start < previous.start
+                            or pair.start + pair.duration
+                            > previous.start + previous.duration + 1e-9
+                        )
+                    )
+                ):
+                    self._emit("comparison", text="Vorbereitung abgebrochen.")
+                    return
+                folder = (
+                    Path(self.settings.log_path).absolute().parent
+                    if self.settings.log_path
+                    else (Path.home() / "Documents" / "RoomEQ Player")
+                )
+                session = hearing.Listening.create(pair, folder / "Vergleiche")
+                if abx:
+                    session.blind(True)
+                self.listening = session
+            self._emit("comparison", text="Beide Fassungen digital geprüft.")
+        except ValueError as e:
+            self._emit("comparison", text=str(e).splitlines()[0][:154])
+        except Exception:
+            self._emit("comparison", text="Der Ausschnitt konnte nicht geprüft werden.")
+
+    def start_clip(self, label, index=None):
+        with self._lock:
+            session = self.listening
+            target = self.renderer
+            if session is None or self.state != STATE_IDLE:
+                return False
+            try:
+                if index is not None and (
+                    not 0 <= index < len(self.items)
+                    or self.items[index].path != session.pair.source
+                ):
+                    raise ValueError("Titel gewechselt.")
+                if not session.pair.current(session.pair.source, self.profile) or not any(
+                    item.ok and item.path == session.pair.source for item in self.items
+                ):
+                    raise ValueError("Auswahl geändert. Bitte neu vorbereiten.")
+                clip = session.choose(label, target)
+            except (ValueError, OSError):
+                session.invalid = True
+                self._emit(
+                    "comparison", text="Auswahl oder Empfänger geändert. Bitte neu vorbereiten."
+                )
+                return False
+            if not self._begin(STATE_PLAYING):
+                return False
+            self.playing_clip = True
+            self._spawn("clip", self._clip_worker, session, label, clip, target)
+            return True
+
+    def _clip_worker(self, session, label, clip, target):
+        # No normal track log, artist, profile, A/B label or level goes to the receiver.
+        # One neutral WAV per manual action. Never reapply the profile.
+        s = self.settings
+        try:
+            clip.validate()
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "Ausschnitt.wav"
+                path.write_bytes(clip.data)
+                if hearing.digest(path.read_bytes()) != clip.sha256:
+                    raise ValueError("Dateiprüfung")
+                server = MediaServer(
+                    bind=s.bind,
+                    port=s.port,
+                    advertise_host=s.host_ip or local_ip_for(target.info.host),
+                )
+                server.start()
+                try:
+                    player = Player(
+                        target,
+                        server,
+                        dsp.Profile(),
+                        poll_s=s.poll_s,
+                        serve_original_if_neutral=True,
+                        plain_protocolinfo=s.plain_protocolinfo,
+                        **{**s.player_extra, "retry_attempts": 1},
+                    )
+                    with self._lock:
+                        if self._stop_requested:
+                            self._emit("comparison", text="Ausschnitt angehalten.")
+                            return
+                        self._player = player
+                    rows = player.play_queue([path])
+                finally:
+                    with self._lock:
+                        self._player = None
+                    server.stop()
+            if self._stop_requested:
+                self._emit("comparison", text="Ausschnitt angehalten.")
+                return
+            if (
+                self.renderer is not target
+                or self.listening is not session
+                or len(rows) != 1
+                or rows[0].get("end_reason") != "ended"
+                or rows[0].get("ended_early")
+                or rows[0].get("startup_delay_s") is None
+                or not any(
+                    r.get("method") == "GET"
+                    and r.get("status") in (200, 206)
+                    and r.get("bytes_sent") == len(clip.data)
+                    for r in rows[0].get("requests", [])
+                )
+            ):
+                raise ValueError("Wiedergabe nicht vollständig belegt.")
+            session.finished(label, rows[0]["startup_delay_s"])
+            self._emit("comparison", text="Ausschnitt beendet.")
+        except Exception:
+            session.invalid = True
+            self._emit("comparison", text="Wiedergabe nicht bestätigt. Vergleich abgebrochen.")
+        finally:
+            self.playing_clip = False
+
     def start(self) -> bool:
+        session = self.listening
+        if session and not session.invalid and not session.revealed and session.mode != "open":
+            self._emit("comparison", text="Bitte zuerst den verdeckten Test beenden.")
+            return False
         if self.renderer is None:
             self._emit("error", text=texts.ERR_NO_DEVICE)
             return False
