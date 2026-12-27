@@ -1,4 +1,7 @@
-RoomEQ Player 0.5.1 für Windows 10 und 11 (64 Bit)
+RoomEQ Player 0.6.0 für Windows 10 und 11 (64 Bit)
+
+Neu in 0.6.0 · Radio mit eigener Senderliste und Hörtest in 16 Runden.
+Für die direkte Radioübertragung im Fenster ist kein FFmpeg nötig.
 ==============================================
 
 Vorabversion · früher KEFplayer
@@ -58,7 +61,10 @@ https://github.com/Klaus-ctrl-prog/RoomEQ-Player/blob/main/docs/TESTEN.md
 Die Projektlizenz und weitere Lizenztexte liegen unter _internal\Lizenzen.
 Weitere Bibliotheken enthalten Lizenztexte in ihren Paketordnern.
 
-English · RoomEQ Player 0.5.1 preview, formerly KEFplayer
+English · RoomEQ Player 0.6.0 preview, formerly KEFplayer
+
+New in 0.6.0 · local station lists and a 16-round listening test.
+Radio relay in the desktop tab does not require FFmpeg.
 Independent project. No affiliation with Room EQ Wizard (REW) or KEF.
 Tested with a simulator only. No physical device, including KEF, has been verified.
 Extract the entire ZIP. Keep RoomEQ Player.exe and _internal together.

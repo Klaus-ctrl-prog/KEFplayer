@@ -1,9 +1,10 @@
 # Changelog
 
-## In Arbeit · 27.12.2026
+## RoomEQ Player 0.6.0 · 27.12.2026 · Vorabversion
 
 - Das Fenster vergleicht ohne und mit Profil bei digital abgeglichener Lautheit. Ein verdeckter Vergleich und ein Hörtest über 16 Runden trennen Erkennen und Vorliebe.
 - Der neue Reiter Radio liest DPL-, M3U- und PLS-Listen, prüft die Sender und merkt sich die geeigneten Einträge lokal. Ein Klick startet oder wechselt den Sender.
+- Fordert der Empfänger nach einer kurzen Probe weitere Datenverbindungen an, prüft der Player sie erneut. Stopp beendet auch diese Verbindungen.
 - Für direkte MP3-Streams gelten mindestens 192 kbit/s anhand der MPEG-Frames. Das Fenster leitet Radio ohne Raumkorrektur weiter. Eine Geräteprobe steht noch aus.
 
 ## RoomEQ Player 0.5.1 · 27.12.2026 · Vorabversion

@@ -1,6 +1,6 @@
-# RoomEQ Player 0.5.1
+# RoomEQ Player 0.6.0
 
-### ⬇️ [Herunterladen: RoomEQ Player 0.5.1 für Windows (ZIP, 56 MB)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.5.1/RoomEQ-Player-0.5.1-windows-portable.zip)
+### ⬇️ [Herunterladen: RoomEQ Player 0.6.0 für Windows (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.6.0/RoomEQ-Player-0.6.0-windows-portable.zip)
 
 **Vorabversion · früher KEFplayer** · [English](README.en.md) · [Handbuch](HANDBUCH.md)
 

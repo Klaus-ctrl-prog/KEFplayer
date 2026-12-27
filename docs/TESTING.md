@@ -1,4 +1,4 @@
-# Test RoomEQ Player 0.5.1 with a DLNA device
+# Test RoomEQ Player 0.6.0 with a DLNA device
 
 [Deutsch](TESTEN.md) · [Setup](../README.en.md)
 
