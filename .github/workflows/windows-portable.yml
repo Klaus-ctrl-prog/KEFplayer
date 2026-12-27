@@ -51,7 +51,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $out = Join-Path $env:RUNNER_TEMP Build
-          $zip = Join-Path $out "Paket/RoomEQ-Player-0.5.0-windows-portable.zip"
+          $version = python -IB -c "import pathlib, tomllib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text('utf-8'))['project']['version'])"
+          if ($LASTEXITCODE -or $version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid project version" }
+          $zip = Join-Path $out "Paket/RoomEQ-Player-$version-windows-portable.zip"
           $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
           if ($sha -ne ((Get-Content -LiteralPath "$zip.sha256") -split ' ')[0]) { throw "ZIP mismatch" }
           Write-Output "Tested ZIP SHA-256 $sha"
