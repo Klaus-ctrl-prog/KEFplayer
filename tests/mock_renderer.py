@@ -11,10 +11,10 @@ import socket
 import threading
 import time
 import urllib.request
-import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
 import soundfile as sf
+from defusedxml import ElementTree as ET
 
 from kefplayer.upnp import fmt_hms
 
@@ -92,13 +92,21 @@ class MockRenderer:
                     self.end_headers()
 
             def do_POST(self):
-                n = int(self.headers.get("Content-Length", 0))
-                raw = self.rfile.read(n)
+                try:
+                    n = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < n <= 1024 * 1024:
+                        raise ValueError("Unexpected SOAP size")
+                    root = ET.fromstring(self.rfile.read(n), forbid_dtd=True)
+                    body_node = root.find("{*}Body")
+                    if body_node is None or not len(body_node):
+                        raise ValueError("Missing SOAP action")
+                    call = body_node[0]
+                except (ValueError, ET.ParseError):
+                    self.send_error(400)
+                    return
                 svc = {"/avt/control": AVT, "/cm/control": CM, "/rc/control": RC}.get(self.path)
                 action = (self.headers.get("SOAPACTION") or "").strip('"').split("#")[-1]
                 try:
-                    root = ET.fromstring(raw)
-                    call = root.find("{*}Body")[0]
                     args = {_local(c.tag): (c.text or "") for c in call}
                     out = mock.handle(svc, action, args)
                     inner = "".join(f"<{k}>{escape(str(v))}</{k}>" for k, v in out.items())
@@ -207,7 +215,7 @@ class MockRenderer:
     @staticmethod
     def _didl_info(didl):
         try:
-            root = ET.fromstring(didl)
+            root = ET.fromstring(didl, forbid_dtd=True)
             res = root.find(".//{*}res")
             title = root.find(".//{http://purl.org/dc/elements/1.1/}title")
             mime = res.get("protocolInfo").split(":")[2]

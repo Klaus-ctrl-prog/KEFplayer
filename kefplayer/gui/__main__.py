@@ -2,7 +2,7 @@
 
 Optionen nur fuer die Sichtpruefung unter Windows:
   --no-dpi    keinen DPI-Awareness-Aufruf (zum Vergleich der Darstellung)
-  --selftest  Fenster kurz oeffnen, Tk-/Bildschirmdaten ausgeben, beenden
+  --selftest  Fenster unsichtbar pruefen, Tk-/Bildschirmdaten ausgeben, beenden
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def main(argv=None) -> int:
         "--no-dpi", action="store_true", help="keinen DPI-Awareness-Aufruf (nur Windows)"
     )
     ap.add_argument(
-        "--selftest", action="store_true", help="Fenster kurz öffnen, Daten ausgeben, beenden"
+        "--selftest", action="store_true", help="Fenster unsichtbar prüfen, Daten ausgeben, beenden"
     )
     args = ap.parse_args(argv)
     try:
@@ -48,12 +48,21 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 2
+    from .appearance import preference
     from .controller import Controller
+    from .fenster import hide_test_window
     from .view_main import MainWindow
 
     dpi = "übersprungen (--no-dpi)" if args.no_dpi else _set_dpi_awareness()
     root = tk.Tk()
-    win = MainWindow(root, Controller())
+    root.withdraw()
+    if args.selftest:
+        hide_test_window(root)
+    folder = None if args.selftest else preference().parent / "discovery"
+    win = MainWindow(root, Controller(auto_folder=folder))
+    root.deiconify()
+    if not args.selftest:
+        root.after_idle(win.on_search)
     if args.selftest:
         root.update()
         print(f"Python {sys.version.split()[0]} auf {sys.platform}")

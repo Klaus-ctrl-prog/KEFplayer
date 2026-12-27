@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import collections
 import http.server
-import re
 import secrets
 import socket
 import threading
@@ -53,12 +52,17 @@ def parse_range(header: str | None, size: int) -> tuple[int, int] | None:
     Mehrfachbereiche, fremde Einheiten und ungueltige Angaben werden ignoriert (RFC 7233 erlaubt
     das).
     """
-    if not header:
+    # A single media byte range fits comfortably in 128 ASCII characters.
+    # Bound both the scan and the decimal conversion before any parsing.
+    if not header or len(header) > 128 or not header.isascii():
         return None
-    m = re.fullmatch(r"\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*", header)
-    if not m:
+    unit, eq, value = header.partition("=")
+    if not eq or unit.strip(" \t") != "bytes":
         return None
-    a, b = m.groups()
+    first, dash, last = value.partition("-")
+    a, b = first.strip(" \t"), last.strip(" \t")
+    if not dash or (a and not a.isdigit()) or (b and not b.isdigit()):
+        return None
     if a == "" and b == "":
         return None
     if a == "":  # Suffix: letzte n Bytes

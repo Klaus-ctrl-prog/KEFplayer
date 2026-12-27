@@ -1,4 +1,24 @@
-# RoomEQ Player 0.5.0 · Handbuch
+# RoomEQ Player 0.5.1 · Handbuch
+
+## Automatische Suche im Fenster ab 0.5.1
+
+Beim Öffnen sucht der Player im lokalen Netz. Mit „Stopp“ brichst du die Suche ab.
+Er versucht es höchstens dreimal mit je zwei Sekunden Pause. Er sucht je zwei Sekunden
+und liest bis zu acht Gerätebeschreibungen für je höchstens zwei Sekunden.
+Beim zweiten gleichen Fehler hält er an. Mit „Suchen“ kannst du erneut beginnen.
+Der Fenstertest mit --selftest und die Kommandozeile starten diese Suche nicht.
+
+Der Player merkt sich für die Vorauswahl einen lokalen Prüfwert aus Gerätekennung,
+Hersteller und Modell. Er liegt neben der Farbeinstellung im Ordner discovery.
+Dort steht auch das Suchprotokoll. Prüfe das vorgeschlagene Gerät vor „Verbinden“.
+Ein Gerätename allein reicht nicht. Die Kennung ist eine Selbstauskunft des Empfängers.
+
+Bei kurzen Netzwerkausfällen versucht der Player denselben Startbefehl bis zu dreimal.
+Zwischen den Versuchen wartet er eine halbe und dann eine Sekunde. Stopp bricht die Wartezeit ab.
+Scheitert auch der dritte Versuch, hält die Warteschlange an.
+Nur wenn derselbe Empfänger eindeutig wiedergefunden wird, verbindet der Player ihn neu.
+Er startet weder die Wiedergabe noch den nächsten Titel und ändert die Lautstärke nicht.
+Prüfe am Empfänger, ob der alte Titel noch zu hören ist. Starte nur selbst erneut.
 
 **Vorabversion · früher KEFplayer**
 
@@ -85,7 +105,7 @@ Sobald das Gerät Wiedergabe meldet, zeigt das Fenster beim Titel die für diese
 
 Die Anzeige beschreibt die von RoomEQ Player angebotene Fassung. Was das Gerät intern verarbeitet und was am Hörplatz ankommt, lässt sich daraus nicht ablesen.
 
-Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.5.0 die Datei `RoomEQ-Player-0.5.0-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
+Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.5.1 die Datei `RoomEQ-Player-0.5.1-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
 
 ### Wenn Windows die EXE blockiert
 
@@ -105,9 +125,9 @@ Windows kann die unsignierte EXE durch die Anwendungssteuerung sperren, etwa mit
 
 Zum erneuten Start genügt der letzte Befehl im selben Ordner. Die [Anleitung zum Bau der Windows-ZIP](tools/windows/README.md) richtet sich an Entwickler.
 
-Für die Installation von Version 0.5.0 mit Git und Python ab 3.10 gilt
+Für die Installation von Version 0.5.1 mit Git und Python ab 3.10 gilt
 
-    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.5.0
+    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.5.1
 
 Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Issue](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/issues) reicht. Wer genauer prüfen möchte: [docs/TESTEN.md](docs/TESTEN.md) (English: [docs/TESTING.md](docs/TESTING.md)). Die Lautstärke wird nie verändert.
 

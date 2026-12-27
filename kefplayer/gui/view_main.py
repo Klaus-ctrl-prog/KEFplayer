@@ -17,6 +17,7 @@ from .. import __version__
 from . import controller as ctl
 from . import appearance, texts, viewmodel as vm
 from .viewport import Viewport
+from .fenster import place
 
 POLL_MS = 100
 LOG_MAX_LINES = 2000
@@ -84,8 +85,7 @@ class MainWindow:
             root.winfo_screenwidth(),
             root.winfo_screenheight(),
         )
-        root.geometry(f"{w}x{h}")
-        root.minsize(minw, minh)
+        place(root, w, h, minw, minh)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         self._log(
             "Protokolldatei der Wiedergabe: "
@@ -320,7 +320,7 @@ class MainWindow:
         on(self.btn_play, st["play"])
         on(self.btn_pause, st["pause"])
         on(self.btn_skip, st["skip"])
-        on(self.btn_stop, st["stop"])
+        on(self.btn_stop, st["stop"] or self.c.searching)
         self.state_var.set(vm.STATE_TEXT.get(self.c.state, self.c.state))
 
     # ---- Meldungen
@@ -350,8 +350,13 @@ class MainWindow:
         elif k == "devices":
             self.devices = [x for x in d["devices"] if x["usable"]]
             self.combo.configure(values=[x["name"] for x in d["devices"] if x["usable"]])
-            if self.devices:
-                self.combo.current(0)
+            self.combo.set("")
+            for i, row in enumerate(self.devices):
+                if row.get("suggested") or not d.get("automatic"):
+                    self.combo.current(i)
+                    break
+        elif k == "disconnected":
+            self.device_var.set("Verbindung verloren. Wiedergabe angehalten.")
         elif k == "device":
             self.device_var.set(f"Verbunden: {d.get('name') or d.get('host')} ({d.get('host')})")
         elif k == "profile":
@@ -392,6 +397,8 @@ class MainWindow:
     # ---- Befehle
     # ----------------------------------------------------------------------------------------
     def on_search(self) -> None:
+        if self._closing:
+            return
         self._log("Suche läuft ...")
         self.c.search()
 

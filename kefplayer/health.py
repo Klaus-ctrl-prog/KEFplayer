@@ -130,6 +130,9 @@ def check_media_server(
         )
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        # Probe the server's actual bind address, including wildcard binds.
+        # A loopback-only probe can miss a busy LAN port. Never call listen()
+        # or accept() here. Release the socket on both success and failure.
         s.bind((bind, port))
     except OSError as e:
         return _result(

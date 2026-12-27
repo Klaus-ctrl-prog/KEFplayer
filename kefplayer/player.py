@@ -176,6 +176,7 @@ class Player:
         self.retry_attempts = max(1, int(retry_attempts))
         self.retry_backoff_s = max(0.0, float(retry_backoff_s))
         self.sink_mimes: list[str] = []
+        self.stop_on_disconnect = False
         self._stop = threading.Event()
         self.track_active = (
             threading.Event()
@@ -302,6 +303,9 @@ class Player:
                     results.append(res)
                     if self._own_cache and prep.report is not None:
                         self._remove(prep.path)
+                    if (self.stop_on_disconnect
+                            and res.get("error_category") in TRANSIENT_CATEGORIES):
+                        break
         finally:
             with upnp.RENDERER_LOCK:
                 self.track_active.clear()

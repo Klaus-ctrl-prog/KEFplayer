@@ -1,4 +1,4 @@
-RoomEQ Player 0.5.0 für Windows 10 und 11 (64 Bit)
+RoomEQ Player 0.5.1 für Windows 10 und 11 (64 Bit)
 ==============================================
 
 Vorabversion · früher KEFplayer
@@ -58,10 +58,38 @@ https://github.com/Klaus-ctrl-prog/RoomEQ-Player/blob/main/docs/TESTEN.md
 Die Projektlizenz und weitere Lizenztexte liegen unter _internal\Lizenzen.
 Weitere Bibliotheken enthalten Lizenztexte in ihren Paketordnern.
 
-English · RoomEQ Player 0.5.0 preview, formerly KEFplayer
+English · RoomEQ Player 0.5.1 preview, formerly KEFplayer
 Independent project. No affiliation with Room EQ Wizard (REW) or KEF.
 Tested with a simulator only. No physical device, including KEF, has been verified.
 Extract the entire ZIP. Keep RoomEQ Player.exe and _internal together.
 Double-click the EXE to open the German interface. Start with a low volume on
 your speaker. If Windows blocks the program (error 4551), keep protection on.
 The Python source option is free. See README.en.md in the source archive.
+
+Beim Öffnen sucht der Player im lokalen Netz. Mit „Stopp“ brichst du die Suche ab.
+Er versucht es höchstens dreimal mit je zwei Sekunden Pause. Er sucht je zwei Sekunden
+und liest bis zu acht Gerätebeschreibungen für je höchstens zwei Sekunden.
+Beim zweiten gleichen Fehler hält er an. Mit „Suchen“ kannst du erneut beginnen.
+Der Fenstertest mit --selftest und die Kommandozeile starten diese Suche nicht.
+
+Der Player merkt sich für die Vorauswahl einen lokalen Prüfwert aus Gerätekennung,
+Hersteller und Modell. Er liegt neben der Farbeinstellung im Ordner discovery.
+Dort steht auch das Suchprotokoll. Prüfe das vorgeschlagene Gerät vor „Verbinden“.
+Ein Gerätename allein reicht nicht. Die Kennung ist eine Selbstauskunft des Empfängers.
+
+Bei kurzen Netzwerkausfällen versucht der Player denselben Startbefehl bis zu dreimal.
+Zwischen den Versuchen wartet er eine halbe und dann eine Sekunde. Stopp bricht die Wartezeit ab.
+Scheitert auch der dritte Versuch, hält die Warteschlange an.
+Nur wenn derselbe Empfänger eindeutig wiedergefunden wird, verbindet der Player ihn neu.
+Er startet weder die Wiedergabe noch den nächsten Titel und ändert die Lautstärke nicht.
+Prüfe am Empfänger, ob der alte Titel noch zu hören ist. Starte nur selbst erneut.
+
+The window searches on launch. Stop cancels discovery. Up to three attempts run two seconds
+apart. Each includes a two-second search and up to eight descriptions at two seconds each.
+The second identical error ends the search. A digest of the receiver's identifier, make and
+model and the search log stay in the local discovery folder next to the colour preference.
+Check the suggestion before connecting. Identity is self-reported.
+For transient network failures the same start command gets up to three attempts,
+waiting 0.5 and 1 second between them. Stop cancels the wait. After three failed attempts
+the queue stops. Only a unique matching receiver can reconnect.
+Playback requires a new start and volume stays unchanged. Check for residual playback first.

@@ -110,6 +110,8 @@ def log_line(msg: ctl.Msg) -> str | None:
     if k == "error":
         return "FEHLER: " + d["text"]
     if k == "devices":
+        if d.get("reset"):
+            return None
         n = len(d["devices"])
         return f"{n} Gerät(e) gefunden." if n else (d.get("hint") or "Keine Geräte gefunden.")
     if k == "device":

@@ -19,9 +19,9 @@ from pathlib import Path
 
 from .. import audio, dsp, upnp
 from ..mediaserver import MediaServer, local_ip_for
-from ..player import AUDIO_EXTS, Player
+from ..player import AUDIO_EXTS, TRANSIENT_CATEGORIES, Player
 from ..runlog import RunLog
-from . import texts
+from . import discovery, schleife, texts
 
 STATE_IDLE = "idle"
 STATE_BUSY = "busy"  # Suche/Verbinden/Pruefen
@@ -68,7 +68,11 @@ class Settings:
 
 
 class Controller:
-    def __init__(self, settings: Settings | None = None, *, ssdp_search=None):
+    def __init__(self, settings: Settings | None = None, *, ssdp_search=None,
+                 auto_folder: Path | None = None):
+        self.auto_folder = auto_folder
+        self._auto_stop = threading.Event()
+        self._searching = False
         self.settings = settings or Settings()
         self._ssdp = ssdp_search or upnp.ssdp_search
         self.messages: queue.Queue[Msg] = queue.Queue()
@@ -121,6 +125,9 @@ class Controller:
                 self._emit("error", text=texts.ERR_BUSY.format(state=self._state))
                 return False
             self._state = state
+            self._auto_stop.clear()
+            if state == STATE_PLAYING:
+                self._stop_requested = False
             self._emit("state", state=state)
             return True
 
@@ -267,7 +274,41 @@ class Controller:
         self._spawn("search", self._search_worker)
         return True
 
+    @property
+    def searching(self) -> bool:
+        with self._lock:
+            return self._searching
+
+    def _discover(self, previous: upnp.Renderer | None = None) -> None:
+        if self.auto_folder is None:
+            return
+        with self._lock:
+            self._searching = True
+            self.devices = {}
+            self._emit("devices", devices=[], hint=None, reset=True)
+        try:
+            discovery.run(self.auto_folder, self._ssdp, self.settings.bind_ip, self._auto_stop,
+                          self._emit, self._accept_devices, previous)
+        finally:
+            with self._lock:
+                self._searching = False
+
+    def _accept_devices(self, devices, selected, reconnect) -> None:
+        with self._lock:
+            schleife.aktiv(self._auto_stop)
+            self.devices = devices
+            rows = [{"location": loc, "from": r.info.host, "usable": True,
+                     "name": f"{r.info.friendly_name} ({r.info.host})"
+                     if r.info.friendly_name else r.info.host,
+                     "suggested": loc == selected} for loc, r in devices.items()]
+            self._emit("devices", devices=rows, hint=None, automatic=True)
+            if reconnect and selected:
+                self._connected(selected, devices[selected])
+
     def _search_worker(self) -> None:
+        if self.auto_folder is not None:
+            self._discover()
+            return
         s = self.settings
         found = self._ssdp(timeout=s.discover_timeout, bind_ip=s.bind_ip)
         devices: dict[str, upnp.Renderer] = {}
@@ -300,7 +341,18 @@ class Controller:
         if r is None:
             r = upnp.Renderer.from_location(location)
         with self._lock:
-            self.renderer = r
+            if self._auto_stop.is_set():
+                return
+            self._connected(location, r)
+        if self.auto_folder is not None:
+            try:
+                if not discovery.remember(self.auto_folder, r.info):
+                    self._emit("warning", text="Gerätekennung fehlt. Keine neue Vorauswahl.")
+            except (OSError, ValueError, RuntimeError):
+                self._emit("warning", text="Gerät konnte nicht gemerkt werden.")
+
+    def _connected(self, location, r) -> None:
+        self.renderer = r
         self._emit("device", location=location, name=r.info.friendly_name, host=r.info.host,
                    manufacturer=r.info.manufacturer, model=r.info.model_name)
 
@@ -341,7 +393,6 @@ class Controller:
         if not self._begin(STATE_PLAYING):
             return False
         with self._lock:
-            self._stop_requested = False
             self.results = []
             self.now = None
             profile = self.profile
@@ -420,6 +471,8 @@ class Controller:
                 mime_override=s.mime,
                 **s.player_extra,
             )
+            if self.auto_folder is not None:
+                player.stop_on_disconnect = True
             with self._lock:
                 self._player = player
                 stop_now = self._stop_requested
@@ -433,6 +486,16 @@ class Controller:
         bad = [r for r in results if r.get("end_reason") not in ("ended", "skipped", "stopped")]
         self._emit("playback_done", played=len(results), problems=len(bad),
                    reasons=[r.get("end_reason") for r in results], log=s.log_path)
+
+        if (self.auto_folder is not None and results
+                and results[-1].get("error_category") in TRANSIENT_CATEGORIES):
+            with self._lock:
+                self.renderer = None
+                self._emit("disconnected")
+                if self._stop_requested:
+                    return
+                self._set_state(STATE_BUSY)
+            self._discover(renderer)
 
     def skip(self) -> None:
         with self._lock:
@@ -453,6 +516,7 @@ class Controller:
     def stop(self) -> None:
         with self._lock:
             p = self._player
+            self._auto_stop.set()
             self._stop_requested = True
             self._cancel_process = True
             switched = self._state == STATE_PLAYING

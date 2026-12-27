@@ -217,6 +217,9 @@ def test_unreachable_renderer_gives_error_not_hang(rig, tone_factory):
     src = tone_factory("u", seconds=0.8)
     mock, server, player = rig()
     mock.stop()  # Geraet verschwindet, bevor gespielt wird
+    # Nur fuer diesen lokalen Testempfaenger. Sechs Verbindungsversuche und
+    # zwei Sekunden Wartezeit sollen auch auf Windows in die 15 s passen.
+    player.renderer.timeout = 1.0
     t0 = time.monotonic()
     res = player.play_queue([src])
     assert res[0]["end_reason"] == "error"
@@ -500,3 +503,37 @@ def test_retries_show_up_in_status_findings():
     snap = c.snapshot()
     f = [x for x in app.findings(snap, app._live(False)) if x["code"] == "renderer_retries"]
     assert f and f[0]["evidence"] == {"retries": 1, "recovered": 1}
+
+
+@pytest.mark.parametrize("category", ["renderer_unreachable", "renderer_timeout"])
+def test_missing_renderer_attempts_and_stop(category, rig, tone_factory, monkeypatch):
+    from types import SimpleNamespace
+    from urllib.error import URLError
+
+    from kefplayer import player as module
+
+    _, _, player = rig()
+    events = []
+
+    def offline(req, timeout):
+        assert timeout == 8.0
+        events.append(req.get_header("Soapaction").split("#")[1].rstrip('"'))
+        if category == "renderer_timeout":
+            raise URLError(TimeoutError("timed out"))
+        raise URLError(ConnectionRefusedError(10061, "connection refused"))
+
+    monkeypatch.setattr(upnp, "_fetch", offline)
+    monkeypatch.setattr(player._stop, "wait", lambda delay: events.append(("wait", delay)))
+    clock = SimpleNamespace(sleep=lambda delay: events.append(("sleep", delay)))
+    monkeypatch.setattr(module, "time", clock)
+    result = player.play_queue([tone_factory("offline", seconds=0.8)])[0]
+    assert result["end_reason"] == "error"
+    assert result["error_category"] == category
+    assert events == [
+        "GetProtocolInfo",
+        "SetAVTransportURI", ("wait", 0.5),
+        "SetAVTransportURI", ("wait", 1.0),
+        "SetAVTransportURI",
+        "Stop", ("sleep", 0.5),
+        "Stop",
+    ]

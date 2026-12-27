@@ -1,4 +1,6 @@
-# RoomEQ Player 0.5.0
+# RoomEQ Player 0.5.1
+
+### ⬇️ [Download: RoomEQ Player 0.5.1 for Windows (ZIP, 56 MB)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.5.1/RoomEQ-Player-0.5.1-windows-portable.zip)
 
 **Preview · formerly KEFplayer**
 
@@ -17,7 +19,7 @@ change other sources. Check the supported formats on your receiver.
 ## Start in three steps
 
 1. Extract the [Windows preview ZIP](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) and keep `RoomEQ Player.exe` next to `_internal`.
-2. Double-click the EXE, select “Suchen” to find your own device and “Verbinden” to connect.
+2. Double-click the EXE, wait for discovery, select your receiver and choose “Verbinden” to connect.
 3. Turn the device volume down first. Use “Dateien hinzufügen” to add a track and “Abspielen” to start with the neutral profile.
 
 In PowerShell use `& ".\RoomEQ Player.exe" --selftest` for a silent window check. Windows may refuse to start the unsigned app, including error 4551. Keep protection on and use the free Python option below.
@@ -72,3 +74,15 @@ When the renderer reports playback, check the line under the current track. It d
 ## Short device report
 
 Please include device type, manufacturer, model, source format, sample rate, bit depth, original or converted stream and outcome (plays, fails to start, stops early). Omit personal file names, IP addresses, serial numbers, audio files and full logs.
+
+## Discovery in 0.5.1
+
+The window searches on launch. Stop cancels discovery. Up to three attempts run two seconds
+apart. Each includes a two-second search and up to eight descriptions at two seconds each.
+The second identical error ends the search. A digest of the receiver's identifier, make and
+model and the search log stay in the local discovery folder next to the colour preference.
+Check the suggestion before connecting. Identity is self-reported.
+For transient network failures the same start command gets up to three attempts,
+waiting 0.5 and 1 second between them. Stop cancels the wait. After three failed attempts
+the queue stops. Only a unique matching receiver can reconnect.
+Playback requires a new start and volume stays unchanged. Check for residual playback first.

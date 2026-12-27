@@ -553,3 +553,46 @@ def test_response_does_not_depend_on_dns(srv, monkeypatch):
         assert call(s.port, "/api/v1/status")[0] == 200
     finally:
         s.stop()
+
+
+@pytest.mark.parametrize("method", ["POST", "GET", "HEAD"])
+def test_small_response_written_together_before_close(method, monkeypatch):
+    """Prueft Schreibvorgaenge statt der zufaelligen Aufteilung in TCP-Pakete."""
+    import io
+    from unittest.mock import Mock
+
+    writes = []
+
+    class Output(io.BytesIO):
+        def write(self, data):
+            writes.append(bytes(data))
+            return len(data)
+
+    def stream(mode, buffering):
+        if mode == "rb":
+            request = f"{method} /api/v1/status HTTP/1.0\r\nHost: localhost\r\n\r\n"
+            return io.BytesIO(request.encode())
+        return io.BufferedWriter(Output(), buffering)
+
+    conn = Mock()
+    conn.makefile.side_effect = stream
+    conn.sendall.side_effect = lambda data: writes.append(bytes(data))
+    conn.shutdown.side_effect = lambda how: writes.append(how)
+    conn.recv.return_value = b""
+    srv = Mock(collector=api.StatusCollector(), server_address=("127.0.0.1", 80))
+    payload = b'{"ok":true}'
+    monkeypatch.setattr(api, "respond", lambda *args: (200, payload))
+    api._Handler(conn, ("127.0.0.1", 1234), srv)
+    if method == "POST":
+        assert writes.pop() == socket.SHUT_WR
+    assert len(writes) == 1
+    head, data = writes[0].split(b"\r\n\r\n", 1)
+    if method == "POST":
+        assert head.startswith(b"HTTP/1.0 405 ")
+        assert json.loads(data)["error"]["status"] == 405
+        length = len(data)
+    else:
+        assert head.startswith(b"HTTP/1.0 200 ")
+        assert data == (b"" if method == "HEAD" else payload)
+        length = len(payload)
+    assert f"Content-Length: {length}".encode() in head.split(b"\r\n")
