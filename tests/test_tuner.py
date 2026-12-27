@@ -153,14 +153,18 @@ def test_duplicate_fields_hls_credentials_and_private_redirect(tmp_path):
         assert not st.requests
 
 
-def live_receiver(mock, monkeypatch):
+def live_receiver(mock, monkeypatch, probes=None):
     """Read an actual relay prefix before returning PLAYING to the controller."""
     monkeypatch.setattr(radio, "public_station", lambda _: None)
 
     def receive(gen, url):
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
-            url, timeout=4
-        ) as src:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        if probes is not None:
+            with opener.open(urllib.request.Request(url, method="HEAD"), timeout=4) as head:
+                probes.append(head.status)
+            with opener.open(url, timeout=4) as probe:
+                probes.append(probe.read(4))
+        with opener.open(url, timeout=4) as src:
             content = src.read(len(mp3()) * 10)
             with mock._lock:
                 if mock._gen != gen:
@@ -172,3 +176,87 @@ def live_receiver(mock, monkeypatch):
                 time.sleep(0.01)
 
     monkeypatch.setattr(mock, "_run", receive)
+
+
+def test_receiver_rechecks_and_limits(monkeypatch):
+    monkeypatch.setattr(radio, "public_station", lambda _: None)
+    with FakeStation(body=mp3() * 12, content_type="audio/mpeg") as st:
+        session = tuner.ReceiverSession(st.url, threading.Event())
+        first = session.take()
+        second = session.take()
+        assert first is session.first and first is not second
+        assert first.read1(4) == second.read1(4) == mp3()[:4]
+        with pytest.raises(OSError, match="Abrufgrenze"):
+            session.take()
+        assert len(st.requests) == 2 and not session.done()
+        first.close()
+        second.close()
+        assert session.done()
+        for _ in range(4):
+            stream = session.take()
+            assert not session.done() and stream.read1(4) == mp3()[:4]
+            stream.close()
+        with pytest.raises(OSError, match="Abrufgrenze"):
+            session.take()
+        session.close()
+        assert session.done() and not session.failed and len(st.requests) == 6
+
+
+@pytest.mark.parametrize("change", ["codec", "rate", "bitrate", "private"])
+def test_receiver_rejects_changed_stream(change, monkeypatch):
+    monkeypatch.setattr(radio, "public_station", lambda _: None)
+    with FakeStation(body=mp3() * 12, content_type="audio/mpeg") as st:
+        session = tuner.ReceiverSession(st.url, threading.Event())
+        a = session.take()
+        if change == "codec":
+            st.content_type, st.body = "audio/aac", adts_stream(40, payload_len=920)
+        elif change == "rate":
+            st.body = (bytes([255, 251, 180, 0]) + bytes(572)) * 10
+            assert inspect(st.body).format.rate == 48000
+        elif change == "private":
+            monkeypatch.undo()
+        else:
+            st.body = mp3(128) * 12
+        with pytest.raises((OSError, radio.RadioError)):
+            session.take()
+        assert session.done() and session.failed and a.read1(4) == b""
+        assert all(s.response.closed for s in session.streams)
+        with pytest.raises(OSError):
+            session.take()
+        assert len(st.requests) == (1 if change == "private" else 2)
+
+
+def test_receiver_stop_in_flight(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    incoming, release, cancel = threading.Event(), threading.Event(), threading.Event()
+    opened = []
+
+    def slow(url, token, *, public):
+        assert public
+        stream = inspect(mp3() * 12)
+        opened.append(stream)
+        if len(opened) > 1:
+            incoming.set()
+            assert release.wait(3)
+        return stream
+
+    monkeypatch.setattr(tuner, "checked", slow)
+    session = tuner.ReceiverSession("station", cancel)
+    session.take()
+    with ThreadPoolExecutor(1) as pool:
+        task = pool.submit(session.take)
+        try:
+            assert incoming.wait(2)
+            with pytest.raises(OSError, match="Abrufgrenze"):
+                session.take()
+            cancel.set()
+            with pytest.raises(OSError):
+                session.take()
+            session.close()
+        finally:
+            release.set()
+        with pytest.raises(OSError):
+            task.result(timeout=2)
+    assert len(opened) == 2 and all(s.response.closed for s in opened)
+    assert session.done() and not session.failed

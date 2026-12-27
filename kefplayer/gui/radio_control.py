@@ -163,7 +163,8 @@ class Radio:
     def _play(self, index, target):
         c = self.c
         station = self.items[index]
-        stream = tuner.checked(station.url, self.cancel, public=True)
+        session = tuner.ReceiverSession(station.url, self.cancel)
+        stream = session.first
         failed = threading.Event()
 
         def on_event(rec):
@@ -201,13 +202,13 @@ class Radio:
                     )
                     self.status = "Starte " + station.name + " …"
                 row = player.play_stream(
-                    stream.take,
+                    session.take,
                     stream.mime,
                     stream.ext,
                     "Radio",
                     "Radio",
                     processing="ohne EQ",
-                    source_done=stream.done.is_set,
+                    source_done=session.done,
                 )
                 if failed.is_set():
                     self.status = "Stopp am Gerät nicht bestätigt."
@@ -220,7 +221,7 @@ class Radio:
                     return stopped
                 self.status = (
                     "Der Sender liefert keine gültigen Daten mehr."
-                    if stream.failed
+                    if session.failed
                     else "Radio beendet."
                     if row.get("end_reason") == "ended"
                     else "Radio unterbrochen. Empfang und Format prüfen."
@@ -232,4 +233,4 @@ class Radio:
                     self.checked = False
                 server.stop()
         finally:
-            stream.close()
+            session.close()

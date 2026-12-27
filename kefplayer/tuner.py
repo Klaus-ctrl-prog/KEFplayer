@@ -60,6 +60,7 @@ class Checked:
         self.lock = threading.Lock()
         self.taken = False
         self.done = threading.Event()
+        self.closed = threading.Event()
         self.failed = False
         self.pending = bytearray()
         self.floor = max(quality.MP3_MIN, floor)
@@ -173,14 +174,91 @@ class Checked:
             raise OSError("Sender liefert keine gültigen Daten mehr.") from e
 
     def close(self):
-        self.done.set()
-        self.response.close()
+        with self.lock:
+            if self.closed.is_set():
+                return
+            self.done.set()
+            try:
+                self.response.close()
+            finally:
+                self.closed.set()
 
 
 def checked(url, cancel, floor=0, *, public=False):
+    if cancel.is_set():
+        raise OSError("Sender gestoppt.")
     response = radio.open_stream(radio.validate_url(url), timeout=4, public=public)
     try:
         return Checked(response, cancel, floor)
     except BaseException:
         response.close()
         raise
+
+
+class ReceiverSession:
+    """One user start. Only a receiver GET can request another checked stream."""
+
+    def __init__(self, url, cancel):
+        self.url = url
+        self.cancel = cancel
+        self.first = checked(url, cancel, public=True)
+        self.streams = [self.first]
+        self.lock = threading.Lock()
+        self.remaining = 5
+        self.opening = 0
+        self.closed = False
+        self._failed = False
+
+    @property
+    def failed(self):
+        return self._failed or any(s.failed for s in self.streams)
+
+    def done(self):
+        with self.lock:
+            return self.closed or (not self.opening and all(s.done.is_set() for s in self.streams))
+
+    def is_set(self):
+        # Cancellation token for requests that may outlive the media server.
+        return self.closed or self.cancel.is_set() or self.failed
+
+    def take(self):
+        with self.lock:
+            if self.is_set():
+                raise OSError("Sender gestoppt.")
+            if not self.first.taken:
+                return self.first.take()
+            active = sum(not s.closed.is_set() for s in self.streams)
+            if not self.remaining or active + self.opening >= 2:
+                raise OSError("Abrufgrenze erreicht.")
+            self.remaining -= 1
+            self.opening += 1
+
+        # Reserve a slot before network I/O. Never block stop() on this lock.
+        try:
+            stream = checked(self.url, self, public=True)
+            with self.lock:
+                self.streams.append(stream)
+                old, new = self.first.format, stream.format
+                if (old.codec, old.rate) != (new.codec, new.rate):
+                    raise OSError("Senderformat geändert.")
+                if self.is_set():
+                    raise OSError("Sender gestoppt.")
+                return stream.take()
+        except Exception:
+            if not self.is_set():
+                self._failed = True
+            self.close()
+            raise
+        finally:
+            with self.lock:
+                self.opening -= 1
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            streams = tuple(self.streams)
+        for stream in streams:
+            try:
+                stream.close()
+            except (OSError, HTTPException):
+                self._failed = True

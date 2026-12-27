@@ -605,6 +605,30 @@ def test_changed_source_blocks_abx(env, tone_factory):
     assert c.listening.invalid and not mock.fetched
 
 
+def test_receiver_head_probe_and_reopen(env, monkeypatch):
+    from kefplayer.gui.stations import Station
+    from radio_helpers import FakeStation
+    from test_tuner import live_receiver, mp3
+
+    mock, c, col = env()
+    connect(c, col, mock)
+    probes = []
+    live_receiver(mock, monkeypatch, probes)
+    with FakeStation(endless_chunk=mp3(), content_type="audio/mpeg") as st:
+        c.radio.items = (Station("One", st.url),)
+        assert c.radio.select(0)
+        assert wait_for(lambda: c.radio.checked, 5), c.radio.status
+        assert probes == [200, mp3()[:4]]
+        assert mock.fetched[0]["data"] == mp3() * 10
+        assert len(st.requests) == 2
+        c.stop()
+        assert wait_for(lambda: c.state == ctl.STATE_IDLE, 5)
+        assert wait_for(lambda: st.open_streams == 0, 3)
+        cmds = [a for a, _ in mock.actions if a in ("Play", "Stop", "SetVolume")]
+        assert cmds == ["Play", "Stop"]
+        assert len(st.requests) == 2
+
+
 def test_station_switch_and_stop(env,monkeypatch):
     from kefplayer.gui.stations import Station
     from radio_helpers import FakeStation

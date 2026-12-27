@@ -8,7 +8,7 @@
 - Bei AAC prüft das Fenster 32 aufeinanderfolgende ADTS-Frames. Es berücksichtigt eine angegebene niedrigere Bitrate und die bisherige Messtoleranz. Ziel sind 192 kbit/s, Untergrenze 128 kbit/s. Unterhalb des Ziels zeigt das Fenster reduzierte Qualität an. Die Bitrate ist eine Schätzung am Anfang der Verbindung. Das AAC-Profil ist auf diesem Weg nicht gesichert.
 - Natives FLAC benötigt einen plausiblen STREAMINFO-Kopf. Die Prüfung bestätigt keine fehlerfreie Dekodierung der gesamten Sendung. Für den Reiter sind weder HLS noch ein Container mit MPEG-4 vorgesehen.
 
-Der Empfänger bekommt im Fenster dieselbe geprüfte Verbindung einschließlich der anfangs gelesenen Daten. Es gibt keine automatische Wiederverbindung. Empfänger, die mehrere getrennte Abrufe desselben Streams verlangen, sind noch nicht bestätigt. [Entscheidungsverlauf](radio-plan.md)
+Eine reine Kopfabfrage (HEAD) verbraucht keinen Abruf. Beim ersten GET erhält der Empfänger die geprüfte Verbindung samt Anfangsdaten. Fordert er den Stream erneut an, prüft der Player die neue Verbindung vor der Ausgabe. Codec und Abtastrate müssen gleich bleiben. Je Start sind fünf weitere Abrufe und höchstens zwei gleichzeitig offene Verbindungen zulässig. Stopp sperrt weitere Abrufe und beendet die Verbindungen. Der Player startet den Sender nicht selbst neu. Das Verhalten der KEF ist noch offen. [Entscheidungsverlauf](radio-plan.md)
 
 ## Über die Kommandozeile
 
