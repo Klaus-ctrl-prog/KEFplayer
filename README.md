@@ -1,5 +1,7 @@
 # RoomEQ Player 0.5.1
 
+### ⬇️ [Herunterladen: RoomEQ Player 0.5.1 für Windows (ZIP, 56 MB)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.5.1/RoomEQ-Player-0.5.1-windows-portable.zip)
+
 **Vorabversion · früher KEFplayer** · [English](README.en.md) · [Handbuch](HANDBUCH.md)
 
 RoomEQ Player sendet Musik vom PC an einen UPnP/DLNA-Empfänger. Du kannst deine

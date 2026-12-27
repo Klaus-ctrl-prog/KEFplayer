@@ -1,6 +1,6 @@
 # Changelog
 
-## RoomEQ Player 0.5.1 · in Vorbereitung
+## RoomEQ Player 0.5.1 · 27.12.2026 · Vorabversion
 
 - Der Medienserver prüft angeforderte Dateibereiche mit begrenzter Eingabelänge.
 - Der simulierte Testempfänger lehnt XML mit einer Dokumenttypdefinition ab.
