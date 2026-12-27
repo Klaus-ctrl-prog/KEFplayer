@@ -2,6 +2,10 @@
 
 Status: **E0 abgeschlossen, E1 gemergt (`0df3584`), E1b Schritte 1–5 gemergt (PR #26–#30: StreamingProfile, ffmpeg-Wrapper, Pipeline, Reconnect-Supervisor, CLI), Schritt 6 (HLS/.m3u8 mit `--ffmpeg`, PR #31) gemergt; Redirect-Härtung in `radio.open_stream` nachgezogen.** Alles nur im Simulator entwickelt; **nichts davon ist an einer echten KEF Gen1 geprüft** (Hardware-Tests frühestens März 2027). Annahmen sind als solche markiert.
 
+## Ergänzung zu E-6 vom 27.12.2026
+
+Für hochwertige direkte MP3-Radiosender gilt als Arbeitswert von Opus eine Untergrenze von 192 kbit/s. Den Nachweis liefern die MPEG-1-Layer-III-Frames. Eine Angabe in der Senderliste genügt nicht. FLAC und AAC behalten die bisherigen Grenzen. Die frühere Ablehnung aller MP3-Sender bleibt unten als historischer Stand erhalten. Die aktuelle Bedienung beschreibt [Radio](radio.md).
+
 ## 1. Feste Vorgaben (Nutzer, 18.11.2026)
 - **E-1:** Variante B (PC holt den Stream und leitet ihn über den Medienserver an die KEF).
 - **E-2:** nur eigene Sender-URLs / Favoritenliste (kein Verzeichnis-Scraping).

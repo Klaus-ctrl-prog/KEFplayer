@@ -30,6 +30,8 @@ The Python window opened and sent a silent FLAC to a local simulator. Windows bl
 
 ## Window
 
+In the **Radio** tab, use **Senderliste laden** to import a trusted local DPL, M3U or PLS file. The app contacts the listed stations for a silent format check. Click a row to start or switch stations. **Stopp** ends playback. The desktop tab relays MP3 at 192 kbit/s or higher, AAC in ADTS frames and native FLAC without room EQ. Favourites are stored locally with the full station URLs. Keep that file private.
+
 ![Dark theme with empty queue and neutral profile](docs/en-dark.png)
 
 [Light theme](docs/en-light.png) · [German manual](HANDBUCH.md) · [MIT licence](LICENSE)

@@ -603,3 +603,109 @@ def test_changed_source_blocks_abx(env, tone_factory):
     source.write_bytes(b"changed")
     assert not c.prepare_abx(None, "auto")
     assert c.listening.invalid and not mock.fetched
+
+
+def test_receiver_head_probe_and_reopen(env, monkeypatch):
+    from kefplayer.gui.stations import Station
+    from radio_helpers import FakeStation
+    from test_tuner import live_receiver, mp3
+
+    mock, c, col = env()
+    connect(c, col, mock)
+    probes = []
+    live_receiver(mock, monkeypatch, probes)
+    with FakeStation(endless_chunk=mp3(), content_type="audio/mpeg") as st:
+        c.radio.items = (Station("One", st.url),)
+        assert c.radio.select(0)
+        assert wait_for(lambda: c.radio.checked, 5), c.radio.status
+        assert probes == [200, mp3()[:4]]
+        assert mock.fetched[0]["data"] == mp3() * 10
+        assert len(st.requests) == 2
+        c.stop()
+        assert wait_for(lambda: c.state == ctl.STATE_IDLE, 5)
+        assert wait_for(lambda: st.open_streams == 0, 3)
+        cmds = [a for a, _ in mock.actions if a in ("Play", "Stop", "SetVolume")]
+        assert cmds == ["Play", "Stop"]
+        assert len(st.requests) == 2
+
+
+def test_station_switch_and_stop(env,monkeypatch):
+    from kefplayer.gui.stations import Station
+    from radio_helpers import FakeStation
+    from test_tuner import live_receiver, mp3
+
+    mock,c,col=env()
+    connect(c,col,mock)
+    live_receiver(mock,monkeypatch)
+    with FakeStation(endless_chunk=mp3(),content_type="audio/mpeg") as a, FakeStation(
+        endless_chunk=mp3(256), content_type="audio/mpeg"
+    ) as b:
+        model=c.radio
+        model.items=(Station("One",a.url),Station("Two",b.url))
+        assert not a.requests and not b.requests
+        assert model.select(0) and not model.select(0)
+        assert wait_for(lambda:model.checked,5),model.status
+        assert mock.fetched[0]["data"]==mp3()*10
+        assert model.select(1)
+        assert wait_for(lambda:model.current==1 and model.checked,5),model.status
+        assert mock.fetched[1]["data"]==(mp3(256)*10)[:len(mp3())*10]
+        c.stop()
+        assert wait_for(lambda:c.state==ctl.STATE_IDLE,5),model.status
+        commands=[act for act,_ in mock.actions if act in ("Play","Stop","SetVolume")]
+        assert commands==["Play","Stop","Play","Stop"]
+        assert len(a.requests)==len(b.requests)==1
+        assert "GEHEIM" not in str(mock.actions) and not model.busy
+
+
+def test_stop_during_station_inspection(env,monkeypatch):
+    from kefplayer import tuner
+    from kefplayer.gui.stations import Station
+
+    mock,c,col=env()
+    connect(c,col,mock)
+    def slow(url,cancel,**kwargs):
+        cancel.wait(3)
+        raise OSError()
+    monkeypatch.setattr(tuner,"checked",slow)
+    c.radio.items=(Station("One","invalid"),)
+    assert c.radio.select(0)
+    c.stop()
+    assert wait_for(lambda:c.state==ctl.STATE_IDLE,4)
+    assert not mock.fetched and not any(a=="Play" for a,_ in mock.actions)
+
+
+def test_station_switch_requires_confirmed_stop(env,monkeypatch):
+    from kefplayer.gui.stations import Station
+    from radio_helpers import FakeStation
+    from test_tuner import live_receiver,mp3
+
+    mock,c,col=env()
+    connect(c,col,mock)
+    live_receiver(mock,monkeypatch)
+    with FakeStation(endless_chunk=mp3(),content_type="audio/mpeg") as a, FakeStation(
+        endless_chunk=mp3(),content_type="audio/mpeg"
+    ) as b:
+        c.radio.items=(Station("One",a.url),Station("Two",b.url))
+        assert c.radio.select(0)
+        assert wait_for(lambda:c.radio.checked,5)
+        monkeypatch.setattr(c.renderer,"stop",lambda:None)
+        assert c.radio.select(1)
+        assert wait_for(lambda:c.state==ctl.STATE_IDLE,5)
+        assert not b.requests and "nicht bestätigt" in c.radio.status
+        assert [a for a,_ in mock.actions].count("Play")==1
+
+
+def test_radio_blocks_comparison_and_failed_import(env,tmp_path):
+    from types import SimpleNamespace
+    from kefplayer.gui.stations import Station
+
+    mock,c,col=env()
+    connect(c,col,mock)
+    old=(Station("One","invalid"),)
+    c.radio.items=old
+    c.listening=SimpleNamespace(invalid=False,revealed=False)
+    assert not c.radio.select(0) and not c.radio.load(tmp_path/"missing")
+    c.listening=None
+    assert c.radio.load(tmp_path/"missing")
+    assert wait_for(lambda:c.state==ctl.STATE_IDLE,3)
+    assert c.radio.items==old and not mock.fetched
