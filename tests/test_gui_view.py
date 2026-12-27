@@ -464,3 +464,58 @@ def test_invisible_layout_at_work_area(gui, monkeypatch):
     root.update()
     assert root.geometry().endswith("+52+48")
     assert not root.attributes("-topmost")
+
+
+def test_comparison_panel(gui, tone_factory):
+    from kefplayer import dsp
+
+    root, win, c, mock, dlg = gui()
+    connect_first(root, win)
+    dlg.files = [str(tone_factory("piece", seconds=1.1))]
+    win.on_add_files()
+    settle(root, win)
+    c.profile = dsp.Profile(filters=[dsp.Filter("PK", 440, -6)])
+    panel = win.comparison
+    btn = panel.buttons
+    btn["prepare"].invoke()
+    assert pump_until(root, win, lambda: c.state == "idle")
+    settle(root, win)
+    assert c.listening and "Absenkung" in panel.info.get(), panel.tip.get()
+    assert "piece.flac" in panel.info.get() and not mock.fetched
+    assert "Nur digital abgeglichen." in panel.info.get()
+    if 0 < c.listening.pair.difference < 0.00001:
+        assert "Rest < 0,00001 LU" in panel.info.get()
+    btn["blind"].invoke()
+    assert "Absenkung" not in panel.info.get()
+    assert "disabled" in btn["reveal"].state()
+    assert "disabled" in win.btn_play.state()
+    btn["pause"].invoke()
+    assert c.listening.paused and "disabled" in btn["A"].state()
+    btn["pause"].invoke()
+    for label in "AB":
+        btn[label].invoke()
+        assert pump_until(root, win, lambda: c.state == "idle")
+        settle(root, win)
+    assert len(mock.fetched) == 2, panel.tip.get()
+    btn["reveal"].invoke()
+    assert "Mit EQ war" in panel.info.get()
+    btn["prepare"].invoke()
+    assert pump_until(root, win, lambda: c.state == "idle")
+    settle(root, win)
+    btn["abx"].invoke()
+    assert pump_until(root, win, lambda: c.state == "idle")
+    settle(root, win)
+    assert len(mock.fetched) == 2 and "disabled" in btn["X"].state()
+    assert "Runde 1 von 16" in panel.info.get()
+    assert "disabled" in btn["answerA"].state()
+    for label in "ABX":
+        assert "disabled" not in btn[label].state()
+        btn[label].invoke()
+        assert pump_until(root, win, lambda: c.state == "idle")
+        settle(root, win)
+    btn["answerA"].invoke()
+    assert "Runde 2 von 16" in panel.info.get()
+    assert "disabled" in btn["answerB"].state()
+    assert all("disabled" not in btn[label].state() for label in "ABX")
+    btn["exit"].invoke()
+    assert c.listening is None and "disabled" not in win.btn_play.state()

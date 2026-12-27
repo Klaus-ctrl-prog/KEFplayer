@@ -18,6 +18,7 @@ from . import controller as ctl
 from . import appearance, texts, viewmodel as vm
 from .viewport import Viewport
 from .fenster import place
+from .comparison import Panel
 
 POLL_MS = 100
 LOG_MAX_LINES = 2000
@@ -102,7 +103,7 @@ class MainWindow:
         r = self.viewport.body
         r.columnconfigure(0, weight=1)
         r.rowconfigure(1, weight=1)
-        r.rowconfigure(3, weight=1)
+        r.rowconfigure(4, weight=1)
         padx, pady = 8, 2 if self.root.winfo_screenheight() <= 800 else 4
 
         # Geraet
@@ -204,9 +205,11 @@ class MainWindow:
             row=3, column=0, columnspan=2, sticky="w", padx=4, pady=(0, 4)
         )
 
+        self.comparison = Panel(self, r, padx, pady)
+
         # Wiedergabe + Protokoll
         w = ttk.LabelFrame(r, text="Wiedergabe")
-        w.grid(row=3, column=0, sticky="nsew", padx=padx, pady=pady)
+        w.grid(row=4, column=0, sticky="nsew", padx=padx, pady=pady)
         w.columnconfigure(0, weight=1)
         w.rowconfigure(3, weight=1)
         tf = ttk.Frame(w)
@@ -238,7 +241,7 @@ class MainWindow:
 
         # Statuszeile
         sf = ttk.Frame(r)
-        sf.grid(row=4, column=0, sticky="ew", padx=8, pady=(0, 6))
+        sf.grid(row=5, column=0, sticky="ew", padx=8, pady=(0, 6))
         sf.columnconfigure(1, weight=1)
         self.state_var = tk.StringVar(value=vm.STATE_TEXT[ctl.STATE_IDLE])
         ttk.Label(sf, textvariable=self.state_var, width=18).grid(row=0, column=0, sticky="w")
@@ -321,6 +324,15 @@ class MainWindow:
         on(self.btn_pause, st["pause"])
         on(self.btn_skip, st["skip"])
         on(self.btn_stop, st["stop"] or self.c.searching)
+        session = self.c.listening
+        if session and not session.invalid and not session.revealed and session.mode != "open":
+            for b in (*self.queue_buttons, self.btn_profile, self.btn_neutral,
+                      self.btn_play, self.btn_url, self.btn_connect, self.btn_search):
+                on(b, False)
+        if self.c.playing_clip:
+            on(self.btn_skip, False)
+            on(self.btn_pause, False)
+        self.comparison.refresh()
         self.state_var.set(vm.STATE_TEXT.get(self.c.state, self.c.state))
 
     # ---- Meldungen
@@ -345,6 +357,8 @@ class MainWindow:
         if line:
             self._log(line)
         k, d = m.kind, m.data
+        if k == "comparison":
+            self.comparison.tip.set(d["text"])
         if k == "queue_changed":
             self.refresh_queue()
         elif k == "devices":

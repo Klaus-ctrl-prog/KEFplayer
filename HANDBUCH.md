@@ -89,7 +89,21 @@ Bei einer Abweichung erscheint ein Hinweis im Terminal und im Protokoll der Ober
 
 **Kurze Rückmeldung** · Geräteart, Hersteller und Modell, Dateiformat mit Hz und Bit, Original oder Umwandlung und das Ergebnis (spielt, startet nicht, bricht ab). Bitte keine IP-Adresse, Seriennummer, privaten Pfade, Musikdateien oder vollständigen Protokolle beifügen.
 
-### Mit und ohne Profil vergleichen
+### Vorher und Nachher im Fenster
+
+Wähle einen Titel und ein Profil mit aktiver Korrektur. Bei einem einzigen lesbaren Titel ist keine Auswahl nötig. **Vergleich vorbereiten** wählt bis zu 20 Sekunden aus der Mitte. Ist die Stelle still, versucht das Programm den Anfang und das Ende. **Ausschnitt** wechselt zwischen diesen Stellen. Der Ausschnitt muss mindestens eine Sekunde lang sein. Beim Vorbereiten bleibt es still.
+
+Der Player verarbeitet den Titel samt Vorlauf, blendet beide Ausschnitte an den Rändern gleich ein und aus und gleicht sie nur durch Absenken ab. Übersteigt der Rest nach dem Schreiben und erneuten Lesen der 24-Bit-WAVs 0,01 LU oder die geschätzte Spitze −1 dBTP, sperrt er das Paar. Die angezeigten dB sind die zusätzliche Absenkung im Vergleich. Die Vorverstärkung des Profils ist davor schon eingerechnet.
+
+**Ohne EQ** und **Mit EQ** starten jeweils dieselbe Stelle per Klick. Kein automatischer Titelwechsel. Ein Stopp vor dem Ende zählt nicht als vollständiger Durchlauf. Der Empfänger muss die ganze WAV abrufen und das Ende melden. Bei unklarem Abruf oder nach einem Gerätewechsel ist eine neue Vorbereitung nötig.
+
+- Im **Blindvergleich** spielt A oder B die zufällig zugeordnete Fassung. Nach beiden Fassungen zeigt **Auflösen** die Zuordnung.
+- Für den **Hörtest** wählt der Player innerhalb derselben Stelle höchstens zehn Sekunden und gleicht beide Fassungen dafür neu ab. Höre A und B zu Beginn einmal vollständig an. Danach genügt in jeder der 16 Runden ein Klick auf **X hören** und nach dem Ende auf **X ist A** oder **X ist B**. X wird in jeder Runde neu ausgelost. Du kannst A, B und X wiederholen. Ohne Wiederholungen sind es höchstens drei Minuten Musik. Treffer und Zuordnung siehst du erst am Schluss. Pause und Fortsetzung starten selbst keinen Ton. Die Vorliebe wird am Schluss getrennt erfragt und kann ausgelassen werden. Bei unabhängigem Raten erreichen rund 3,84 % der vorab festgelegten Serien mindestens 12 von 16 Treffern. Das Ergebnis sagt nichts darüber aus, was besser gefällt.
+- Das lokale Protokoll im Unterordner Vergleiche neben dem Wiedergabeprotokoll enthält je Durchgang den Restunterschied. Erst am Ende stehen Zuordnung und Ergebnis darin. Die Titel für den Empfänger heißen in allen Fällen Ausschnitt.wav. USB, Bluetooth und externe Gerätefilter sind keine Bestandteile dieses Abgleichs.
+
+**Nur digital abgeglichen.** Gleiche integrierte Lautheit der Dateien ist keine Garantie für gleiche Lautheit am Hörplatz. Geräteautomatiken, Startlatenz, Geräusche und Raumwirkung können Hinweise geben. Der Player verstellt keine Gerätelautstärke. Ohne bestätigten Geräteweg und gleichmäßiges Umschalten bleibt der Hörtest ein Probelauf.
+
+### Mit und ohne Profil als Dateien vergleichen
 
 ```text
 roomeq-player compare "Titel.flac" --profile "Raum.json" --start 30 --seconds 45 --out "Vergleich"
@@ -97,7 +111,7 @@ roomeq-player compare "Titel.flac" --profile "Raum.json" --start 30 --seconds 45
 
 Der Befehl erstellt einen neuen Ordner mit A.wav und B.wav in zufälliger Reihenfolge. Er spielt nichts ab. Ohne Zeitangaben wird die gesamte Datei verglichen. Die Quelle muss in den Arbeitsspeicher passen. Beide WAVs haben 24 Bit und dieselbe Kanalzahl, Länge und Abtastrate. Zuerst den ganzen Titel filtern, dann denselben Ausschnitt wählen. Bei getrennten Monoeinstellungen wird auch die Referenz auf Stereo erweitert. Am Titelende wird die zusätzliche Laufzeit bei Delay berücksichtigt.
 
-Zuordnung.json nennt die Profilseite, Anfangslautheit, Absenkungen, Endlautheit und geschätzte Spitzen. Erst nach dem Vergleich ansehen. Der Abgleich senkt ausschließlich ab. Die integrierte Lautheit orientiert sich an [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770-5-202311-I/en). Tiefbass wird anders gewichtet als beim Hören in Zimmerlautstärke. Die digitale Lautheit bestimmt keinen sicheren Wiedergabepegel. Nach der Rundung werden höchstens 0,1 LU Unterschied und eine geschätzte Spitze bis −1 dBTP akzeptiert. Stille und Abschnitte unter 400 ms liefern keinen Vergleich. Ein vorhandenes Ziel wird nie ersetzt.
+Zuordnung.json nennt die Profilseite, Anfangslautheit, Absenkungen, Endlautheit und geschätzte Spitzen. Erst nach dem Vergleich ansehen. Der Abgleich senkt ausschließlich ab. Die integrierte Lautheit orientiert sich an [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770-5-202311-I/en). Tiefbass wird anders gewichtet als beim Hören in Zimmerlautstärke. Die digitale Lautheit bestimmt keinen sicheren Wiedergabepegel. Nach der Rundung werden höchstens 0,01 LU Unterschied und eine geschätzte Spitze bis −1 dBTP akzeptiert. Stille und Abschnitte unter 400 ms liefern keinen Vergleich. Ein vorhandenes Ziel wird nie ersetzt.
 
 ### Spielt der Titel mit EQ?
 

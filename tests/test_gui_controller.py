@@ -538,3 +538,68 @@ def test_process_quelle_gleich_ziel_wird_abgelehnt(env, tone_factory, tmp_path):
     assert not c.process(str(src.parent), overwrite=True)
     assert "Quelldatei selbst" in col.of("error")[-1]["text"]
     assert src.read_bytes() == before
+
+
+def test_comparison_click_only_loopback(env, tone_factory):
+    from kefplayer import dsp
+    mock, c, col = env()
+    connect(c, col, mock)
+    c.add_paths([tone_factory("demo", seconds=1.2)])
+    c.profile = dsp.Profile(filters=[dsp.Filter("PK", 440, -6)])
+    assert c.prepare_comparison(None)
+    assert wait_for(lambda: c.state == ctl.STATE_IDLE)
+    assert c.listening is not None, col.of("comparison") + col.of("error")
+    s = c.listening
+    assert not mock.fetched
+    s.blind(True)
+    assert not c.start()
+    for label in "ABX":
+        assert c.start_clip(label)
+        assert wait_for(lambda: c.state == ctl.STATE_IDLE)
+        assert not s.invalid, col.of("comparison") + col.of("error")
+        assert label in s.heard
+        assert mock.fetched[-1]["data"] == (
+            s.pair.a if (s._keys[0] if label == "X" else label) == "A" else s.pair.b
+        ).data
+    assert not col.of("player_event")
+    assert len(mock.fetched) == 3
+    s.answer("A")
+    assert s.heard == {"A", "B"} and s.hits is None
+    c.add_paths([tone_factory("another")])
+    assert not c.start_clip("A", 1) and s.invalid
+
+
+def test_abx_preparation_stays_quiet(env, tone_factory):
+    from kefplayer import dsp
+
+    mock, c, col = env()
+    connect(c, col, mock)
+    source = tone_factory("long", seconds=21)
+    c.add_paths([source])
+    c.profile = dsp.Profile(filters=[dsp.Filter("PK", 440, -6)])
+    assert c.prepare_comparison(None, "end")
+    assert wait_for(lambda: c.state == ctl.STATE_IDLE)
+    assert c.listening.pair.duration == 20
+    assert c.prepare_abx(None, "end")
+    assert wait_for(lambda: c.state == ctl.STATE_IDLE)
+    s = c.listening
+    assert s.mode == "abx" and s.pair.start == 11 and s.pair.duration == 10
+    assert not s.heard and not mock.fetched
+    assert not c.prepare_abx(None, "end")
+    assert not c.start()
+    assert not mock.fetched
+
+
+def test_changed_source_blocks_abx(env, tone_factory):
+    from kefplayer import dsp
+
+    mock, c, col = env()
+    connect(c, col, mock)
+    source = tone_factory("music")
+    c.add_paths([source])
+    c.profile = dsp.Profile(filters=[dsp.Filter("PK", 440, -6)])
+    assert c.prepare_comparison(None)
+    assert wait_for(lambda: c.state == ctl.STATE_IDLE)
+    source.write_bytes(b"changed")
+    assert not c.prepare_abx(None, "auto")
+    assert c.listening.invalid and not mock.fetched
