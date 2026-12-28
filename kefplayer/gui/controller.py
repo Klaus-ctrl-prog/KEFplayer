@@ -546,6 +546,10 @@ class Controller:
                     with self._lock:
                         self._player = None
                     server.stop()
+            if any(row.get("end_reason") == "stop_unconfirmed" for row in rows):
+                session.invalid = True
+                self._emit("comparison", text=texts.STOP_UNCONFIRMED)
+                return
             if self._stop_requested:
                 self._emit("comparison", text="Ausschnitt angehalten.")
                 return

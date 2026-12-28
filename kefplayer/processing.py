@@ -3,6 +3,11 @@ from __future__ import annotations
 
 from .dsp import Profile
 
+STOP_UNCONFIRMED = (
+    "Stopp nicht bestätigt, bitte am Gerät stoppen. / "
+    "Stop not confirmed, please stop at the device."
+)
+
 FIREWALL_HINT = (
     "Der Titel startete nie und der Renderer hat keine Datei abgerufen. Moegliche Ursache: "
     "Windows-Firewall "

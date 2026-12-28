@@ -1,5 +1,14 @@
 # Changelog
 
+## RoomEQ-Player 0.6.1 · Vorabversion / Preview
+
+- Der Player prüft vor dem Laden und vor dem Abspielen, ob du Stopp oder Überspringen gewählt hast. Scheitert der Stoppbefehl, erscheint „Stopp nicht bestätigt“. Die Titelfolge endet, ein Senderwechsel unterbleibt und ein laufender Vergleich ist ungültig. Stoppe direkt am Gerät.
+- Bei einem Verbindungsverlust kann der Player denselben Empfänger wiederfinden. Die Warnung bleibt bis zum nächsten Start sichtbar. Die Wiedergabe startet erst wieder auf deinen Wunsch.
+- Die Korrektur wurde nur mit simulierten Empfängern geprüft. Ein angenommener Stoppbefehl beweist keine Stille am Lautsprecher.
+- The player checks for stop and skip requests before loading and before playback. If the stop command fails, “Stop not confirmed” appears. The queue ends, a pending station switch is cancelled and an active comparison is invalidated. Stop playback on the receiver.
+- The player can reconnect to the same receiver after a connection loss. The warning stays visible until the next start. Playback resumes only when you start it again.
+- This fix was tested with simulated receivers only. An accepted stop command does not prove that the speaker is silent.
+
 ## RoomEQ Player 0.6.0 · 27.12.2026 · Vorabversion
 
 - Das Fenster vergleicht ohne und mit Profil bei digital abgeglichener Lautheit. Ein verdeckter Vergleich und ein Hörtest über 16 Runden trennen Erkennen und Vorliebe.

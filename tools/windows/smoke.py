@@ -26,10 +26,10 @@ def verify(exe: Path | None) -> None:
             )
             return result.stdout.decode("utf-8", errors="replace")
 
-        version = "RoomEQ Player 0.6.0" if exe else "kefplayer 0.6.0"
+        version = "RoomEQ-Player 0.6.1" if exe else "kefplayer 0.6.1"
         if run("--version").strip() != version:
             raise RuntimeError("Unexpected version")
-        if "RoomEQ Player" not in run("--help") or "Tk " not in run("--selftest"):
+        if "RoomEQ-Player" not in run("--help") or "Tk " not in run("--selftest"):
             raise RuntimeError("Window or CLI check failed")
         track = Path(folder) / "silence.flac"
         sf.write(track, np.zeros((96000, 2)), 48000)

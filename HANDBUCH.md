@@ -1,6 +1,8 @@
-# RoomEQ Player 0.6.0 · Handbuch
+# RoomEQ-Player 0.6.1 · Handbuch
 
 ## Automatische Suche im Fenster ab 0.5.1
+
+**Stopp bei der Wiedergabe.** Auch während des Ladens kannst du „Stopp“ wählen. Meldet der Player „Stopp nicht bestätigt“, stoppe sofort am Gerät und prüfe, ob die Wiedergabe beendet ist. Die Folge endet in diesem Fall auch beim Überspringen. Ein weiterer Titel oder Sender startet erst nach einer neuen Bedienung. Ein fehlgeschlagener Stopp steht als `stop_failed` im Protokoll, das Ergebnis lautet `stop_unconfirmed`. Ein angenommener Stoppbefehl belegt keine Stille am Lautsprecher. Getestet wurde die Korrektur nur mit simulierten Empfängern.
 
 Beim Öffnen sucht der Player im lokalen Netz. Mit „Stopp“ brichst du die Suche ab.
 Er versucht es höchstens dreimal mit je zwei Sekunden Pause. Er sucht je zwei Sekunden
@@ -16,8 +18,11 @@ Ein Gerätename allein reicht nicht. Die Kennung ist eine Selbstauskunft des Emp
 Bei kurzen Netzwerkausfällen versucht der Player denselben Startbefehl bis zu dreimal.
 Zwischen den Versuchen wartet er eine halbe und dann eine Sekunde. Stopp bricht die Wartezeit ab.
 Scheitert auch der dritte Versuch, hält die Warteschlange an.
+Auch nach einem Verbindungsverlust während der Wiedergabe kann der Player erneut suchen.
 Nur wenn derselbe Empfänger eindeutig wiedergefunden wird, verbindet der Player ihn neu.
-Er startet weder die Wiedergabe noch den nächsten Titel und ändert die Lautstärke nicht.
+Die Stoppwarnung bleibt mit der Fehlerursache bis zum nächsten Start sichtbar.
+Hast du selbst „Stopp“ gedrückt, entfällt die Suche.
+Der Player startet weder die Wiedergabe noch den nächsten Titel und ändert die Lautstärke nicht.
 Prüfe am Empfänger, ob der alte Titel noch zu hören ist. Starte nur selbst erneut.
 
 **Vorabversion · früher KEFplayer**
@@ -27,22 +32,22 @@ Unabhängiges Projekt, gehört nicht zu Room EQ Wizard (REW) oder KEF.
 
 [English quick start](README.en.md)
 
-RoomEQ Player spielt Audiodateien (FLAC, WAV, AIFF, Ogg, MP3; siehe „Dateiformate“) per UPnP/DLNA auf einem als UPnP/DLNA-Renderer erreichbaren Gerät ab und kann die Dateien vorher mit einem Filterprofil bearbeiten (PEQ, Preamp mit automatischem Headroom, Pegel/Delay je Kanal). Pro Titel wird protokolliert, was tatsächlich gesendet wurde und wie sich der Renderer verhielt.
+RoomEQ-Player spielt Audiodateien (FLAC, WAV, AIFF, Ogg, MP3; siehe „Dateiformate“) per UPnP/DLNA auf einem als UPnP/DLNA-Renderer erreichbaren Gerät ab und kann die Dateien vorher mit einem Filterprofil bearbeiten (PEQ, Preamp mit automatischem Headroom, Pegel/Delay je Kanal). Pro Titel wird protokolliert, was tatsächlich gesendet wurde und wie sich der Renderer verhielt.
 
 ## Wozu?
 
-Im Bass prägt der Raum den Klang oft stärker als Lautsprecher oder Quelle: Raummoden erzeugen einzelne dröhnende Frequenzen, typischerweise zwischen 30 und 150 Hz. Die KEF-App zum Beispiel bietet dafür nur grobe Klangregler, keinen parametrischen EQ und keine getrennte Einstellung für links und rechts. RoomEQ Player soll diese Lücke schließen: gezielte PEQ-Korrektur, Pegel und Delay je Kanal (z. B. bei außermittigem Hörplatz), ohne Zusatzgerät wie einen externen DSP.
+Im Bass prägt der Raum den Klang oft stärker als Lautsprecher oder Quelle: Raummoden erzeugen einzelne dröhnende Frequenzen, typischerweise zwischen 30 und 150 Hz. Die KEF-App zum Beispiel bietet dafür nur grobe Klangregler, keinen parametrischen EQ und keine getrennte Einstellung für links und rechts. RoomEQ-Player soll diese Lücke schließen: gezielte PEQ-Korrektur, Pegel und Delay je Kanal (z. B. bei außermittigem Hörplatz), ohne Zusatzgerät wie einen externen DSP.
 
-**Gegenüber direktem Streaming (Tidal Connect, Spotify Connect, KEF-App):** Der einzige Vorteil ist diese Korrektur. Streaming direkt ist bequemer, braucht keinen laufenden PC und bietet den ganzen Katalog; RoomEQ Player spielt nur eigene Dateien (siehe „Dateiformate“) und kann Streams von Diensten nicht bearbeiten. Wer im Raum keine hörbaren Bassprobleme hat, ist mit direktem Streaming besser bedient. Ob es solche Probleme gibt, zeigt eine Messung am Hörplatz (z. B. mit REW).
+**Gegenüber direktem Streaming (Tidal Connect, Spotify Connect, KEF-App):** Der einzige Vorteil ist diese Korrektur. Streaming direkt ist bequemer, braucht keinen laufenden PC und bietet den ganzen Katalog; RoomEQ-Player spielt nur eigene Dateien (siehe „Dateiformate“) und kann Streams von Diensten nicht bearbeiten. Wer im Raum keine hörbaren Bassprobleme hat, ist mit direktem Streaming besser bedient. Ob es solche Probleme gibt, zeigt eine Messung am Hörplatz (z. B. mit REW).
 
-**Messung nötig:** Für eine sinnvolle Korrektur braucht man eine Messung am Hörplatz, z. B. mit REW und einem Messmikrofon. RoomEQ Player liest EQ-Exporte von REW und Equalizer APO direkt ein (siehe „Filterprofil (JSON)“). Zum reinen Abspielen, auch für den Hardware-Test, ist keine Messung nötig.
+**Messung nötig:** Für eine sinnvolle Korrektur braucht man eine Messung am Hörplatz, z. B. mit REW und einem Messmikrofon. RoomEQ-Player liest EQ-Exporte von REW und Equalizer APO direkt ein (siehe „Filterprofil (JSON)“). Zum reinen Abspielen, auch für den Hardware-Test, ist keine Messung nötig.
 
-Ein Klanggewinn durch RoomEQ Player ist noch **nicht nachgewiesen** (siehe „Tests und Prüfstand“).
+Ein Klanggewinn durch RoomEQ-Player ist noch **nicht nachgewiesen** (siehe „Tests und Prüfstand“).
 
 ## Messungstitel bei REW-Textdateien
 
 Steht direkt nach `Equaliser:` eine Anweisung wie `Channel: L` oder
-`Preamp: -6 dB`, kann sie auch der Messungstitel sein. RoomEQ Player zeigt
+`Preamp: -6 dB`, kann sie auch der Messungstitel sein. RoomEQ-Player zeigt
 beim Import einen Hinweis und verarbeitet die Zeile weiterhin als Anweisung.
 War sie als Titel gedacht, die Messung vor dem Abspielen umbenennen
 (z. B. in „Sofa links“), erneut exportieren und die Kanäle und Pegel prüfen.
@@ -50,7 +55,7 @@ War sie als Titel gedacht, die Messung vor dem Abspielen umbenennen
 ## Mono und getrennte Einstellungen
 
 Hat ein Profil für links oder rechts einen Filter, Pegelversatz oder Delay,
-kopiert RoomEQ Player Mono vor der Bearbeitung auf beide Seiten. Jede Seite
+kopiert RoomEQ-Player Mono vor der Bearbeitung auf beide Seiten. Jede Seite
 bekommt ihre eigene Kette. Die automatische Vorabsenkung richtet sich nach
 der lauteren Seite. Im Protokoll steht der Wechsel zu Stereo. Bei Radio mit EQ
 setzt diese Aufteilung voraus, dass die Qualitätsprüfung Mono erkennt.
@@ -79,7 +84,7 @@ Der neue Befehl heißt `roomeq-player`. Der Befehl `kefplayer` und das gleichnam
 
 ## Herunterladen
 
-RoomEQ Player entstand für die KEF LS50 Wireless (Gen1). Die Suche verwendet UPnP/DLNA-Dienste ohne Markenfilter.
+RoomEQ-Player entstand für die KEF LS50 Wireless (Gen1). Die Suche verwendet UPnP/DLNA-Dienste ohne Markenfilter.
 
 ### Vor der Wiedergabe
 
@@ -129,13 +134,13 @@ Zuordnung.json nennt die Profilseite, Anfangslautheit, Absenkungen, Endlautheit 
 
 Sobald das Gerät Wiedergabe meldet, zeigt das Fenster beim Titel die für diese Ausgabe eingesetzten Filter pro Kanal, den Vorpegel und gegebenenfalls Kanalpegel, Delay und Schutzabsenkung. Der Vorpegel allein beschreibt keine Lautheitsänderung. Das geladene Profil und der gerade gesendete Titel können voneinander abweichen. Das Terminal zeigt denselben Status auch für Radio an. Bei Durchleitung bleibt der Stream ohne EQ. Bei fehlenden Angaben steht „EQ unbekannt“.
 
-Die Anzeige beschreibt die von RoomEQ Player angebotene Fassung. Was das Gerät intern verarbeitet und was am Hörplatz ankommt, lässt sich daraus nicht ablesen.
+Die Anzeige beschreibt die von RoomEQ-Player angebotene Fassung. Was das Gerät intern verarbeitet und was am Hörplatz ankommt, lässt sich daraus nicht ablesen.
 
-Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.6.0 die Datei `RoomEQ-Player-0.6.0-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
+Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.6.1 die Datei `RoomEQ-Player-0.6.1-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
 
 ### Wenn Windows die EXE blockiert
 
-Windows kann die unsignierte EXE durch die Anwendungssteuerung sperren, etwa mit Fehler 4551. Lass den Schutz aktiviert. Du kannst RoomEQ Player kostenlos aus dem Python-Quellpaket starten.
+Windows kann die unsignierte EXE durch die Anwendungssteuerung sperren, etwa mit Fehler 4551. Lass den Schutz aktiviert. Du kannst RoomEQ-Player kostenlos aus dem Python-Quellpaket starten.
 
 1. Lade unter [Releases](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) den **Quellcode** der gewünschten Version als ZIP herunter und entpacke ihn.
 2. Öffne PowerShell im entpackten Ordner mit `pyproject.toml`. Für das Beispiel brauchst du Python 3.12 mit Tcl/Tk und dem Python-Launcher für Windows. Die Installation der Abhängigkeiten benötigt eine Internetverbindung.
@@ -151,9 +156,9 @@ Windows kann die unsignierte EXE durch die Anwendungssteuerung sperren, etwa mit
 
 Zum erneuten Start genügt der letzte Befehl im selben Ordner. Die [Anleitung zum Bau der Windows-ZIP](tools/windows/README.md) richtet sich an Entwickler.
 
-Für die Installation von Version 0.6.0 mit Git und Python ab 3.10 gilt
+Für die Installation von Version 0.6.1 mit Git und Python ab 3.10 gilt
 
-    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.6.0
+    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.6.1
 
 Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Issue](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/issues) reicht. Wer genauer prüfen möchte: [docs/TESTEN.md](docs/TESTEN.md) (English: [docs/TESTING.md](docs/TESTING.md)). Die Lautstärke wird nie verändert.
 
@@ -224,7 +229,7 @@ Syntaxbeispiel, keine Empfehlung:
     }
 
 - Typen: `peq`, `lowshelf`, `highshelf`, `lowpass`, `highpass` (Biquads nach RBJ-Cookbook, Q-Form; Tief-/Hochpass 2. Ordnung).
-- `preamp_db`: `"auto"` setzt den Preamp so, dass der höchste Betragsgang aller Kanäle ≤ 0 dB bleibt (gemeinsam für beide Kanäle, die Balance bleibt). Ein manueller Wert wird verwendet, bei zu wenig Headroom gibt es eine Warnung. Für bearbeitete Dateien mit ganzzahligem PCM prüft RoomEQ Player danach die Spitzen des ganzen Titels.
+- `preamp_db`: `"auto"` setzt den Preamp so, dass der höchste Betragsgang aller Kanäle ≤ 0 dB bleibt (gemeinsam für beide Kanäle, die Balance bleibt). Ein manueller Wert wird verwendet, bei zu wenig Headroom gibt es eine Warnung. Für bearbeitete Dateien mit ganzzahligem PCM prüft RoomEQ-Player danach die Spitzen des ganzen Titels.
 - Import von Equalizer-APO-/REW-Textdateien (`Preamp`, `Filter n: ON PK|LS|HS|LSC|HSC|LP|HP ...`, `Channel: L|R`, `Delay: ms` mit 0 bis 50 ms). Nicht Unterstütztes (z. B. `Include`, `Convolution`, `BW Oct`, Delay in Samples) und Delay außerhalb von 0 bis 50 ms führen zu einem Fehler statt stillem Ignorieren.
 - **Shelf-Filter aus APO-Dateien:** Equalizer APO kennt mehrere Shelf-Varianten (LS/HS, LSC/HSC, "LS 6dB/12dB") mit unterschiedlicher Definition von Fc (Eck- oder Mittenfrequenz) und Steilheit. Gelesen wird nur die Q-Form (`Fc`, `Gain`, `Q`); Formen mit dB/Oktave-Angabe werden abgelehnt. Auch bei der Q-Form ist **nicht verifiziert**, dass Fc und Q exakt wie in APO/REW zu verstehen sind. Dazu erscheint bei jedem importierten Shelf ein Hinweis. Vor der Nutzung den Frequenzgang mit `kefplayer response` gegen REW vergleichen. Ebenso unverifiziert: der Standard-Q (0,7071) von `LP`/`HP` ohne Q-Angabe.
 - Hinweise beim Laden eines Profils (nur Warnungen, keine Sperre): Filter im Bassbereich unter 150 Hz (mögliche Doppelkorrektur, wenn dieselbe Korrektur schon an anderer Stelle im Signalweg wirkt, z. B. in einem Subwoofer-DSP), Filter über 150 Hz (sinnvoll nur auf Basis über mehrere Positionen gemittelter Messungen), Boosts (vorher prüfen, ob an der Stelle ein Einbruch durch Auslöschung vorliegt; solche Einbrüche lassen sich nicht wegentzerren), positiver Preamp (Clipping-Gefahr), Kanalunterschiede wirken nur auf diesen Signalweg.
@@ -414,4 +419,4 @@ Aufbau: `kefplayer/dsp.py` (Filter, Profile), `audio.py` (Dateien), `upnp.py` (S
 
 MIT, siehe [LICENSE](LICENSE). Copyright (c) 2026 Klaus.
 
-KEF, LS50 Wireless und LSX sind Marken der KEF / GP Acoustics; REW (Room EQ Wizard) und Equalizer APO sind Produkte ihrer jeweiligen Autoren. RoomEQ Player ist ein unabhängiges Projekt und steht mit keinem dieser Hersteller oder Autoren in Verbindung. Die Namen dienen nur der Beschreibung von Kompatibilität und Dateiformaten.
+KEF, LS50 Wireless und LSX sind Marken der KEF / GP Acoustics; REW (Room EQ Wizard) und Equalizer APO sind Produkte ihrer jeweiligen Autoren. RoomEQ-Player ist ein unabhängiges Projekt und steht mit keinem dieser Hersteller oder Autoren in Verbindung. Die Namen dienen nur der Beschreibung von Kompatibilität und Dateiformaten.

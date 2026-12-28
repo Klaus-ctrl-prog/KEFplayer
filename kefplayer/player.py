@@ -212,7 +212,7 @@ class Player:
                 if (
                     k >= n
                     or cat not in TRANSIENT_CATEGORIES
-                    or (self._stop.is_set() and action != "stop")
+                    or (action != "stop" and (self._stop.is_set() or self._skip.is_set()))
                 ):
                     raise
                 wait = self.retry_backoff_s * 2 ** (k - 1)
@@ -227,7 +227,7 @@ class Player:
                 )
                 if action == "stop":
                     time.sleep(wait)
-                elif self._stop.wait(wait):
+                elif self._stop.wait(wait) or self._skip.is_set():
                     raise
                 continue
             if k > 1:
@@ -401,11 +401,44 @@ class Player:
         except OSError as e:
             self._emit("cleanup_failed", path=str(path), error=str(e))
 
-    def _safe_stop(self) -> None:
+    def _safe_stop(self) -> dict:
+        """Fehlschläge haben Vorrang vor dem ursprünglich angeforderten Ende."""
         try:
             self._call("stop", self.renderer.stop, attempts=min(2, self.retry_attempts))
         except (upnp.UpnpError, OSError) as e:
+            self._stop.set()  # Auch nach Skip, Zeitablauf oder Fehler keinen Folgetitel starten.
             self._emit("stop_failed", error=str(e))
+            return {"end_reason": "stop_unconfirmed", "stop_error": str(e)}
+        return {}
+
+    def _cancel_start(self) -> str | None:
+        if self._stop.is_set():
+            return "stopped"
+        if self._skip.is_set():
+            self._skip.clear()
+            return "skipped"
+        return None
+
+    def _start_and_wait(
+        self, url: str, didl: str, duration: float | None, processing: str,
+        *, live: bool = False, source_done=None,
+    ) -> dict:
+        with upnp.RENDERER_LOCK:
+            if reason := self._cancel_start():
+                return {"end_reason": reason}
+            try:
+                self._call("set_uri", self.renderer.set_uri, url, didl)
+                if reason := self._cancel_start():
+                    return {"end_reason": reason, **self._safe_stop()}
+                t_play = _clock()
+                self._call("play", self.renderer.play)
+            except (upnp.UpnpError, OSError):
+                # Ein Überspringen während der Wiederholung gilt nur für diesen Titel.
+                self._skip.clear()
+                raise
+        if live:
+            return self._wait(t_play, duration, processing, live=True, source_done=source_done)
+        return self._wait(t_play, duration, processing)
 
     def play_stream(
         self, opener, mime: str, ext: str, title: str, source: str, *, source_done=None,
@@ -431,24 +464,14 @@ class Player:
                 self.server.unregister_stream(token)
                 raise
             try:
-                with upnp.RENDERER_LOCK:
-                    if self._stop.is_set():
-                        self.server.unregister_stream(token)
-                        return {**res, "end_reason": "stopped", "requests": []}
-                    self._call("set_uri", self.renderer.set_uri, url, didl)
-                    if self._stop.is_set():
-                        self.server.unregister_stream(token)
-                        return {**res, "end_reason": "stopped", "requests": []}
-                    t_play = _clock()
-                    self._call("play", self.renderer.play)
-                res.update(self._wait(
-                    t_play, None, processing, live=True, source_done=source_done
+                res.update(self._start_and_wait(
+                    url, didl, None, processing, live=True, source_done=source_done
                 ))
             except (upnp.UpnpError, OSError) as e:
                 res.update(
                     {"end_reason": "error", "error": str(e), "error_category": classify_error(e)}
                 )
-                self._safe_stop()
+                res.update(self._safe_stop())
             except BaseException:
                 self._safe_stop()
                 self.server.unregister_stream(token)
@@ -504,17 +527,12 @@ class Player:
             self.server.unregister(token)
             raise
         try:
-            # URI setzen und Play als zusammengehoerige Startsequenz schuetzen.
-            with upnp.RENDERER_LOCK:
-                self._call("set_uri", self.renderer.set_uri, url, didl)
-                t_play = _clock()
-                self._call("play", self.renderer.play)
-            res.update(self._wait(t_play, duration, prep.processing))
+            res.update(self._start_and_wait(url, didl, duration, prep.processing))
         except (upnp.UpnpError, OSError) as e:
             res.update(
                 {"end_reason": "error", "error": str(e), "error_category": classify_error(e)}
             )
-            self._safe_stop()
+            res.update(self._safe_stop())
         except BaseException:
             self._safe_stop()
             self.server.unregister(token)
@@ -556,6 +574,9 @@ class Player:
         max_wall = float("inf") if live else (duration * 2 + 60 if duration else 3600.0)
 
         def finish(reason: str, **extra) -> dict:
+            # Nur beim regulären Ende meldet das Gerät selbst den Stillstand.
+            if reason != "ended":
+                extra.update(self._safe_stop())
             t_end = _clock()
             out = {
                 "end_reason": reason,
@@ -575,19 +596,23 @@ class Player:
         while True:
             now = _clock()
             if self._stop.is_set():
-                self._safe_stop()
                 return finish("stopped")
             if self._skip.is_set():
                 self._skip.clear()
-                self._safe_stop()
                 return finish("skipped")
+            state = ""
+            pos = None
             try:
                 # Die zwei Statusabfragen gehoeren zusammen; LiveProbe darf zwischen
                 # Poll-Runden zugreifen, aber nicht zwischen Position und Transportstatus.
                 with upnp.RENDERER_LOCK:
+                    if self._stop.is_set() or self._skip.is_set():
+                        continue
                     if self._pause.is_set():
                         self._pause.clear()
                         state = r.transport_state()
+                        if self._stop.is_set() or self._skip.is_set():
+                            continue
                         if state == "PLAYING":
                             r.pause()
                         elif state == "PAUSED_PLAYBACK":
@@ -602,6 +627,8 @@ class Player:
                     except upnp.UpnpError:
                         pos = None  # manche Renderer melden ausserhalb von PLAYING einen Fehler
                     state = r.transport_state()
+                    if self._stop.is_set() or self._skip.is_set():
+                        continue
                     if state == "PAUSED_PLAYBACK" and t_playing is not None:
                         if paused_since is None:
                             paused_since = now
@@ -622,7 +649,6 @@ class Player:
             except (upnp.UpnpError, OSError) as e:
                 errors += 1
                 if errors >= 5:
-                    self._safe_stop()
                     return finish("error", error=str(e), error_category=classify_error(e))
             else:
                 if state in ("PLAYING", "PAUSED_PLAYBACK") and state != displayed_state:
@@ -640,7 +666,6 @@ class Player:
                 elif eof_since is None:
                     eof_since = now
                 elif now - eof_since >= EOF_GRACE_S:
-                    self._safe_stop()
                     return finish("source_ended")
             elapsed = (
                 now
@@ -649,10 +674,8 @@ class Player:
                 - ((now - paused_since) if paused_since is not None else 0.0)
             )
             if t_playing is None and elapsed > self.start_timeout_s:
-                self._safe_stop()
                 return finish("never_started")
             if elapsed > max_wall:
-                self._safe_stop()
                 return finish("timeout")
             # Nur bestätigter Stillstand am bekannten Ende einer Datei. Pausen zählen nicht.
             active = now - paused_total
@@ -663,7 +686,6 @@ class Player:
                 and active - start_at >= duration + reserve
                 and active - progress_at >= reserve
             ):
-                self._safe_stop()
                 return finish("timeout", error=(
                     "Gerät meldet am Titelende weiter Wiedergabe ohne Fortschritt. "
                     "Wiedergabe dieses Titels abgebrochen."

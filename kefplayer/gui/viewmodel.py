@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..true_peak import peak_text
 from . import controller as ctl
+from . import texts
 
 
 def window_size(
@@ -70,6 +71,7 @@ END_TEXT = {
     "ended": "gespielt",
     "skipped": "übersprungen",
     "stopped": "gestoppt",
+    "stop_unconfirmed": "Stopp nicht bestätigt",
     "error": "Fehler",
     "never_started": "startete nie",
     "timeout": "Zeitüberschreitung",
@@ -135,6 +137,13 @@ def log_line(msg: ctl.Msg) -> str | None:
     return None
 
 
+def connection_problem(r: dict) -> str:
+    return {
+        "renderer_unreachable": "Gerät nicht erreichbar. / Device unreachable.",
+        "renderer_timeout": "Gerät hat nicht rechtzeitig geantwortet. / Device timed out.",
+    }.get(r.get("error_category", ""), "")
+
+
 def _player_line(r: dict) -> str | None:
     ev = r.get("event")
     if ev == "queue_start":
@@ -169,6 +178,8 @@ def _player_line(r: dict) -> str | None:
         )
     if ev == "track_end":
         extra = []
+        if cause := connection_problem(r):
+            extra.append(cause)
         if r.get("startup_delay_s") is not None:
             extra.append(f"Start nach {r['startup_delay_s']} s")
         if r.get("gap_before_s") is not None:
@@ -183,7 +194,7 @@ def _player_line(r: dict) -> str | None:
     if ev == "cleanup_failed":
         return "Hinweis: temporäre Datei konnte nicht gelöscht werden (Wiedergabe läuft weiter)."
     if ev == "stop_failed":
-        return f"Hinweis: Stop am Renderer fehlgeschlagen ({r.get('error')})."
+        return texts.STOP_UNCONFIRMED
     if ev == "queue_end":
         return None  # 'playback_done' meldet das Ende
     return None
