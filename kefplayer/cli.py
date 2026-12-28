@@ -13,7 +13,7 @@ from . import __version__, audio, dsp, upnp
 import soundfile as sf
 from .mediaserver import MediaServer, local_ip_for
 from .player import Player, collect_files
-from .processing import FIREWALL_HINT
+from .processing import FIREWALL_HINT, STOP_UNCONFIRMED
 from .runlog import RunLog
 from .true_peak import peak_text
 
@@ -212,7 +212,9 @@ def cmd_process(args) -> int:
 
 def _print_event(rec: dict) -> None:
     ev = rec["event"]
-    if ev == "sink":
+    if ev == "stop_failed":
+        print(STOP_UNCONFIRMED, file=sys.stderr)
+    elif ev == "sink":
         print(f"Renderer meldet {len(rec['mimes'])} MIME-Typen: {', '.join(rec['mimes'])}")
     elif ev == "sink_unavailable":
         print(f"Hinweis: Sink-Formate nicht lesbar ({rec['error']}), Standard-MIME wird verwendet")
@@ -473,7 +475,7 @@ def cmd_play(args) -> int:
         try:
             renderer.stop()
         except (upnp.UpnpError, OSError):
-            pass
+            print(STOP_UNCONFIRMED, file=sys.stderr)
         print("\nAbgebrochen.")
         return 130
     finally:
@@ -773,7 +775,7 @@ def cmd_radio(args) -> int:
         try:
             renderer.stop()
         except (upnp.UpnpError, OSError):
-            pass
+            print(STOP_UNCONFIRMED, file=sys.stderr)
         print("\nAbgebrochen.")
         return 130
     finally:
@@ -860,11 +862,11 @@ def _output_args(p: argparse.ArgumentParser) -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="roomeq-player" if Path(sys.argv[0]).stem.lower() == "roomeq-player" else "kefplayer",
-        description="RoomEQ Player · Dateien per UPnP/DLNA mit optionalem Filterprofil senden.",
+        description="RoomEQ-Player · Dateien per UPnP/DLNA mit optionalem Filterprofil senden.",
     )
     if getattr(sys, "frozen", False):
         p.prog = "RoomEQ Player.exe"
-    label = "kefplayer" if p.prog == "kefplayer" else "RoomEQ Player"
+    label = "kefplayer" if p.prog == "kefplayer" else "RoomEQ-Player"
     p.add_argument("--version", action="version", version=f"{label} {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 

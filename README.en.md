@@ -1,6 +1,6 @@
-# RoomEQ Player 0.6.0
+### ⬇️ [Download RoomEQ-Player 0.6.1 for Windows (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.6.1/RoomEQ-Player-0.6.1-windows-portable.zip)
 
-### ⬇️ [Download: RoomEQ Player 0.6.0 for Windows (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.6.0/RoomEQ-Player-0.6.0-windows-portable.zip)
+# RoomEQ-Player 0.6.1
 
 **Preview · formerly KEFplayer**
 
@@ -9,12 +9,16 @@ The latest stable release remains 0.3.0. Profile files, radio favourites and log
 
 [Deutsch](README.md)
 
-RoomEQ Player sends local music files to a UPnP/DLNA media renderer. It was designed with the KEF LS50 Wireless (first generation) in mind. Discovery checks the services a device exposes, regardless of brand. **Only a simulated renderer has been tested. No physical device, including a KEF speaker, has been verified.**
+RoomEQ-Player sends local music files to a UPnP/DLNA media renderer. It was designed with the KEF LS50 Wireless (first generation) in mind. Discovery checks the services a device exposes, regardless of brand. **Only a simulated renderer has been tested. No physical device, including a KEF speaker, has been verified.**
 
 ## Limits
 
 The filters apply to audio processed by this player. It cannot measure your room or
 change other sources. Check the supported formats on your receiver.
+
+**Stopping playback in 0.6.1** · If you press **Stopp** while a track is loading, the player checks again before starting it. If you see “Stop not confirmed”, **stop playback on the receiver** and check whether you can still hear audio. The queue ends and the player cancels any pending station switch. After a connection loss the player can reconnect. Playback requires a new click.
+
+We tested this fix with simulated receivers only. Even if a receiver accepts the stop command, you may still hear buffered audio.
 
 ## Start in three steps
 
@@ -26,11 +30,11 @@ In PowerShell use `& ".\RoomEQ Player.exe" --selftest` for a silent window check
 
 ## Test status
 
-The Python window opened and sent a silent FLAC to a local simulator. Windows blocked the unsigned executable on the test computer. No physical device or acoustic improvement has been verified.
+The Python window opened and sent a silent FLAC to a local simulator. Windows blocked an earlier unsigned build on the test computer. No physical device or acoustic improvement has been verified.
 
 ## Window
 
-In the **Radio** tab, use **Senderliste laden** to import a trusted local DPL, M3U or PLS file. The app contacts the listed stations for a silent format check. Click a row to start or switch stations. **Stopp** ends playback. The desktop tab relays MP3 at 192 kbit/s or higher, AAC in ADTS frames and native FLAC without room EQ. Favourites are stored locally with the full station URLs. Keep that file private. If your receiver requests a new connection after an initial probe, the player checks the stream again. Codec and sample rate must match.
+In the **Radio** tab, use **Senderliste laden** to import a trusted local DPL, M3U or PLS file. The app contacts the listed stations for a silent format check. Click a row to start or switch stations. **Stopp** requests the end of playback. If you see “Stop not confirmed”, stop at the device and check the output. The queue or station switch will not proceed. The desktop tab relays MP3 at 192 kbit/s or higher, AAC in ADTS frames and native FLAC without room EQ. Favourites are stored locally with the full station URLs. Keep that file private. If your receiver requests a new connection after an initial probe, the player checks the stream again. Codec and sample rate must match.
 
 ![Dark theme with empty queue and neutral profile](docs/en-dark.png)
 
@@ -49,7 +53,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m kefplayer.gui
 ```
 
-After activating the environment, either `roomeq-player` or the original `kefplayer` command works. The Python package is still named `kefplayer`. [Device test](docs/TESTING.md). Use a device you control on your local network. Start with a low volume on the device before playback. RoomEQ Player leaves its volume control alone.
+After activating the environment, either `roomeq-player` or the original `kefplayer` command works. The Python package is still named `kefplayer`. [Device test](docs/TESTING.md). Use a device you control on your local network. Start with a low volume on the device before playback. RoomEQ-Player leaves its volume control alone.
 
 ```text
 roomeq-player discover

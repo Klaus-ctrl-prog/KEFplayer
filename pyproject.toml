@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kefplayer"
-version = "0.6.0"
-description = "RoomEQ Player mit optionalem Filterprofil und Ausgabe über UPnP/DLNA"
+version = "0.6.1"
+description = "RoomEQ-Player mit optionalem Filterprofil und Ausgabe über UPnP/DLNA"
 readme = "README.md"
 authors = [{name = "Klaus"}]
 license = "MIT"

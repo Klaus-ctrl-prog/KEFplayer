@@ -57,7 +57,7 @@ class Dialogs:
 
     def confirm_quit(self, parent) -> bool:
         return messagebox.askokcancel(
-            "RoomEQ Player", "Die Wiedergabe läuft noch. Stoppen und beenden?", parent=parent
+            "RoomEQ-Player", "Die Wiedergabe läuft noch. Stoppen und beenden?", parent=parent
         )
 
 
@@ -70,12 +70,13 @@ class MainWindow:
         self._now: dict | None = None
         self._started_ts: str | None = None
         self._pause_requested = False
+        self._stop_unconfirmed = False
         self._play_map: list[int] = []
         self._row_status: dict[int, str] = {}
         self._closing = False
         self.shutdown_ok: bool | None = None
         self._after_id = None
-        root.title(f"RoomEQ Player {__version__} · Vorabversion")
+        root.title(f"RoomEQ-Player {__version__} · Vorabversion")
         # Skalierung relativ zu 96 dpi (1.0 bei 100 %, 2.0 bei 200 %): Pixelwerte muessen mitwachsen
         self.ui_scale = max(1.0, float(root.tk.call("tk", "scaling")) / (96 / 72))
         self._wrap = int(720 * self.ui_scale)
@@ -385,7 +386,7 @@ class MainWindow:
                     self.combo.current(i)
                     break
         elif k == "disconnected":
-            self.device_var.set("Verbindung verloren. Wiedergabe angehalten.")
+            self.device_var.set("Verbindung verloren.")
         elif k == "device":
             self.device_var.set(f"Verbunden: {d.get('name') or d.get('host')} ({d.get('host')})")
         elif k == "profile":
@@ -397,9 +398,16 @@ class MainWindow:
 
     def _on_player_event(self, r: dict) -> None:
         ev = r.get("event")
-        if ev in ("queue_start", "track_start", "track_end", "queue_end", "stream_end"):
+        if ev in ("queue_start", "track_start", "stream_start"):
+            self._stop_unconfirmed = False
             self.processing_var.set("")
-        if ev == "processing":
+        elif ev == "stop_failed" or r.get("end_reason") == "stop_unconfirmed":
+            self._stop_unconfirmed = True
+            cause = vm.connection_problem(r)
+            self.processing_var.set(f"{texts.STOP_UNCONFIRMED} {cause}".rstrip())
+        elif not self._stop_unconfirmed and ev in ("track_end", "queue_end", "stream_end"):
+            self.processing_var.set("")
+        if ev == "processing" and not self._stop_unconfirmed:
             self.processing_var.set(r.get("text") or "EQ unbekannt")
         elif ev == "queue_start":
             self._now = {"index": None, "total": len(r.get("tracks", [])), "name": None}

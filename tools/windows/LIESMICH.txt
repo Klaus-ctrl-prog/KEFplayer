@@ -1,6 +1,9 @@
-RoomEQ Player 0.6.0 für Windows 10 und 11 (64 Bit)
+RoomEQ-Player 0.6.1 für Windows 10 und 11 (64 Bit)
 
-Neu in 0.6.0 · Radio mit eigener Senderliste und Hörtest in 16 Runden.
+Neu in 0.6.1 · Der Player beachtet Stopp auch beim Laden eines Titels.
+Bei „Stopp nicht bestätigt“ endet die Titelfolge. Stoppe direkt am Gerät.
+Auch nach Annahme des Befehls kann noch Musik aus dem Puffer zu hören sein.
+Eine neue Verbindung startet die Wiedergabe nicht von selbst.
 Für die direkte Radioübertragung im Fenster ist kein FFmpeg nötig.
 ==============================================
 
@@ -21,7 +24,7 @@ Vorrang. Die Einstellung liegt getrennt von Musik und Profilen.
 
 Wenn Windows die EXE blockiert (Fehler 4551 / Smart App Control)
 ---------------------------------------------------------------
-Lass den Windows-Schutz eingeschaltet. Du kannst RoomEQ Player kostenlos
+Lass den Windows-Schutz eingeschaltet. Du kannst RoomEQ-Player kostenlos
 mit Python aus dem Quellpaket starten. Die Schritt-für-Schritt-Anleitung
 steht im README unter „Wenn Windows die EXE blockiert“.
 https://github.com/Klaus-ctrl-prog/RoomEQ-Player/blob/main/README.md#wenn-windows-die-exe-blockiert
@@ -43,7 +46,7 @@ den Pfad zu deiner Datei.
 Wiedergabe im lokalen Netzwerk
 ------------------------------
 Stelle die Lautstärke am Lautsprecher vor dem Start leise ein.
-RoomEQ Player verändert die Lautstärkeeinstellung des Lautsprechers nicht.
+RoomEQ-Player verändert die Lautstärkeeinstellung des Lautsprechers nicht.
 Die Geräte müssen sich im Netzwerk erreichen können. Für die optionale
 Radioverarbeitung mit FFmpeg brauchst du eine eigene FFmpeg-Installation.
 
@@ -61,9 +64,12 @@ https://github.com/Klaus-ctrl-prog/RoomEQ-Player/blob/main/docs/TESTEN.md
 Die Projektlizenz und weitere Lizenztexte liegen unter _internal\Lizenzen.
 Weitere Bibliotheken enthalten Lizenztexte in ihren Paketordnern.
 
-English · RoomEQ Player 0.6.0 preview, formerly KEFplayer
+English · RoomEQ-Player 0.6.1 preview, formerly KEFplayer
 
-New in 0.6.0 · local station lists and a 16-round listening test.
+New in 0.6.1 · The player checks for stop requests while loading a track.
+If you see “Stop not confirmed”, the queue ends. Stop playback on the receiver.
+Buffered audio can continue even after the receiver accepts the stop command.
+Reconnecting does not restart playback.
 Radio relay in the desktop tab does not require FFmpeg.
 Independent project. No affiliation with Room EQ Wizard (REW) or KEF.
 Tested with a simulator only. No physical device, including KEF, has been verified.

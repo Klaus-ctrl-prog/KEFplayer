@@ -31,7 +31,7 @@ def _set_dpi_awareness() -> str:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="RoomEQ Player", description="RoomEQ Player GUI")
+    ap = argparse.ArgumentParser(prog="RoomEQ-Player", description="RoomEQ-Player GUI")
     ap.add_argument(
         "--no-dpi", action="store_true", help="keinen DPI-Awareness-Aufruf (nur Windows)"
     )

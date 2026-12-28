@@ -190,7 +190,7 @@ def test_status_follows_current_audio_instead_of_profile_panel(gui):
 def test_initial_state_and_forbidden_controls(gui):
     root, win, c, mock, dlg = gui()
     root.update()
-    assert "RoomEQ Player" in root.title()
+    assert "RoomEQ-Player" in root.title()
     for b in (win.btn_play, win.btn_pause, win.btn_skip, win.btn_stop):
         assert "disabled" in b.state()
     assert "!disabled" in win.btn_search.state() or "disabled" not in win.btn_search.state()
@@ -571,3 +571,88 @@ def test_radio_tab_click_import_switch_and_restore(gui,monkeypatch,tmp_path):
         tab.files.invoke()
         settle(root,win)
         assert not tab.visible and win.url_entry.grid_info()
+
+
+def test_unconfirmed_warning_survives_queue_end(gui):
+    _, win, c, _, _ = gui()
+    c._on_player_event({"event": "stop_failed", "error": "offline"})
+    c._on_player_event({"event": "track_end", "index": 0, "end_reason": "stop_unconfirmed"})
+    c._on_player_event({"event": "queue_end", "reasons": ["stop_unconfirmed"]})
+    win.pump()
+    for message in ("Stopp nicht bestätigt", "bitte am Gerät stoppen", "stop at the device"):
+        assert message in win.processing_var.get()
+        assert message in win.log_text.get("1.0", "end")
+
+
+@pytest.mark.parametrize(
+    "fault,manual_stop,cause",
+    [
+        (ConnectionRefusedError, False, "Gerät nicht erreichbar"),
+        (TimeoutError, False, "Gerät hat nicht rechtzeitig geantwortet"),
+        (ConnectionRefusedError, True, "Gerät nicht erreichbar"),
+    ],
+)
+def test_lost_during_playback(gui, tmp_path, monkeypatch, fault, manual_stop, cause):
+    from unittest.mock import Mock
+
+    from kefplayer import upnp
+    from kefplayer.player import Player, Prepared
+
+    root, win, c, _, _ = gui(host_ip="127.0.0.1")
+    c.auto_folder = tmp_path / "discovery"
+    c.settings.poll_s = 0
+    c.settings.player_extra = {"retry_attempts": 1}
+    old, found = Mock(), Mock()
+    for device, addr in [(old, "old"), (found, "new")]:
+        device.info = upnp.DeviceInfo(
+            location=addr, friendly_name="Test", udn="unit", manufacturer="Maker", model_name="M"
+        )
+    c.renderer = old
+    search = Mock(return_value=[{"location": "new"}])
+    monkeypatch.setattr(c, "_ssdp", search)
+    monkeypatch.setattr(upnp.Renderer, "from_location", Mock(return_value=found))
+    # The discovery path builds a fresh Renderer from the returned device information.
+    play, set_uri = Mock(), Mock()
+    monkeypatch.setattr(upnp.Renderer, "play", play)
+    monkeypatch.setattr(upnp.Renderer, "set_uri", set_uri)
+    server = Mock()
+    server.register.return_value = ("http://invalid.invalid/model.wav", "track")
+    server.requests_for.return_value = []
+    monkeypatch.setattr(ctl, "MediaServer", Mock(return_value=server))
+    monkeypatch.setattr(
+        Player, "_prepare", lambda self, i, t: Prepared(t.path, "audio/wav", True, None, None)
+    )
+    old.sink_protocol_infos.return_value = []
+    old.position_s.return_value = 1
+    old.transport_state.side_effect = ["PLAYING"] + [fault("offline")] * 5
+
+    def stop_fails():
+        if manual_stop:
+            c.stop()
+        raise TimeoutError("timeout")
+
+    old.stop.side_effect = stop_fails
+    song = tmp_path / "model.wav"
+    song.write_bytes(b"test")
+    c._play_worker([song, song], c.profile, old)
+    settle(root, win)
+    old.play.assert_called_once()
+    old.stop.assert_called_once()
+    server.register.assert_called_once()
+    assert [r["end_reason"] for r in c.results] == ["stop_unconfirmed"]
+    if manual_stop:
+        search.assert_not_called()
+        assert c.renderer is None
+        assert "angehalten" not in win.device_var.get()
+    else:
+        search.assert_called_once()
+        assert c.renderer is c.devices["new"] and c.renderer.info is found.info
+        assert "Wieder verbunden" in win.log_text.get("1.0", "end")
+    play.assert_not_called()
+    set_uri.assert_not_called()
+    for text in (cause, "Stopp nicht bestätigt", "stop at the device"):
+        assert text in win.processing_var.get()
+        assert text in win.log_text.get("1.0", "end")
+    c._on_player_event({"event": "queue_start", "tracks": ["test"]})
+    win.pump()
+    assert not win.processing_var.get()

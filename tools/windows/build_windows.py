@@ -70,7 +70,7 @@ def package(dist: Path, target: Path, packages: dict[str, Path]) -> Path:
     if required - assets.keys():
         raise ValueError(f"Missing runtime files {required - assets.keys()}")
     readme = (HERE / "LIESMICH.txt").read_text(encoding="utf-8")
-    if not readme.startswith(f"RoomEQ Player {version} "):
+    if not readme.startswith(f"RoomEQ-Player {version} "):
         raise ValueError("LIESMICH version differs")
     assets["LIESMICH.txt"] = readme.replace("\n", "\r\n").encode("utf-8-sig")
     license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")

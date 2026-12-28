@@ -222,7 +222,8 @@ def test_unreachable_renderer_gives_error_not_hang(rig, tone_factory):
     player.renderer.timeout = 1.0
     t0 = time.monotonic()
     res = player.play_queue([src])
-    assert res[0]["end_reason"] == "error"
+    assert res[0]["end_reason"] == "stop_unconfirmed"
+    assert res[0]["error"] and res[0]["stop_error"]
     assert time.monotonic() - t0 < 15
 
 
@@ -359,7 +360,8 @@ def test_unreachable_renderer_has_category(rig, tone_factory):
     mock, server, player = rig()
     mock.stop()
     res = player.play_queue([src])
-    assert res[0]["end_reason"] == "error"
+    assert res[0]["end_reason"] == "stop_unconfirmed"
+    assert res[0]["error"] and res[0]["stop_error"]
     assert res[0]["error_category"] in ("renderer_unreachable", "renderer_timeout")
 
 
@@ -527,7 +529,8 @@ def test_missing_renderer_attempts_and_stop(category, rig, tone_factory, monkeyp
     clock = SimpleNamespace(sleep=lambda delay: events.append(("sleep", delay)))
     monkeypatch.setattr(module, "time", clock)
     result = player.play_queue([tone_factory("offline", seconds=0.8)])[0]
-    assert result["end_reason"] == "error"
+    assert result["end_reason"] == "stop_unconfirmed"
+    assert result["error"] and result["stop_error"]
     assert result["error_category"] == category
     assert events == [
         "GetProtocolInfo",

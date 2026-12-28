@@ -8,7 +8,7 @@ import threading
 from .. import dsp, radio, tuner, upnp
 from ..player import Player
 from ..mediaserver import MediaServer, local_ip_for
-from . import stations, schleife
+from . import stations, schleife, texts
 
 
 class Radio:
@@ -135,7 +135,7 @@ class Radio:
                             self.status = "Radio gestoppt."
                         return
                     if not safe or c.renderer is not target:
-                        self.status = "Stopp nicht bestätigt. Kein Senderwechsel."
+                        self.status = texts.STOP_UNCONFIRMED
                         return
                     self._prepare(self.request)
         except radio.RadioError as exc:
@@ -150,8 +150,8 @@ class Radio:
             )
         except Exception:
             self.status = (
-                "Stopp nicht bestätigt. Kein Senderwechsel."
-                if self.request is not None
+                texts.STOP_UNCONFIRMED
+                if self.request is not None or self.cancel.is_set()
                 else "Radio unterbrochen. Verbindung und Empfänger prüfen."
             )
         finally:
@@ -210,14 +210,14 @@ class Radio:
                     processing="ohne EQ",
                     source_done=session.done,
                 )
-                if failed.is_set():
-                    self.status = "Stopp am Gerät nicht bestätigt."
+                if failed.is_set() or row.get("end_reason") == "stop_unconfirmed":
+                    self.status = texts.STOP_UNCONFIRMED
                     return False
                 if self.cancel.is_set():
                     with upnp.RENDERER_LOCK:
                         stopped = target.transport_state() in ("STOPPED", "NO_MEDIA_PRESENT")
                     if not stopped:
-                        self.status = "Stopp am Gerät nicht bestätigt."
+                        self.status = texts.STOP_UNCONFIRMED
                     return stopped
                 self.status = (
                     "Der Sender liefert keine gültigen Daten mehr."
