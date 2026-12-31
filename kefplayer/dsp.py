@@ -229,8 +229,11 @@ class Profile:
         if fl:
             sos = np.vstack([f.sos(fs) for f in fl])
             mag = mag * np.abs(signal.sosfreqz(sos, worN=freqs, fs=fs)[1])
-            # Schmale Filter können zwischen den Rasterpunkten liegen, Mitten ergänzen.
-            peak = float(np.max(self.response_db(ch, fs, [f.fc for f in fl])))
+            # Schmale und eng benachbarte Filter liegen zwischen den Rasterpunkten.
+            # Um jede Mitte deshalb fein abtasten, Schritt 1/50 der Filterbreite.
+            near = np.concatenate([f.fc * (1 + np.linspace(-4, 4, 401) / f.q) for f in fl])
+            near = near[(near > 0) & (near < fs / 2)]
+            peak = float(np.max(self.response_db(ch, fs, near)))
         peak = max(peak, lin_to_db(float(mag.max())) + self.channel_gain_db(ch))
         return peak - lin_to_db(math.cos(math.pi / (2 * fir_filter.DICHTE)))
 
@@ -367,7 +370,7 @@ class Profile:
             preamp_db=pre,
             filters=_filters_from(d.get("filters"), "filters"),
             channels=channels,
-            fir=fir_filter.load(d.get("fir"), folder, MAX_GAIN_DB),
+            fir=fir_filter.load(d["fir"], folder, MAX_GAIN_DB) if "fir" in d else None,
         )
 
     @classmethod

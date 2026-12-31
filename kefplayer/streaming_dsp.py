@@ -84,16 +84,16 @@ class StreamingProfile:
         """block: (frames, channels) -> gleiche Form, float64. Eingabe wird nicht veraendert."""
         if block.ndim != 2 or block.shape[1] != self.n_channels:
             raise ValueError(f"block muss die Form (frames, {self.n_channels}) haben")
-        if self.neutral:
-            return block.astype(np.float64, copy=True)
         n = block.shape[0]
+        if self.neutral or not n:
+            return block.astype(np.float64, copy=True)
         out = np.empty((n, self.n_channels), dtype=np.float64)
         for ch in range(self.n_channels):
             x = block[:, ch].astype(np.float64, copy=False)
             if self._sos[ch] is not None:
                 x, self._zi[ch] = signal.sosfilt(self._sos[ch], x, zi=self._zi[ch])
             taps = self._fir[ch]
-            if taps is not None and n:
+            if taps is not None:
                 full = signal.oaconvolve(x, taps)
                 old = self._fir_tail[ch]
                 full[: len(old)] += old

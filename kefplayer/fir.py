@@ -110,15 +110,15 @@ def _kernel(entry, folder: Path, limit_db: float) -> Kernel:
         raise ValueError(f"FIR-Datei leer oder mit ungültigen Werten: {name}")
     taps.setflags(write=False)
     kernel = Kernel(rate, name, digest, taps)
+    # Obere Schranke, auch für Spitzen zwischen den Rasterpunkten.
     top = max(float(kernel.spectrum(ch)[1].max()) for ch in (0, 1))
+    top /= math.cos(math.pi / (2 * DICHTE))
     if 20 * math.log10(top) > limit_db:
         raise ValueError(f"FIR-Filter verstärkt um mehr als {limit_db:g} dB: {name}")
     return kernel
 
 
-def load(entries, folder: Path | None, limit_db: float) -> FirSet | None:
-    if entries is None:
-        return None
+def load(entries, folder: Path | None, limit_db: float) -> FirSet:
     if not isinstance(entries, list) or not entries:
         raise ValueError("'fir' muss eine nicht leere Liste sein")
     if folder is None:

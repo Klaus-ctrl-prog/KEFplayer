@@ -182,3 +182,42 @@ def test_kein_wav_leer_und_doppelt(tmp_path, taps):
     a = schreiben(tmp_path, taps)
     with pytest.raises(ValueError, match="Doppelter"):
         profil(tmp_path, a, a)
+
+
+def test_eng_benachbarte_schmale_filter(tmp_path):
+    h = np.ones((1, 2))
+    paar = [{"type": "peq", "fc": f, "gain_db": 6, "q": 60} for f in (40.02, 40.18)]
+    p = profil(tmp_path, schreiben(tmp_path, h), filters=paar)
+    spitze = p.response_db(0, 48000, np.linspace(39, 41, 200001)).max()
+    assert spitze > 11.3
+    assert -0.02 <= p.auto_preamp_db(2, 48000) + spitze <= 0
+
+
+def test_leerer_block_mit_filter_und_delay(tmp_path, taps):
+    kw = {
+        "filters": [{"type": "peq", "fc": 65, "gain_db": -4.8, "q": 2.7}],
+        "channels": {"L": {"delay_ms": 2}},
+    }
+    s = StreamingProfile(profil(tmp_path, schreiben(tmp_path, taps), **kw), 48000, 2)
+    ohne = StreamingProfile(dsp.Profile.from_dict(kw), 48000, 2)
+    for strom in (s, ohne):
+        assert strom.process(np.zeros((0, 2))).shape == (0, 2)
+
+
+def test_leere_angabe_statt_filter(tmp_path):
+    p = tmp_path / "p.json"
+    p.write_text('{"fir": null}', encoding="utf-8")
+    with pytest.raises(ValueError, match="nicht leere Liste"):
+        dsp.Profile.load(p)
+
+
+def test_grenze_auch_zwischen_den_rasterpunkten(tmp_path):
+    n = np.arange(1024)
+    ton = np.cos(2 * np.pi * 12000.36621 / 48000 * n) * np.hanning(1024)
+    f = np.linspace(11999, 12002, 6001)
+    hoch = abs(np.exp(-2j * np.pi * np.outer(f, n) / 48000) @ ton).max()
+    knapp = ton / hoch * 10 ** (24.0001 / 20)
+    with pytest.raises(ValueError, match="mehr als 24 dB"):
+        profil(tmp_path, schreiben(tmp_path, np.c_[knapp, knapp]))
+    leiser = knapp * 10 ** (-0.02 / 20)
+    profil(tmp_path, schreiben(tmp_path, np.c_[leiser, leiser]))
