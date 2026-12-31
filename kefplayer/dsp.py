@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 
+from . import fir as fir_filter
 from .input_json import unique_fields
 from .true_peak import RESERVE_DB, estimate
 
@@ -166,6 +167,7 @@ class Profile:
     filters: list[Filter] = field(default_factory=list)  # gelten fuer alle Kanaele
     channels: dict[int, ChannelSpec] = field(default_factory=dict)  # 0 = L, 1 = R
     notes: list[str] = field(default_factory=list)
+    fir: fir_filter.FirSet | None = None  # zusätzlich zu den Filtern, je Abtastrate L und R
 
     def __post_init__(self):
         if self.preamp_db is not None:  # F-18: auch bei direkter Python-Konstruktion
@@ -175,6 +177,7 @@ class Profile:
     def is_neutral(self) -> bool:
         return (
             not self.filters
+            and self.fir is None
             and all(c.is_neutral() for c in self.channels.values())
             and self.preamp_db in (None, 0, 0.0)
         )
@@ -202,15 +205,34 @@ class Profile:
             mag = 20.0 * np.log10(np.maximum(np.abs(h), 1e-12))
         else:
             mag = np.zeros_like(freqs)
+        if self.fir is not None:
+            mag = mag + self.fir.response_db(ch, fs, freqs)
         return mag + self.channel_gain_db(ch)
 
     def peak_gain_db(self, ch: int, fs: float) -> float:
+        if self.fir is not None:
+            return self._fir_peak_gain_db(ch, fs)
         top = fs / 2 * 0.9999
         grid = np.geomspace(5.0, top, 8000)
         extra = [f.fc for f in self.channel_filters(ch) if 0 < f.fc < top]
         if extra:
             grid = np.union1d(grid, np.array(extra))
         return float(np.max(self.response_db(ch, fs, grid)))
+
+    def _fir_peak_gain_db(self, ch: int, fs: float) -> float:
+        """Dichtes Raster des FIR, an jedem Punkt mit den übrigen Filtern verrechnet."""
+        assert self.fir is not None
+        self.fir.taps(ch, fs)  # lehnt fehlende Raten und weitere Kanäle ab
+        freqs, mag = self.fir.at(fs).spectrum(ch)
+        fl = self.channel_filters(ch)
+        peak = -math.inf
+        if fl:
+            sos = np.vstack([f.sos(fs) for f in fl])
+            mag = mag * np.abs(signal.sosfreqz(sos, worN=freqs, fs=fs)[1])
+            # Schmale Filter können zwischen den Rasterpunkten liegen, Mitten ergänzen.
+            peak = float(np.max(self.response_db(ch, fs, [f.fc for f in fl])))
+        peak = max(peak, lin_to_db(float(mag.max())) + self.channel_gain_db(ch))
+        return peak - lin_to_db(math.cos(math.pi / (2 * fir_filter.DICHTE)))
 
     def auto_preamp_db(self, n_channels: int, fs: float) -> float:
         """Preamp, der den hoechsten Betragsgang aller Kanaele auf <= 0 dB bringt."""
@@ -227,8 +249,9 @@ class Profile:
     # ---- Hinweise nach Projektregeln ------------------------------------
     def output_channels(self, inputs: int) -> int:
         """Erst Mono auf beide Signalwege legen, dann Pegel, Filter und Delay anwenden."""
-        if inputs == 1 and any(
-            ch in (0, 1) and not spec.is_neutral() for ch, spec in self.channels.items()
+        if inputs == 1 and (
+            self.fir is not None
+            or any(ch in (0, 1) and not spec.is_neutral() for ch, spec in self.channels.items())
         ):
             return 2
         return inputs
@@ -277,6 +300,8 @@ class Profile:
             )
         if self.preamp_db is not None and self.preamp_db > 0:
             out.append(f"Preamp {self.preamp_db:+g} dB ist positiv: Clipping-Gefahr.")
+        if self.fir is not None:
+            out += self.fir.notes()
         return out
 
     # ---- Serialisierung -----------------------------------------------------
@@ -296,13 +321,15 @@ class Profile:
             }
         if chans:
             d["channels"] = chans
+        if self.fir is not None:
+            d["fir"] = self.fir.to_list()
         return d
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Profile":
+    def from_dict(cls, d: dict, folder: Path | None = None) -> "Profile":
         if not isinstance(d, dict):  # F-19: Wurzel muss ein JSON-Objekt sein
             raise ValueError(f"Profil muss ein JSON-Objekt sein (war {_typename(d)})")
-        allowed = {"name", "description", "preamp_db", "filters", "channels"}
+        allowed = {"name", "description", "preamp_db", "filters", "channels", "fir"}
         unknown = set(d) - allowed
         if unknown:
             raise ValueError(f"Unbekannte Profilfelder: {sorted(unknown)}")
@@ -340,6 +367,7 @@ class Profile:
             preamp_db=pre,
             filters=_filters_from(d.get("filters"), "filters"),
             channels=channels,
+            fir=fir_filter.load(d.get("fir"), folder, MAX_GAIN_DB),
         )
 
     @classmethod
@@ -351,7 +379,7 @@ class Profile:
             if not isinstance(d, dict):  # F-19: vor setdefault pruefen
                 raise ValueError(f"Profil muss ein JSON-Objekt sein (war {_typename(d)})")
             d.setdefault("name", p.stem)
-            return cls.from_dict(d)
+            return cls.from_dict(d, p.parent)
         return parse_apo(text, name=p.stem)
 
 
@@ -686,15 +714,19 @@ def apply_profile(data: np.ndarray, fs: float, profile: Profile, ceiling: float 
     delays = [int(round(profile.channel_delay_ms(ch) * fs / 1000.0)) for ch in range(nch)]
     maxd = max(delays) if delays else 0
     info["delay_samples"] = delays
-    out = np.zeros((n + maxd, nch), dtype=np.float64)
+    # Der Nachlauf des FIR gehört zum Titel und wird nicht abgeschnitten.
+    tail = len(profile.fir.at(fs).taps) - 1 if profile.fir is not None and n else 0
+    out = np.zeros((n + tail + maxd, nch), dtype=np.float64)
     for ch in range(nch):
         x = data[:, ch]
         fl = profile.channel_filters(ch)
         if fl:
             sos = np.vstack([f.sos(fs) for f in fl])
-            x = signal.sosfilt(sos, x)
+            x = signal.sosfilt(sos, np.pad(x, (0, tail)) if tail else x)
+        if profile.fir is not None and n:
+            x = signal.oaconvolve(x, profile.fir.taps(ch, fs))[: n + tail]
         y = x * (g * db_to_lin(profile.channel_gain_db(ch)))
-        out[delays[ch]:delays[ch] + n, ch] = y
+        out[delays[ch]:delays[ch] + len(y), ch] = y
 
     info["peak_out"] = float(np.max(np.abs(out))) if out.size else 0.0
     if ceiling is not None and info["peak_out"] > ceiling:

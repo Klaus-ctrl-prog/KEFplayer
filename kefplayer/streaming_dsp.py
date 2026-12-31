@@ -61,6 +61,12 @@ class StreamingProfile:
             else:
                 self._sos.append(None)
                 self._zi.append(None)
+        # Überhang der Faltung in den nächsten Block, je Kanal Filterlänge minus eins.
+        self._fir = [
+            profile.fir.taps(ch, fs) if profile.fir is not None else None
+            for ch in range(n_channels)
+        ]
+        self._fir_tail = [np.zeros(0 if h is None else len(h) - 1) for h in self._fir]
         self._delay = [np.zeros(d, dtype=np.float64) for d in self.delay_samples]
         self.processing = describe(profile, self.preamp_db, self.delay_samples)
 
@@ -71,6 +77,7 @@ class StreamingProfile:
         for ch in range(self.n_channels):
             if self._zi[ch] is not None:
                 self._zi[ch][:] = 0.0
+            self._fir_tail[ch][:] = 0.0
             self._delay[ch][:] = 0.0
 
     def process(self, block: np.ndarray) -> np.ndarray:
@@ -85,6 +92,12 @@ class StreamingProfile:
             x = block[:, ch].astype(np.float64, copy=False)
             if self._sos[ch] is not None:
                 x, self._zi[ch] = signal.sosfilt(self._sos[ch], x, zi=self._zi[ch])
+            taps = self._fir[ch]
+            if taps is not None and n:
+                full = signal.oaconvolve(x, taps)
+                old = self._fir_tail[ch]
+                full[: len(old)] += old
+                x, self._fir_tail[ch] = full[:n], full[n:].copy()
             y = x * self._gain[ch]
             d = self.delay_samples[ch]
             if d:

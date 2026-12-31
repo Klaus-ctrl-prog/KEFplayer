@@ -28,6 +28,9 @@ def describe(profile: Profile, preamp: float, delays: list[int], guard: float = 
             details.append(f"{filters[0]} Filter links, {filters[1]} rechts")
         else:
             details.append("Filter je Kanal " + "/".join(map(str, filters)))
+    if profile.fir is not None:
+        sizes = sorted({len(k.taps) for k in profile.fir.kernels.values()})
+        details.append("FIR " + "/".join(map(str, sizes)) + " Werte")
     if preamp:
         details.append(f"Vorpegel {preamp:+.2f} dB".replace(".", ","))
     if any(levels):
@@ -43,4 +46,5 @@ def describe(profile: Profile, preamp: float, delays: list[int], guard: float = 
         details.append("umgewandelt")
     if guard:
         details.append(f"Schutz {guard:+.2f} dB".replace(".", ","))
-    return " · ".join(["mit EQ" if any(filters) else "ohne EQ", *details])
+    equalised = any(filters) or profile.fir is not None
+    return " · ".join(["mit EQ" if equalised else "ohne EQ", *details])
