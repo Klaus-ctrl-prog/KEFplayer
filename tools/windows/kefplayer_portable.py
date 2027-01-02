@@ -5,7 +5,7 @@ import sys
 
 
 def main(args: list[str]) -> int:
-    if not args or args[0] in {"gui", "--selftest", "--no-dpi"}:
+    if not args or args[0] in {"gui", "--selftest", "--no-dpi", "--queue"}:
         from kefplayer.gui.__main__ import main as gui_main
 
         return gui_main(args[1:] if args[:1] == ["gui"] else args)

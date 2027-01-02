@@ -24,6 +24,8 @@ from ..player import AUDIO_EXTS, TRANSIENT_CATEGORIES, Player
 from ..runlog import RunLog
 from . import discovery, schleife, texts
 from .radio_control import Radio
+from .choices import Choices, stamp
+from .bass_sum import advice
 
 STATE_IDLE = "idle"
 STATE_BUSY = "busy"  # Suche/Verbinden/Pruefen
@@ -74,6 +76,7 @@ class Controller:
                  auto_folder: Path | None = None):
         self.auto_folder = auto_folder
         self._auto_stop = threading.Event()
+        self.choices = Choices(auto_folder)
         self.radio = Radio(self)
         self._searching = False
         self.settings = settings or Settings()
@@ -96,6 +99,17 @@ class Controller:
         self._cancel_process = False
         self.now: dict | None = None
         self.results: list[dict] = []
+        self.bass_hint = ''
+        self.profile_missing = self.choices.error
+        saved = self.choices.values.get("profile")
+        if saved:
+            self.profile_missing = not self.load_profile(saved["path"], expected=saved)
+        if self.profile_missing:
+            self._emit("error", text="Profil erneut laden oder bewusst neutral wählen.")
+
+    def remember(self, **values):
+        if not self.choices.remember(**values):
+            self._emit("error", text="Auswahl konnte nicht gespeichert werden.")
 
     # ---- Meldungen -----------------------------------------------------------
     def _emit(self, kind: str, **data) -> None:
@@ -217,18 +231,28 @@ class Controller:
             return [i.path for i in self.items if i.ok]
 
     # ---- Profil -----------------------------------------------------------------
-    def load_profile(self, path: str) -> bool:
+    def load_profile(self, path: str, *, expected=None) -> bool:
         """Profil laden. Bei Fehler bleibt das bisherige Profil erhalten."""
         try:
+            identity = stamp(path)
+            if expected is not None and expected != identity:
+                raise ValueError("Gespeicherte Profildatei geändert.")
             prof = dsp.Profile.load(path)
+            if stamp(path) != identity:
+                raise ValueError("Profil während des Lesens geändert.")
         except Exception as e:  # noqa: BLE001 - ValueError, OSError, JSON-Fehler
             self._emit("error", text=f"Profil nicht geladen: {e}")
             return False
         with self._lock:
             self.listening = None
             self.profile, self.profile_path = prof, str(path)
+            self.profile_missing = False
+            if expected is None:
+                self.remember(profile=identity)
             self.profile_notes = list(prof.notes)
             self.profile_warnings = prof.validate()
+            rate = 48000 if not prof.fir or 48000 in prof.fir.kernels else min(prof.fir.kernels)
+            self.bass_hint = advice(prof, rate)
         self._emit("profile", **self.profile_info())
         return True
 
@@ -236,6 +260,9 @@ class Controller:
         with self._lock:
             self.listening = None
             self.profile, self.profile_path = dsp.Profile(), None
+            self.profile_missing = False
+            self.bass_hint = ''
+            self.remember(profile=None)
             self.profile_notes, self.profile_warnings = [], []
         self._emit("profile", **self.profile_info())
 
@@ -246,6 +273,8 @@ class Controller:
                 "name": p.name,
                 "path": self.profile_path,
                 "neutral": p.is_neutral(),
+                "bass_hint": self.bass_hint,
+                "fir_active": p.fir is not None,
                 "preamp": "auto" if p.preamp_db is None else p.preamp_db,
                 "filters": [f.to_dict() for f in p.filters],
                 "channels": {
@@ -266,6 +295,8 @@ class Controller:
         s = self.settings
         with self._lock:
             p = self.profile
+            if self.profile_missing:
+                return "Start gesperrt · Profil prüfen oder neutral wählen."
             if p.is_neutral():
                 if s.always_process or s.fmt is not None or s.bits is not None:
                     what = ", ".join(x for x in (
@@ -577,6 +608,9 @@ class Controller:
             self.playing_clip = False
 
     def start(self) -> bool:
+        if self.profile_missing:
+            self._emit("error", text="Bitte vor dem Start ein Profil laden oder neutral wählen.")
+            return False
         session = self.listening
         if session and not session.invalid and not session.revealed and session.mode != "open":
             self._emit("comparison", text="Bitte zuerst den verdeckten Test beenden.")

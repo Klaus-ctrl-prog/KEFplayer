@@ -3,7 +3,8 @@
 Regeln (docs/radio-e1b-design.md, Abschnitt 4):
 - ffmpeg kommt nur vom Nutzer: ABSOLUTER Pfad, keine PATH-Suche, kein Download.
 - Beim Start werden Version und SHA-256 der Datei ermittelt; optional Pin (Abweichung = Abbruch).
-- ``shell=False``, Argumentliste, ``stdin=DEVNULL``, ``-nostdin``, Protokoll-Whitelist.
+- ``shell=False``, Argumentliste, ``-nostdin``, Protokoll-Whitelist.
+- Im Fenster nur geprüfte Bytes über eine Pipe.
 - Kein ``-reconnect*``: Wiederverbinden macht der Supervisor (geprueft und gezaehlt).
 - stderr wird dauernd geleert (kein Pipe-Stau) und vor dem Speichern von URLs bereinigt.
 - Windows Application Control wird nicht umgangen: Startfehler -> ``decoder_unavailable``.
@@ -77,6 +78,10 @@ def check_ffmpeg(
             "decoder_unavailable",
             "ffmpeg-Pruefsumme weicht vom angegebenen Pin ab: nicht gestartet.",
         )
+    flags: dict[str, int] = {}
+    if sys.platform == "win32":
+        if runner is subprocess.run:
+            flags["creationflags"] = subprocess.CREATE_NO_WINDOW
     try:
         out = runner(
             [str(p), "-hide_banner", "-version"],
@@ -85,6 +90,7 @@ def check_ffmpeg(
             timeout=timeout_s,
             check=False,
             stdin=subprocess.DEVNULL,
+            **flags,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
         raise RadioError(
@@ -129,6 +135,7 @@ class Decoder:
         self._err_lines: deque[str] = deque(maxlen=STDERR_KEEP_LINES)
         self._lock = threading.Lock()
         self.url_masked = mask_url(url)
+        self._stdin = subprocess.DEVNULL
 
     # ---- Lebenszyklus ----
     def start(self) -> None:
@@ -136,14 +143,14 @@ class Decoder:
             raise RuntimeError("Decoder laeuft bereits")
         kw: dict = {}
         if sys.platform == "win32":
-            kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
         else:
             kw["start_new_session"] = True
         try:
             self._proc = subprocess.Popen(
                 self.info.prefix() + self._args,
                 shell=False,
-                stdin=subprocess.DEVNULL,
+                stdin=self._stdin,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 bufsize=0,

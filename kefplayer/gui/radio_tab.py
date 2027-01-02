@@ -5,6 +5,7 @@ from tkinter import ttk
 import tkinter as tk
 
 from . import controller as ctl
+from .choices import stamp, station_id
 
 
 class RadioTab:
@@ -30,9 +31,17 @@ class RadioTab:
         self.load.grid(row=0, column=0, sticky="w")
         self.stop = ttk.Button(head, text="Stopp", style="Stop.TButton", command=win.on_stop)
         self.stop.grid(row=0, column=2, sticky="e")
+        tools = ttk.Frame(head)
+        tools.grid(row=0, column=1)
+        self.profile = ttk.Button(tools, text="Profil …", command=win.on_load_profile)
+        self.neutral = ttk.Button(tools, text="Neutral", command=win.on_neutral)
+        self.decoder = ttk.Button(tools, text="FFmpeg …", command=self.choose_decoder)
+        for btn in (self.profile, self.neutral, self.decoder):
+            btn.pack(side="left", padx=2)
+        self.mode = tk.StringVar()
         ttk.Label(
             b,
-            text="Ohne Raumkorrektur · Ein Klick startet oder wechselt den Sender.",
+            textvariable=self.mode,
             wraplength=win._wrap,
         ).grid(row=1, column=0, sticky="w", padx=8, pady=4)
         self.listing, _ = self._tree(2, ("Sender", "Format und Bitrate", "Wiedergabe"), 7)
@@ -95,6 +104,29 @@ class RadioTab:
             self.show_reasons = False
             self.refresh()
 
+    def choose_decoder(self):
+        from tkinter import filedialog, messagebox
+
+        path = filedialog.askopenfilename(
+            parent=self.win.root, title="Vertrauenswürdiges FFmpeg wählen"
+        )
+        if not path:
+            return
+        try:
+            identity = stamp(path)
+        except (OSError, ValueError, RuntimeError):
+            self.model.status = "FFmpeg nicht lesbar."
+            return
+        if messagebox.askyesno(
+            "FFmpeg für Radio verwenden?",
+            f"{identity['path']}\nSHA-256 {identity['sha256']}\n\n"
+            "Nur eine vertrauenswürdige Datei wählen. Bei Radio mit Filter wird sie gestartet.",
+            parent=self.win.root, default="no",
+        ):
+            self.c.remember(decoder=identity)
+            self.model.status = "FFmpeg vorgemerkt. Die Prüfung erfolgt beim Senderstart."
+        self.refresh()
+
     def toggle(self):
         self.show_reasons = not self.show_reasons
         self.refresh()
@@ -132,12 +164,28 @@ class RadioTab:
             (self.files, idle and self.visible),
             (self.radio, idle and m.allowed() and not self.visible),
             (self.load, idle),
+            (self.profile, idle),
+            (self.neutral, idle),
+            (self.decoder, idle),
             (self.stop, m.busy and not m.cancel.is_set() or m.request is not None),
         ):
             button.state(["!disabled"] if enabled else ["disabled"])
         if not self.visible:
             return
+        if self.c.profile_missing:
+            mode = "Profil fehlt oder wurde geändert. Start gesperrt."
+        elif self.c.profile.is_neutral():
+            mode = "Neutral · ohne Raumkorrektur"
+        else:
+            mode = "Profil für Dateien und Radio · " + self.c.profile.name
+            if "decoder" not in self.c.choices.values:
+                mode += " · FFmpeg fehlt"
+        live = m.live
+        hint = live.bass_hint if live else self.c.bass_hint
+        self.mode.set(mode + " · " + (hint or "Ein Klick startet oder wechselt den Sender."))
         status = m.status
+        if live is not None and live.pipe.guard is not None and live.pipe.guard.gain < 1:
+            status += " · Pegelschutz aktiv"
         if self.c.renderer is None and idle and m.items:
             status += " Vor dem Start einen Empfänger verbinden."
         if status != self.status.get():
@@ -159,6 +207,9 @@ class RadioTab:
             if request is not None and index == current:
                 action = "Stopp …"
             rows.insert("", "end", iid=str(index), values=(station.name, station.label, action))
+        if current is None:
+            last = self.c.choices.values.get("last_station")
+            current = next((i for i, s in enumerate(items) if station_id(s) == last), None)
         if current is not None:
             rows.selection_set(str(current))
             rows.see(str(current))

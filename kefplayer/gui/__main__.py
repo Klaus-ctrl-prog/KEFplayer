@@ -38,7 +38,39 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--selftest", action="store_true", help="Fenster unsichtbar prüfen, Daten ausgeben, beenden"
     )
+    from .inbox import Inbox, song
+    from .appearance import preference
+
+    ap.add_argument("--queue", type=song, metavar="FLAC",
+                    help="Eine lokale FLAC-Datei laden, ohne Wiedergabe")
     args = ap.parse_args(argv)
+    inbox = None
+    args.handoff_note = ''
+    try:
+        if sys.platform == "win32" and not args.selftest:
+            try:
+                inbox = Inbox(preference().parent / "Explorer")
+            except (OSError, ValueError):
+                args.handoff_note = "Explorer-Übergabe aus. Lokaler Ordner nicht verfügbar."
+            if inbox is not None and not inbox.primary:
+                if args.queue is not None:
+                    inbox.send(args.queue)
+                    print("Datei an das offene Fenster übergeben.")
+                else:
+                    from tkinter import messagebox
+
+                    messagebox.showinfo("RoomEQ-Player", "RoomEQ-Player ist schon offen.")
+                return 0
+        return _window(args, inbox)
+    except (OSError, ValueError) as exc:
+        print(f"Kein Start. {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if inbox is not None:
+            inbox.close()
+
+
+def _window(args, inbox):
     try:
         import tkinter as tk
     except ImportError as e:
@@ -60,10 +92,28 @@ def main(argv=None) -> int:
         hide_test_window(root)
     folder = None if args.selftest else preference().parent / "discovery"
     win = MainWindow(root, Controller(auto_folder=folder))
+    if args.handoff_note:
+        win._log(args.handoff_note)
+    if args.queue is not None:
+        if args.selftest:
+            from .offline_test import queue_check
+            queue_check(win.c, args.queue)
+        else:
+            win.c.add_paths([args.queue])
+    if inbox is not None:
+        def consume():
+            if win.shutdown_ok is not None:
+                return
+            inbox.poll(win.c.add_paths, win._log)
+            root.after(250, consume)
+
+        root.after_idle(consume)
     root.deiconify()
     if not args.selftest:
         root.after_idle(win.on_search)
     if args.selftest:
+        from .offline_test import radio_check
+        radio_check()
         root.update()
         print(f"Python {sys.version.split()[0]} auf {sys.platform}")
         print(

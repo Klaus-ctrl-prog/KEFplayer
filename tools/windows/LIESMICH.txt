@@ -1,6 +1,11 @@
-RoomEQ-Player 0.6.1 für Windows 10 und 11 (64 Bit)
+RoomEQ-Player 0.7.0 für Windows 10 und 11 (64 Bit)
 
-Neu in 0.6.1 · Der Player beachtet Stopp auch beim Laden eines Titels.
+Neu in 0.7.0 · Dasselbe Profil gilt für Dateien und Radio. Für Radio mit
+Filter einmal ein vertrauenswürdiges FFmpeg auswählen. Neutral geht ohne.
+Explorer legt lokale FLAC-Titel ins offene Fenster. Erst Abspielen startet Musik.
+Offen bleiben echte KEF, echter Sender, echtes FFmpeg, 176,4 und 192 kHz.
+
+Der Player beachtet Stopp auch beim Laden eines Titels.
 Bei „Stopp nicht bestätigt“ endet die Titelfolge. Stoppe direkt am Gerät.
 Auch nach Annahme des Befehls kann noch Musik aus dem Puffer zu hören sein.
 Eine neue Verbindung startet die Wiedergabe nicht von selbst.
@@ -64,9 +69,14 @@ https://github.com/Klaus-ctrl-prog/RoomEQ-Player/blob/main/docs/TESTEN.md
 Die Projektlizenz und weitere Lizenztexte liegen unter _internal\Lizenzen.
 Weitere Bibliotheken enthalten Lizenztexte in ihren Paketordnern.
 
-English · RoomEQ-Player 0.6.1 preview, formerly KEFplayer
+English · RoomEQ-Player 0.7.0 preview, formerly KEFplayer
 
-New in 0.6.1 · The player checks for stop requests while loading a track.
+New in 0.7.0 · One profile for files and radio. Select a trusted FFmpeg once
+for filtered radio. Neutral mode works without it. Explorer queues local FLAC
+files in the open window. Press Play to start. Real KEF, live radio, FFmpeg,
+176.4 and 192 kHz remain unverified.
+
+The player checks for stop requests while loading a track.
 If you see “Stop not confirmed”, the queue ends. Stop playback on the receiver.
 Buffered audio can continue even after the receiver accepts the stop command.
 Reconnecting does not restart playback.

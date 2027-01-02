@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import replace
 import threading
 
-from .. import dsp, radio, tuner, upnp
+from .. import decoder, dsp, radio, tuner, upnp
+from .choices import station_id
+from .filtered import Filtered
 from ..player import Player
 from ..mediaserver import MediaServer, local_ip_for
 from . import stations, schleife, texts
@@ -14,6 +16,8 @@ from . import stations, schleife, texts
 class Radio:
     def __init__(self, controller):
         self.c = controller
+        self.profile = dsp.Profile()
+        self.live = None
         self.folder = (
             None if controller.auto_folder is None else controller.auto_folder.parent / "Radio"
         )
@@ -111,6 +115,13 @@ class Radio:
                 if c._player is not None:
                     c._player.stop()
                 return True
+            if c.profile_missing:
+                self.status = "Bitte das Profil erneut laden oder bewusst neutral wählen."
+                return False
+            if not c.profile.is_neutral() and not c.choices.values.get("decoder"):
+                self.status = "Für Radio mit Filter bitte FFmpeg auswählen."
+                return False
+            self.profile = c.profile
             if not c._begin(STATE_PLAYING):
                 return False
             self._prepare(index)
@@ -163,7 +174,29 @@ class Radio:
     def _play(self, index, target):
         c = self.c
         station = self.items[index]
-        session = tuner.ReceiverSession(station.url, self.cancel)
+        cancel = self.cancel
+
+        def report(message):
+            if self.cancel is cancel and not cancel.is_set():
+                self.status = message + " · " + station.name
+
+        filtered = not self.profile.is_neutral()
+        if filtered:
+            ref = c.choices.values["decoder"]
+            try:
+                ff = decoder.check_ffmpeg(ref["path"], pin_sha256=ref["sha256"])
+            except radio.RadioError:
+                report("FFmpeg fehlt, wurde geändert oder ist nicht startbar. Bitte erneut wählen")
+                return False
+            if cancel.is_set():
+                return True
+            try:
+                session = Filtered(station.url, cancel, self.profile, ff, report)
+            except ValueError:
+                report("Kein Start. Profil, Pegelreserve und Senderrate prüfen")
+                return False
+        else:
+            session = tuner.ReceiverSession(station.url, cancel)
         stream = session.first
         failed = threading.Event()
 
@@ -172,9 +205,13 @@ class Radio:
                 failed.set()
             if rec.get("event") == "processing" and not self.cancel.is_set():
                 self.checked = True
-                self.status = rec["text"] + " · " + station.name
+                report(rec["text"])
+                c.remember(last_station=station_id(station))
 
         try:
+            if filtered:
+                self.live = session
+                session.prepare()
             if self.cancel.is_set():
                 return True
             s = c.settings
@@ -203,11 +240,11 @@ class Radio:
                     self.status = "Starte " + station.name + " …"
                 row = player.play_stream(
                     session.take,
-                    stream.mime,
-                    stream.ext,
+                    session.mime if filtered else stream.mime,
+                    session.ext if filtered else stream.ext,
+                    station.name,
                     "Radio",
-                    "Radio",
-                    processing="ohne EQ",
+                    processing=session.processing if filtered else "ohne EQ",
                     source_done=session.done,
                 )
                 if failed.is_set() or row.get("end_reason") == "stop_unconfirmed":
@@ -233,4 +270,5 @@ class Radio:
                     self.checked = False
                 server.stop()
         finally:
+            self.live = None
             session.close()

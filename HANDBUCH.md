@@ -1,4 +1,6 @@
-# RoomEQ-Player 0.6.1 · Handbuch
+# RoomEQ-Player 0.7.0 · Handbuch
+
+Vorabversion. Echte KEF, echter Sender, echtes FFmpeg und 176,4 oder 192 kHz sind ungeprüft. [Versionshinweise](CHANGELOG.md).
 
 ## Automatische Suche im Fenster ab 0.5.1
 
@@ -100,9 +102,15 @@ Bei einer Abweichung erscheint ein Hinweis im Terminal und im Protokoll der Ober
 2. Der Player zeigt geeignete Sender mit Format und Bitrate. **Ausgelassene Sender anzeigen** nennt die Gründe. Bei erfolgreichem Import ersetzt die Auswahl die bisherigen lokalen Radiofavoriten. Eine leere oder unlesbare Liste überschreibt sie nicht. Die Datei mit der ursprünglichen Senderliste bleibt erhalten.
 3. Ein Klick in die Senderzeile startet die erneute Prüfung und danach die Wiedergabe. Die laufende Zeile ist mit **Läuft** gekennzeichnet. Klicke zum Wechsel direkt auf einen anderen Sender. Wenn der Empfänger den Stopp des bisherigen Senders nicht bestätigt, bleibt der nächste gesperrt. Mit **Stopp** brichst du auch eine laufende Prüfung ab.
 
-Radio leitet den geprüften Stream ohne Raumkorrektur weiter. Der Player ändert weder die Lautstärke am Gerät noch das Profil für Dateien. Für das Radio brauchst du keinen zusätzlichen Decoder auf dem PC. Ob der Empfänger das Format annimmt, muss am jeweiligen Gerät geprüft werden. Beim Öffnen der gespeicherten Liste startet kein Sender.
+**Radio mit und ohne Filter** · Bei Neutral wird der geprüfte Sender direkt weitergereicht. Mit Profil verarbeitet der Player die Sendung einmal auf dem PC und liefert Stereo-WAV mit 24 Bit. Wähle dafür unter **FFmpeg …** einmal eine vertrauenswürdige lokale Programmdatei. Kontrolliere Herkunft und Prüfsumme vor der Bestätigung. Der Player installiert nichts. Er prüft die Datei vor dem Start und übergibt dem Decoder ausschließlich die bereits geprüften Audiodaten über eine Pipe. Fehlt die Freigabe oder passt das Profil nicht, bleibt der Start gesperrt. Der Empfänger muss das Ausgabeformat annehmen. Die Anzeige „Filter aktiv“ bestätigt die Verarbeitung am PC. Die Gerätelautstärke bleibt unverändert.
 
-Manche Empfänger fragen zuerst eine kurze Probe ab. Für jeden weiteren Abruf prüft der Player den Sender erneut. Codec und Abtastrate müssen gleich bleiben. Je Start sind bis zu fünf weitere Abrufe und höchstens zwei offene Verbindungen möglich. **Stopp** beendet die Verbindungen.
+**Ein Profil für Dateien und Radio** · Der Player merkt sich Pfad und Prüfsumme des Profils, die Decoderwahl sowie eine Kennung des letzten Senders in `wiedergabe.json` im lokalen Anwendungsordner. Die Geräteerkennung verwendet die bisherige Kennung. Ein geändertes Profil erneut laden oder bewusst Neutral wählen. Die Vorauswahl startet keinen Ton. Verzögerung, Pegel und EQ je Seite wirken zusammen mit gemeinsamen Filtern. Eine Absenkung zum Spitzenschutz gilt für beide Seiten. Beim Radio bleibt sie für den Rest dieses Senderstarts erhalten.
+
+**Hinweis zur Sub-Summe** · Ab 0,5 dB rechnerischer Abschwächung bei 76,32 Hz erscheint ein Hinweis. Annahme sind identische Eingangssignale und eine Subwoofer-Summe aus L und R. Der Bezug sind zwei phasengleiche Kopien der stärkeren Seite. Die Vorschau nutzt 48 kHz oder die kleinste vorhandene FIR-Rate. Im Radio zählt die aktuelle Ausgaberate. Musik, Raum und die Trennung im Gerät können davon abweichen.
+
+**Explorer** · In der portablen Windows-Fassung mit „Explorer …“ den FLAC-Eintrag für das eigene Windows-Konto hinzufügen oder wieder entfernen. Im Explorer „Mit RoomEQ Player öffnen“ wählen, gegebenenfalls unter „Weitere Optionen anzeigen“. Die Datei kommt in das bereits offene Fenster des Windows-Kontos. Nur lokale FLAC-Dateien ohne Umleitung sind zugelassen. Erst „Abspielen“ startet Musik. Vor dem Verschieben oder Löschen den Eintrag im gleichen Paket entfernen. Die Standardanwendung bleibt erhalten.
+
+Manche Empfänger fragen zuerst eine kurze Probe ab. Im neutralen Betrieb prüft der Player den Sender für jeden weiteren Abruf erneut. Bei Filterbetrieb übernimmt eine neue Anfrage die laufende WAV-Ausgabe. Nach einem Empfangsabbruch gibt es begrenzte Wiederholungsversuche mit erneuter Prüfung. Codec und Abtastrate müssen gleich bleiben. Je Start sind bis zu fünf weitere Abrufe und höchstens zwei offene Verbindungen möglich. **Stopp** beendet die Verbindungen.
 
 Die Favoriten liegen unter Windows im lokalen Anwendungsordner unter RoomEQ Player/Radio/stations.json. Die Datei enthält die Senderadressen im Klartext und kann private Zugangsparameter enthalten. Halte sie privat. Der Reiter verarbeitet bis zu 100 Einträge und 512 KiB pro Liste. [Prüfkriterien und Einschränkungen](docs/radio.md)
 
@@ -136,7 +144,7 @@ Sobald das Gerät Wiedergabe meldet, zeigt das Fenster beim Titel die für diese
 
 Die Anzeige beschreibt die von RoomEQ-Player angebotene Fassung. Was das Gerät intern verarbeitet und was am Hörplatz ankommt, lässt sich daraus nicht ablesen.
 
-Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.6.1 die Datei `RoomEQ-Player-0.6.1-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
+Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.7.0 die Datei `RoomEQ-Player-0.7.0-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
 
 ### Wenn Windows die EXE blockiert
 
@@ -156,9 +164,9 @@ Windows kann die unsignierte EXE durch die Anwendungssteuerung sperren, etwa mit
 
 Zum erneuten Start genügt der letzte Befehl im selben Ordner. Die [Anleitung zum Bau der Windows-ZIP](tools/windows/README.md) richtet sich an Entwickler.
 
-Für die Installation von Version 0.6.1 mit Git und Python ab 3.10 gilt
+Für die Installation von Version 0.7.0 mit Git und Python ab 3.10 gilt
 
-    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.6.1
+    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.7.0
 
 Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Issue](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/issues) reicht. Wer genauer prüfen möchte: [docs/TESTEN.md](docs/TESTEN.md) (English: [docs/TESTING.md](docs/TESTING.md)). Die Lautstärke wird nie verändert.
 
@@ -166,7 +174,7 @@ Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Is
 
 - Entwickelt und getestet ausschließlich gegen einen simulierten Renderer (`tests/mock_renderer.py`). Das Verhalten eines echten Geräts ist damit **nicht belegt**.
 - Das Standardprofil ist **neutral**: ohne Profil und ohne `--format`/`--bits` werden Dateien unverändert gesendet. Es gibt keine Bass-Voreinstellung. Beispielwerte in dieser Datei sind Syntaxbeispiele, keine Empfehlungen und keine Messwerte.
-- Nicht enthalten: Musikbibliothek, Streamingdienste (Spotify, Tidal, Qobuz u. a.), FIR/Faltung, Lautstärkeregelung (die Lautstärke des Renderers wird nie verändert). Im Reiter **Radio** bleibt das Profil für Dateien unberührt. Die Oberfläche (tkinter, einfach gehalten, siehe „Oberfläche (GUI, 0.3.0)“) ist ein zusätzlicher Einstieg neben der Kommandozeile.
+- Nicht enthalten: Musikbibliothek, Streamingdienste (Spotify, Tidal, Qobuz u. a.), Lautstärkeregelung (die Lautstärke des Renderers wird nie verändert). Das Profil gilt für Dateien und den Reiter **Radio**. Die Oberfläche (tkinter, einfach gehalten, siehe „Oberfläche (GUI, 0.3.0)“) ist ein zusätzlicher Einstieg neben der Kommandozeile.
 
 ## Installation
 
@@ -229,6 +237,7 @@ Syntaxbeispiel, keine Empfehlung:
     }
 
 - Typen: `peq`, `lowshelf`, `highshelf`, `lowpass`, `highpass` (Biquads nach RBJ-Cookbook, Q-Form; Tief-/Hochpass 2. Ordnung).
+- `fir` (optional): FIR-Filter als Stereo-WAV mit L und R, je Abtastrate ein Eintrag `{"rate": 48000, "file": "fir-48000.wav", "sha256": "..."}`. Die WAV liegt neben der Profildatei, hat 24 Bit oder mehr und 1 bis 65536 Werte je Kanal. Prüfsumme und Abtastrate müssen stimmen. Eine mitgelieferte passende Rate hat Vorrang. Nur aus einem geprüften 48-kHz-Bassfilter mit erkennbarem Direktanteil lassen sich fehlende 44,1, 88,2 und 96 kHz automatisch im Speicher erzeugen. Der Player rechnet beide Seiten getrennt und prüft Verstärkung, Betrag und Phase. Er vergleicht 20 bis 200 Hz alle 0,05 Hz mit der Vorlage. Maximal 0,08 dB und 0,01 Radiant nach Abzug einer beidseits gleichen Verzögerung sind zulässig. Die Umrechnung kann bis zu 3,34 ms gemeinsame Verzögerung hinzufügen. Ungeeignete Filter und fehlende Raten führen zu einem Fehler. Für 176,4 und 192 kHz bleibt eine eigene Datei nötig. Der FIR wirkt zusätzlich zu den übrigen Filtern, auch beim Radio. Bei Dateien bleibt der Nachlauf erhalten. Mono wird auf L und R gelegt, mehr als zwei Kanäle werden abgelehnt. Die Verzögerung im Filter selbst wird nicht herausgerechnet.
 - `preamp_db`: `"auto"` setzt den Preamp so, dass der höchste Betragsgang aller Kanäle ≤ 0 dB bleibt (gemeinsam für beide Kanäle, die Balance bleibt). Ein manueller Wert wird verwendet, bei zu wenig Headroom gibt es eine Warnung. Für bearbeitete Dateien mit ganzzahligem PCM prüft RoomEQ-Player danach die Spitzen des ganzen Titels.
 - Import von Equalizer-APO-/REW-Textdateien (`Preamp`, `Filter n: ON PK|LS|HS|LSC|HSC|LP|HP ...`, `Channel: L|R`, `Delay: ms` mit 0 bis 50 ms). Nicht Unterstütztes (z. B. `Include`, `Convolution`, `BW Oct`, Delay in Samples) und Delay außerhalb von 0 bis 50 ms führen zu einem Fehler statt stillem Ignorieren.
 - **Shelf-Filter aus APO-Dateien:** Equalizer APO kennt mehrere Shelf-Varianten (LS/HS, LSC/HSC, "LS 6dB/12dB") mit unterschiedlicher Definition von Fc (Eck- oder Mittenfrequenz) und Steilheit. Gelesen wird nur die Q-Form (`Fc`, `Gain`, `Q`); Formen mit dB/Oktave-Angabe werden abgelehnt. Auch bei der Q-Form ist **nicht verifiziert**, dass Fc und Q exakt wie in APO/REW zu verstehen sind. Dazu erscheint bei jedem importierten Shelf ein Hinweis. Vor der Nutzung den Frequenzgang mit `kefplayer response` gegen REW vergleichen. Ebenso unverifiziert: der Standard-Q (0,7071) von `LP`/`HP` ohne Q-Angabe.
