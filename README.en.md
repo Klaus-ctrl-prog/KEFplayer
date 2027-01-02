@@ -1,8 +1,8 @@
-### ⬇️ [Download RoomEQ-Player 0.7.0 for Windows (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.7.0/RoomEQ-Player-0.7.0-windows-portable.zip)
+### ⬇️ [Download RoomEQ-Player 0.8.0 for Windows (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.8.0/RoomEQ-Player-0.8.0-windows-portable.zip)
 
 # RoomEQ-Player 0.8.0
 
-**[Preview notes](CHANGELOG.md)** · The optional Explorer action adds local FLAC files to the open window. The download above is the previous release. In the 0.8.0 draft the Radio tab handles filtered MP3 and FLAC internally. Select a trusted FFmpeg once for filtered AAC. Neutral mode needs no FFmpeg. A physical KEF, live station, real FFmpeg and 176.4 or 192 kHz playback are unverified.
+**[Preview notes](CHANGELOG.md)** · The optional Explorer action adds local FLAC files to the open window. The Radio tab now handles filtered MP3 and FLAC internally. Select a trusted FFmpeg once for filtered AAC. Neutral mode needs no FFmpeg. A physical KEF, live station, real FFmpeg and 176.4 or 192 kHz playback are unverified.
 
 **Preview · formerly KEFplayer**
 

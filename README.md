@@ -1,4 +1,4 @@
-### ⬇️ [RoomEQ-Player 0.7.0 für Windows herunterladen (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.7.0/RoomEQ-Player-0.7.0-windows-portable.zip)
+### ⬇️ [RoomEQ-Player 0.8.0 für Windows herunterladen (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.8.0/RoomEQ-Player-0.8.0-windows-portable.zip)
 
 # RoomEQ-Player 0.8.0
 
@@ -10,7 +10,7 @@ und Equalizer lassen sich für links und rechts getrennt einstellen.
 
 Unabhängiges Projekt, gehört nicht zu Room EQ Wizard (REW) oder KEF.
 
-**Entwurf für 0.8.0** · [Hinweise zur Vorabversion](CHANGELOG.md). Im Radiofenster läuft das gewählte Profil bei MP3 und FLAC automatisch. Nur bei AAC mit Filter ist einmalig ein vertrauenswürdiges FFmpeg auszuwählen. Der Download oben enthält die vorige Version. Der optionale Explorer-Eintrag legt lokale FLAC-Dateien ins offene Fenster. Erst „Abspielen“ startet Musik. Die Prüfung mit echter KEF, echtem Sender und echtem FFmpeg sowie der Empfang mit 176,4 und 192 kHz stehen aus.
+**Neu in 0.8.0** · [Hinweise zur Vorabversion](CHANGELOG.md). Im Radiofenster läuft das gewählte Profil bei MP3 und FLAC automatisch. Nur bei AAC mit Filter ist einmalig ein vertrauenswürdiges FFmpeg auszuwählen. Der optionale Explorer-Eintrag legt lokale FLAC-Dateien ins offene Fenster. Erst „Abspielen“ startet Musik. Die Prüfung mit echter KEF, echtem Sender und echtem FFmpeg sowie der Empfang mit 176,4 und 192 kHz stehen aus.
 
 ## Grenzen
 
