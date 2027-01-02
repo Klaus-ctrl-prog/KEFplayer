@@ -10,8 +10,8 @@ from kefplayer.runlog import RunLog
 
 
 @pytest.mark.parametrize("name,expected", [
-    ("kefplayer", "kefplayer 0.7.0"),
-    ("roomeq-player", "RoomEQ-Player 0.7.0"),
+    ("kefplayer", "kefplayer 0.8.0"),
+    ("roomeq-player", "RoomEQ-Player 0.8.0"),
 ])
 def test_alias(name, expected, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", [name])

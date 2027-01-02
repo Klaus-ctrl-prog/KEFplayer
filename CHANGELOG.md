@@ -1,5 +1,10 @@
 # Changelog
 
+## RoomEQ-Player 0.8.0 · Entwurf / Unreleased
+
+- Im Radiofenster benötigen MP3 und FLAC mit Filter keine Auswahl mehr. Nur für AAC mit Filter einmal ein vertrauenswürdiges FFmpeg auswählen. Der interne Decoder liest nur die geprüften Daten in einem eigenen Prozess. Die Kommandozeile bleibt unverändert.
+- Filtered MP3 and FLAC in the Radio tab use a separate, built-in decoder process fed only verified bytes. Only filtered AAC needs a trusted FFmpeg. The command line is unchanged.
+
 ## RoomEQ-Player 0.7.0 · Vorabversion / Preview
 
 [Windows ZIP herunterladen · Download for Windows](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.7.0/RoomEQ-Player-0.7.0-windows-portable.zip)

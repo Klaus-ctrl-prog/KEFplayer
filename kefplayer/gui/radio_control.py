@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 import threading
 
-from .. import decoder, dsp, radio, tuner, upnp
+from .. import dsp, radio, tuner, upnp
 from .choices import station_id
 from .filtered import Filtered
 from ..player import Player
@@ -118,9 +118,6 @@ class Radio:
             if c.profile_missing:
                 self.status = "Bitte das Profil erneut laden oder bewusst neutral wählen."
                 return False
-            if not c.profile.is_neutral() and not c.choices.values.get("decoder"):
-                self.status = "Für Radio mit Filter bitte FFmpeg auswählen."
-                return False
             self.profile = c.profile
             if not c._begin(STATE_PLAYING):
                 return False
@@ -182,16 +179,11 @@ class Radio:
 
         filtered = not self.profile.is_neutral()
         if filtered:
-            ref = c.choices.values["decoder"]
-            try:
-                ff = decoder.check_ffmpeg(ref["path"], pin_sha256=ref["sha256"])
-            except radio.RadioError:
-                report("FFmpeg fehlt, wurde geändert oder ist nicht startbar. Bitte erneut wählen")
-                return False
+            ref = c.choices.values.get("decoder")
             if cancel.is_set():
                 return True
             try:
-                session = Filtered(station.url, cancel, self.profile, ff, report)
+                session = Filtered(station.url, cancel, self.profile, ref, report)
             except ValueError:
                 report("Kein Start. Profil, Pegelreserve und Senderrate prüfen")
                 return False

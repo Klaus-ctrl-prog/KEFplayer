@@ -1,6 +1,7 @@
 # Build-Abhaengigkeiten fuer die Windows-EXE (CPython 3.12, win_amd64). Installation: pip install --require-hashes --no-deps -r requirements-build.txt
 altgraph==0.17.5 --hash=sha256:f3a22400bce1b0c701683820ac4f3b159cd301acab067c51c653e06961600597
 cffi==2.1.1 --hash=sha256:f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a
+miniaudio==1.73 --hash=sha256:08d06c1e799e481b1527bbd1f7270135261c18dce48a349068a1bb9c87d79f15
 numpy==2.5.5 --hash=sha256:919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30
 packaging==26.3 --hash=sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c
 pefile==2024.8.26 --hash=sha256:76f8b485dcd3b1bb8166f1128d395fa3d87af26360c2358fb75b80019b957c6f

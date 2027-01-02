@@ -121,10 +121,21 @@ def build_args(url: str, *, rate: int = 48000, channels: int = 2) -> list[str]:
             "-f", "f32le", "-ac", str(channels), "-ar", str(rate), "pipe:1"]
 
 
+class Builtin:
+    """Start only the dedicated pipe worker, without a shell or user arguments."""
+
+    def prefix(self) -> list[str]:
+        if getattr(sys, "frozen", False):
+            return [sys.executable, "--roomeq-decode"]
+        script = Path(__file__).resolve().with_name("mini_worker.py")
+        return [sys.executable, "-IB", str(script)]
+
+
 class Decoder:
     """Ein ffmpeg-Prozess. read() liefert PCM f32le; stop() beendet sanft, dann hart."""
 
-    def __init__(self, info: FfmpegInfo, url: str, *, rate: int = 48000, channels: int = 2):
+    def __init__(self, info: FfmpegInfo | Builtin, url: str, *, rate: int = 48000,
+                 channels: int = 2):
         self.info = info
         self.rate = rate
         self.channels = channels
@@ -158,7 +169,7 @@ class Decoder:
             )
         except OSError as e:
             raise RadioError(
-                "decoder_unavailable", f"ffmpeg nicht startbar ({type(e).__name__})."
+                "decoder_unavailable", f"Decoder nicht startbar ({type(e).__name__})."
             ) from None
         self._err_thread = threading.Thread(
             target=self._drain_stderr, name="decoder-stderr", daemon=True

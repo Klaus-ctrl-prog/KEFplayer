@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kefplayer"
-version = "0.7.0"
+version = "0.8.0"
 description = "RoomEQ-Player mit optionalem Filterprofil und Ausgabe über UPnP/DLNA"
 readme = "README.md"
 authors = [{name = "Klaus"}]
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-dependencies = ["numpy", "scipy", "soundfile"]
+dependencies = ["numpy", "scipy", "soundfile>=0.13", "miniaudio==1.73"]
 
 [project.optional-dependencies]
 test = ["pytest", "defusedxml>=0.7.1"]

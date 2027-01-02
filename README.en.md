@@ -1,8 +1,8 @@
 ### ⬇️ [Download RoomEQ-Player 0.7.0 for Windows (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.7.0/RoomEQ-Player-0.7.0-windows-portable.zip)
 
-# RoomEQ-Player 0.7.0
+# RoomEQ-Player 0.8.0
 
-**[Preview notes](CHANGELOG.md)** · The optional Explorer action adds local FLAC files to the open window. Select a trusted FFmpeg once for filtered radio. Neutral mode needs no FFmpeg. A physical KEF, live station, real FFmpeg and 176.4 or 192 kHz playback are unverified.
+**[Preview notes](CHANGELOG.md)** · The optional Explorer action adds local FLAC files to the open window. The download above is the previous release. In the 0.8.0 draft the Radio tab handles filtered MP3 and FLAC internally. Select a trusted FFmpeg once for filtered AAC. Neutral mode needs no FFmpeg. A physical KEF, live station, real FFmpeg and 176.4 or 192 kHz playback are unverified.
 
 **Preview · formerly KEFplayer**
 
@@ -36,7 +36,7 @@ The Python window opened and sent a silent FLAC to a local simulator. Windows bl
 
 ## Window
 
-In the **Radio** tab, use **Senderliste laden** to import a trusted local DPL, M3U or PLS file. The app contacts the listed stations for a silent format check. Click a row to start or switch stations. **Stopp** requests the end of playback. If you see “Stop not confirmed”, stop at the device and check the output. The queue or station switch will not proceed. Neutral mode relays MP3 at 192 kbit/s or higher, AAC in ADTS frames and native FLAC without room EQ. Filtered radio uses the file profile for radio. Select a trusted FFmpeg executable once for filtered playback. A missing filter stops playback. The optional Windows Explorer action queues a FLAC file and waits for Play. Favourites are stored locally with the full station URLs. Keep that file private. If your receiver requests a new connection after an initial probe, the player checks the stream again. Codec and sample rate must match.
+In the **Radio** tab, use **Senderliste laden** to import a trusted local DPL, M3U or PLS file. The app contacts the listed stations for a silent format check. Click a row to start or switch stations. **Stopp** requests the end of playback. If you see “Stop not confirmed”, stop at the device and check the output. The queue or station switch will not proceed. Neutral mode relays MP3 at 192 kbit/s or higher, AAC in ADTS frames and native FLAC without room EQ. Filtered radio uses the file profile for radio. Only filtered AAC needs a trusted FFmpeg executable. Use **FFmpeg für AAC …** to select one. A missing filter stops playback. The optional Windows Explorer action queues a FLAC file and waits for Play. Favourites are stored locally with the full station URLs. Keep that file private. If your receiver requests a new connection after an initial probe, the player checks the stream again. Codec and sample rate must match.
 
 ![Dark theme with empty queue and neutral profile](docs/en-dark.png)
 

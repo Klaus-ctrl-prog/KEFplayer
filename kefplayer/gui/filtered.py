@@ -12,16 +12,23 @@ from .. import decoder, quality, radio, radio_pipeline, radio_supervisor, tuner
 
 class PipeDecoder(decoder.Decoder):
     def __init__(self, info, stream, rate):
-        super().__init__(info, "https://radio.invalid/", rate=rate)
         self.stream = stream
         codec = stream.format.codec
-        if codec not in {"mp3", "flac", "aac"}:
-            raise radio.RadioError("stream_format_unsupported", "Unbekanntes Senderformat.")
-        self._args = [
-            "-nostdin", "-hide_banner", "-loglevel", "warning",
-            "-protocol_whitelist", "pipe", "-f", codec, "-i", "pipe:0",
-            "-vn", "-sn", "-dn", "-f", "f32le", "-ac", "2", "-ar", str(rate), "pipe:1",
-        ]
+        if rate != stream.format.rate or codec not in {"mp3", "flac", "aac"}:
+            tuner.reject("Unbekanntes Senderformat oder geänderte Rate.")
+        if codec != "aac":
+            info = decoder.Builtin()
+        elif not isinstance(info, decoder.FfmpegInfo):
+            tuner.reject("Für AAC mit Filter bitte FFmpeg auswählen.")
+        super().__init__(info, "https://radio.invalid/", rate=rate)
+        if codec == "aac":
+            self._args = [
+                "-nostdin", "-hide_banner", "-loglevel", "warning",
+                "-protocol_whitelist", "pipe", "-f", codec, "-i", "pipe:0",
+                "-vn", "-sn", "-dn", "-f", "f32le", "-ac", "2", "-ar", str(rate), "pipe:1",
+            ]
+        else:
+            self._args = [codec, str(rate)]
         self._stdin = subprocess.PIPE
         self._feeding = threading.Thread(target=self._feed, name="radio-input", daemon=True)
         self._closing = threading.Event()
@@ -57,6 +64,9 @@ class PipeDecoder(decoder.Decoder):
             self._closing.set()
             rc = super().stop(grace_s)
             if self._feeding.is_alive():
+                # HTTPResponse.close can wait for a blocked read. Never block
+                # the controller on it. Checked.close is idempotent.
+                threading.Thread(target=self.stream.close, daemon=True).start()
                 self._feeding.join(timeout=0.3)
             return rc
 
@@ -87,12 +97,12 @@ class Filtered:
     mime = "audio/wav"
     ext = ".wav"
 
-    def __init__(self, url, cancel, profile, ff, report):
+    def __init__(self, url, cancel, profile, ref, report):
         self.cancel, self.report = cancel, report
         self.reader_lock = threading.Lock()
         self.reader = None
         self.remaining = 6
-        self.url, self.ff = url, ff
+        self.url, self.ff = url, None
         self.first = tuner.checked(url, cancel, public=True)
         self.pending = self.first
         self.last = None
@@ -101,6 +111,13 @@ class Filtered:
             self.rate = radio_pipeline.choose_rate(fmt.rate)
             if self.rate != fmt.rate:
                 raise ValueError("Unklare Senderrate. Keine automatische Ersatzrate.")
+            if fmt.codec == "aac":
+                if not isinstance(ref, dict) or not isinstance(ref.get("sha256"), str):
+                    tuner.reject("Für AAC mit Filter bitte FFmpeg auswählen.")
+                try:
+                    self.ff = decoder.check_ffmpeg(ref["path"], pin_sha256=ref["sha256"])
+                except (radio.RadioError, OSError, TypeError, KeyError):
+                    tuner.reject("Für AAC mit Filter bitte FFmpeg erneut auswählen.")
             self.pipe = radio_pipeline.RadioPipeline(
                 None, profile, rate=self.rate, channels=2, supervised=True, guard_peaks=True,
             )
@@ -138,7 +155,9 @@ class Filtered:
     def make(self, url):
         stream, self.pending = self.pending, None
         try:
-            if self.cancel.is_set() or decoder.sha256_file(self.ff.path) != self.ff.sha256:
+            if self.cancel.is_set() or (
+                self.ff is not None and decoder.sha256_file(self.ff.path) != self.ff.sha256
+            ):
                 raise radio.RadioError("decoder_unavailable", "Decoder prüfen.")
             dec = PipeDecoder(self.ff, stream.take(), self.rate)
             dec.start()

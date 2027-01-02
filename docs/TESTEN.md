@@ -1,4 +1,4 @@
-# RoomEQ-Player 0.7.0 mit einem DLNA-Gerät testen
+# RoomEQ-Player 0.8.0 mit einem DLNA-Gerät testen
 
 [English](TESTING.md) · [Einrichtung](../README.md#wenn-windows-die-exe-blockiert)
 
