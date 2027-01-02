@@ -81,6 +81,77 @@ def test_bad_flac():
     assert run(data[:42] + b"\x81\xff\xff\xff").returncode != 0
 
 
+def _check_bytes(data, width):
+    # Bitwise fixture writer, independent of the decoder lookup table.
+    check = 0
+    for byte in data:
+        check ^= byte << (width - 8)
+        for _ in range(8):
+            check <<= 1
+            if check & (1 << width):
+                check ^= 0x107 if width == 8 else 0x18005
+    return check.to_bytes(width // 8, "big")
+
+
+def test_sync_inside_valid_verbatim_frame():
+    # Stereo 16-bit, one 4096-sample block. No seek table or stream digest.
+    info = (b"\x10\x00" * 2 + bytes(6)
+            + ((44100 << 44) | (1 << 41) | (15 << 36) | 4096).to_bytes(8, "big")
+            + bytes(16))
+    head = b"\xff\xf8\xc9\x18\x00"
+    frame = head + _check_bytes(head, 8) + b"\x02"
+    # The first three bytes of a spurious 48 kHz header fit in the first
+    # 8192-byte read. Give it a wrong CRC-8 but a matching prior CRC-16.
+    frame = frame.ljust(8187, b"\x00")
+    frame += _check_bytes(frame, 16)
+    assert _check_bytes(frame, 16) == b"\x00\x00"
+    fake = b"\xff\xf8\xca\x18\x01"
+    frame += fake + bytes([_check_bytes(fake, 8)[0] ^ 1])
+    frame += bytes(4)
+    assert len(frame) == 8199
+    frame += b"\x02" + b"\x0f\x00" * 4096
+    data = b"fLaC\x80\x00\x00\x22" + info + frame + _check_bytes(frame, 16)
+    expected, hz = sf.read(io.BytesIO(data), dtype="float32")
+    assert hz == 44100 and expected.shape == (4096, 2)
+    assert expected[4091, 0] != 0 and expected[0, 1] == .1171875
+    decoded = run(data)
+    assert decoded.returncode == 0
+    assert decoded.stdout == expected.astype("<f4").tobytes()
+
+
+def test_header_across_reads():
+    from kefplayer.mini_worker import _flac_frames
+
+    # Longest possible header. Variable block size, seven-byte sample
+    # number, explicit block length and explicit two-byte sample rate.
+    def make(rate):
+        h = b"\xff\xf9\x7d\x18\xfe\x82\x80\x80\x80\x80\x80\x0f\xff"
+        h += rate.to_bytes(2, "big")
+        frame = h + _check_bytes(h, 8) + bytes(6)
+        return frame + _check_bytes(frame, 16)
+
+    prefix = bytes(20) + b"\x02\xf0"  # two channels at 16 bits
+    valid = make(44100)
+    invalid = make(48000)
+
+    class Split(io.BytesIO):
+        def __init__(self, data, first):
+            super().__init__(data)
+            self.first = first
+
+        def read(self, n=-1):
+            return super().read(self.first if not self.tell() else n)
+
+    for i in range(1, 16):
+        source = Split(valid + valid, len(valid) + i)
+        assert list(_flac_frames(source, prefix, 44100)) == [valid, valid]
+        source = Split(valid + invalid, len(valid) + i)
+        frames = _flac_frames(source, prefix, 44100)
+        assert next(frames) == valid
+        with pytest.raises(ValueError, match="rate change"):
+            next(frames)
+
+
 def test_flac_live_without_length():
     def frames(rate):
         f = io.BytesIO()

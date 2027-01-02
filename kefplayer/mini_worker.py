@@ -47,30 +47,49 @@ def _crc_value(value: int) -> int:
 
 
 _CRC = tuple(map(_crc_value, range(256)))
-_BOUNDARY = re.compile(rb"\xff[\xf8\xf9]|fLaC")
+_BOUNDARY = re.compile(rb"\xff[\xf8\xf9]|fLaC[\x00\x80]\x00\x00\x22")
 _RATES = (0, 88200, 176400, 192000, 8000, 16000, 22050, 24000, 32000, 44100, 48000, 96000)
 
 
+def _frame_header(data: bytes | bytearray, pos: int) -> int:
+    """Offset just beyond a complete, CRC-8 checked header, or zero."""
+    if pos + 6 > len(data) or data[pos:pos + 2] not in (b"\xff\xf8", b"\xff\xf9"):
+        return 0
+    block, hz = divmod(data[pos + 2], 16)
+    if (not block or hz == 15 or data[pos + 3] & 1 or data[pos + 3] >> 4 > 10
+            or (data[pos + 3] >> 1) & 7 == 3):
+        return 0
+    length = 8 - (data[pos + 4] ^ 255).bit_length()
+    if length in (1, 8) or (length == 7 and data[pos + 1] == 0xf8):
+        return 0
+    number_end = pos + 4 + max(1, length)
+    end = number_end + (block - 5 if block in (6, 7) else 0)
+    end += (1 if hz == 12 else 2 if hz > 12 else 0) + 1
+    if end > len(data) or any(v & 0xc0 != 0x80 for v in data[pos + 5:number_end]):
+        return 0
+    crc = 0
+    for value in data[pos:end]:
+        crc ^= value
+        for _ in range(8):
+            crc = ((crc << 1) & 255) ^ (7 if crc & 128 else 0)
+    return end if crc == 0 else 0
+
+
 def _check_format(frame: bytes, rate: int, channels: int, bits: int) -> None:
-    if len(frame) < 8 or frame[:2] not in (b"\xff\xf8", b"\xff\xf9"):
+    head_end = _frame_header(frame, 0)
+    if not head_end or head_end + 3 > len(frame):
         raise ValueError("frame")
-    block, hz = divmod(frame[2], 16)
+    hz = frame[2] & 15
     assignment = frame[3] >> 4
     width = (bits, 8, 12, -1, 16, 20, 24, 32)[(frame[3] >> 1) & 7]
-    if (not block or hz == 15 or frame[3] & 1 or width != bits or assignment > 10
-            or (assignment + 1 if assignment <= 7 else 2) != channels):
+    if width != bits or (assignment + 1 if assignment <= 7 else 2) != channels:
         raise ValueError("format")
     if hz < 12:
         actual = _RATES[hz] or rate
     else:
-        # UTF-8 coded frame/sample number, optional block size, explicit rate.
-        length = 8 - (frame[4] ^ 255).bit_length()
-        if length in (1, 8):
-            raise ValueError("frame number")
-        pos = 4 + max(1, length) + (block - 5 if block in (6, 7) else 0)
-        end = pos + (1 if hz == 12 else 2)
-        if end + 3 >= len(frame):
-            raise ValueError("short header")
+        # Explicit rate immediately precedes the header checksum.
+        end = head_end - 1
+        pos = end - (1 if hz == 12 else 2)
         actual = int.from_bytes(frame[pos:end], "big") * (1000, 1, 10)[hz - 12]
     if actual != rate:
         raise ValueError("rate change")
@@ -79,8 +98,9 @@ def _check_format(frame: bytes, rate: int, channels: int, bits: int) -> None:
 def _flac_frames(source: BinaryIO, prefix: bytes, rate: int) -> Iterator[bytes]:
     """Wait for a complete frame, including on streams with no sample count.
 
-    A sync word can occur in the payload. Only split at a matching checksum.
-    Keep three trailing bytes across reads and process each byte once.
+    A sync word can occur in the payload even after a zero frame CRC.
+    Wait for up to 16 header bytes (4 + 7 + 2 + 2 + 1) across reads.
+    Check the next header independently of rate so a real switch is caught.
     """
     channels = ((prefix[20] >> 1) & 7) + 1
     bits = ((prefix[20] & 1) << 4 | (prefix[21] >> 4)) + 1
@@ -89,7 +109,7 @@ def _flac_frames(source: BinaryIO, prefix: bytes, rate: int) -> Iterator[bytes]:
     while True:
         chunk = source.read(8192)
         buf.extend(chunk)
-        end = max(0, len(buf) - 3) if chunk else len(buf)
+        end = max(0, len(buf) - 15) if chunk else len(buf)
         while pos < end:
             match = _BOUNDARY.search(buf, max(pos, start + 2))
             limit = min(end, match.start()) if match else end
@@ -98,7 +118,8 @@ def _flac_frames(source: BinaryIO, prefix: bytes, rate: int) -> Iterator[bytes]:
             pos = limit
             if pos == end and chunk:
                 break
-            if crc == 0:
+            if crc == 0 and (pos == len(buf) or buf[pos:pos + 4] == b"fLaC"
+                             or _frame_header(buf, pos)):
                 frame = bytes(buf[start:pos])
                 _check_format(frame, rate, channels, bits)
                 yield frame
