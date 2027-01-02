@@ -1,4 +1,4 @@
-# RoomEQ-Player 0.7.0 · Handbuch
+# RoomEQ-Player 0.8.0 · Handbuch
 
 Vorabversion. Echte KEF, echter Sender, echtes FFmpeg und 176,4 oder 192 kHz sind ungeprüft. [Versionshinweise](CHANGELOG.md).
 
@@ -63,7 +63,7 @@ der lauteren Seite. Im Protokoll steht der Wechsel zu Stereo. Bei Radio mit EQ
 setzt diese Aufteilung voraus, dass die Qualitätsprüfung Mono erkennt.
 
 Bei ausschließlich gemeinsamen Einstellungen bleiben Monodateien einkanalig.
-Radio mit EQ nutzt dann wie bisher die Stereoausgabe von ffmpeg samt deren Pegel.
+Im Radiofenster mit Profil erhält die Filterkette immer Stereo vom jeweiligen Decoder.
 Die direkten Python-Aufrufe
 `apply_profile` und `StreamingProfile` verarbeiten wie bisher genau die
 übergebenen Kanäle. Für Audiodateien übernimmt `apply_source` die Aufteilung.
@@ -102,7 +102,7 @@ Bei einer Abweichung erscheint ein Hinweis im Terminal und im Protokoll der Ober
 2. Der Player zeigt geeignete Sender mit Format und Bitrate. **Ausgelassene Sender anzeigen** nennt die Gründe. Bei erfolgreichem Import ersetzt die Auswahl die bisherigen lokalen Radiofavoriten. Eine leere oder unlesbare Liste überschreibt sie nicht. Die Datei mit der ursprünglichen Senderliste bleibt erhalten.
 3. Ein Klick in die Senderzeile startet die erneute Prüfung und danach die Wiedergabe. Die laufende Zeile ist mit **Läuft** gekennzeichnet. Klicke zum Wechsel direkt auf einen anderen Sender. Wenn der Empfänger den Stopp des bisherigen Senders nicht bestätigt, bleibt der nächste gesperrt. Mit **Stopp** brichst du auch eine laufende Prüfung ab.
 
-**Radio mit und ohne Filter** · Bei Neutral wird der geprüfte Sender direkt weitergereicht. Mit Profil verarbeitet der Player die Sendung einmal auf dem PC und liefert Stereo-WAV mit 24 Bit. Wähle dafür unter **FFmpeg …** einmal eine vertrauenswürdige lokale Programmdatei. Kontrolliere Herkunft und Prüfsumme vor der Bestätigung. Der Player installiert nichts. Er prüft die Datei vor dem Start und übergibt dem Decoder ausschließlich die bereits geprüften Audiodaten über eine Pipe. Fehlt die Freigabe oder passt das Profil nicht, bleibt der Start gesperrt. Der Empfänger muss das Ausgabeformat annehmen. Die Anzeige „Filter aktiv“ bestätigt die Verarbeitung am PC. Die Gerätelautstärke bleibt unverändert.
+**Radio mit und ohne Filter** · Bei Neutral wird der geprüfte Sender direkt weitergereicht. Mit Profil verarbeitet der Player die Sendung einmal auf dem PC und liefert Stereo-WAV mit 24 Bit. Für MP3 und FLAC startet er seinen eingebauten Decoder in einem eigenen Prozess mit der Abtastrate des Senders. Für AAC mit Filter wähle unter **FFmpeg für AAC …** einmal eine vertrauenswürdige lokale Programmdatei. Kontrolliere Herkunft und Prüfsumme vor der Bestätigung. Der Player installiert nichts. Er prüft die Datei vor dem Start und übergibt dem Decoder ausschließlich die bereits geprüften Audiodaten über eine Pipe. Fehlt bei AAC die Freigabe oder passt das Profil nicht zur Senderrate, bleibt der Start gesperrt. Der Empfänger muss das Ausgabeformat annehmen. Die Anzeige „Filter aktiv“ bestätigt die Verarbeitung am PC. Die Gerätelautstärke bleibt unverändert.
 
 **Ein Profil für Dateien und Radio** · Der Player merkt sich Pfad und Prüfsumme des Profils, die Decoderwahl sowie eine Kennung des letzten Senders in `wiedergabe.json` im lokalen Anwendungsordner. Die Geräteerkennung verwendet die bisherige Kennung. Ein geändertes Profil erneut laden oder bewusst Neutral wählen. Die Vorauswahl startet keinen Ton. Verzögerung, Pegel und EQ je Seite wirken zusammen mit gemeinsamen Filtern. Eine Absenkung zum Spitzenschutz gilt für beide Seiten. Beim Radio bleibt sie für den Rest dieses Senderstarts erhalten.
 
@@ -144,7 +144,7 @@ Sobald das Gerät Wiedergabe meldet, zeigt das Fenster beim Titel die für diese
 
 Die Anzeige beschreibt die von RoomEQ-Player angebotene Fassung. Was das Gerät intern verarbeitet und was am Hörplatz ankommt, lässt sich daraus nicht ablesen.
 
-Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.7.0 die Datei `RoomEQ-Player-0.7.0-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
+Die [Vorabversionen](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases) enthalten das Windows-Paket. Für 0.8.0 die Datei `RoomEQ-Player-0.8.0-windows-portable.zip` auswählen. Entpacke sie vollständig und lass `RoomEQ Player.exe` und `_internal` zusammen. Die EXE ist unsigniert.
 
 ### Wenn Windows die EXE blockiert
 
@@ -164,9 +164,9 @@ Windows kann die unsignierte EXE durch die Anwendungssteuerung sperren, etwa mit
 
 Zum erneuten Start genügt der letzte Befehl im selben Ordner. Die [Anleitung zum Bau der Windows-ZIP](tools/windows/README.md) richtet sich an Entwickler.
 
-Für die Installation von Version 0.7.0 mit Git und Python ab 3.10 gilt
+Für die Installation von Version 0.8.0 mit Git und Python ab 3.10 gilt
 
-    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.7.0
+    pip install git+https://github.com/Klaus-ctrl-prog/RoomEQ-Player@v0.8.0
 
 Etwas klappt nicht oder läuft mit einem anderen Modell? Ein kurzer Satz als [Issue](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/issues) reicht. Wer genauer prüfen möchte: [docs/TESTEN.md](docs/TESTEN.md) (English: [docs/TESTING.md](docs/TESTING.md)). Die Lautstärke wird nie verändert.
 

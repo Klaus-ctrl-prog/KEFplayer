@@ -1,5 +1,6 @@
 """Test only the extracted Windows binary and a loopback-only renderer."""
 import argparse
+import io
 from pathlib import Path
 import subprocess
 import sys
@@ -26,7 +27,20 @@ def verify(exe: Path | None) -> None:
             )
             return result.stdout.decode("utf-8", errors="replace")
 
-        version = "RoomEQ-Player 0.7.0" if exe else "kefplayer 0.7.0"
+        version = "RoomEQ-Player 0.8.0" if exe else "kefplayer 0.8.0"
+        if exe:
+            # Exercise the real bundled dependency and binary stdio without
+            # playback, a radio connection or access to the source package.
+            pcm = np.zeros((12001, 2), dtype=np.float32)
+            pcm[501, 0], pcm[900, 1] = .125, -.25
+            buf = io.BytesIO()
+            sf.write(buf, pcm, 44100, format="FLAC", subtype="PCM_24")
+            result = subprocess.run(
+                [str(exe), "--roomeq-decode", "flac", "44100"],
+                cwd=folder, input=buf.getvalue(), capture_output=True, timeout=30, check=True,
+            )
+            if result.stdout != pcm.astype("<f4").tobytes():
+                raise ValueError("Portable FLAC decoding failed")
         if run("--version").strip() != version:
             raise RuntimeError("Unexpected version")
         if "RoomEQ-Player" not in run("--help"):

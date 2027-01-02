@@ -128,9 +128,8 @@ def test_filtered_gui_receiver(monkeypatch, tmp_path, fir):
     c.profile = p
     s = stations.Station("Test", URL)
     c.radio.items = (s,)
-    assert not c.radio.select(0) and "FFmpeg" in c.radio.status
-    c.remember(decoder={"path": sys.executable, "sha256": info().sha256})
-    monkeypatch.setattr(decoder, "check_ffmpeg", lambda *a, **k: info())
+    assert not c.choices.values.get("decoder")
+    monkeypatch.setattr(decoder, "check_ffmpeg", lambda *a, **k: pytest.fail("FFmpeg"))
     monkeypatch.setattr(radio_control, "MediaServer", lambda **kw: SimpleNamespace(
         start=lambda: None, stop=lambda: None))
 
@@ -188,7 +187,9 @@ def test_reconnect_then_wrong_rate(monkeypatch, tmp_path):
 
 
 def test_pipes_only():
-    d = filtered.PipeDecoder(info(), Stream(), RATE)
+    stream = Stream()
+    stream.format = tuner.Format("aac", 256, RATE)
+    d = filtered.PipeDecoder(info(), stream, RATE)
     assert URL not in " ".join(d._args)
     assert d._args[d._args.index("-protocol_whitelist")+1] == "pipe"
     assert d._args[d._args.index("-i")+1] == "pipe:0"
@@ -281,6 +282,7 @@ def test_pipe_process_closes():
         "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())",
     ))
     stream = Stream()
+    stream.format = tuner.Format("aac", 256, RATE)
     d = filtered.PipeDecoder(fake_ff, stream, RATE)
     d.start()
     try:

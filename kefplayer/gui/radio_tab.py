@@ -35,7 +35,7 @@ class RadioTab:
         tools.grid(row=0, column=1)
         self.profile = ttk.Button(tools, text="Profil …", command=win.on_load_profile)
         self.neutral = ttk.Button(tools, text="Neutral", command=win.on_neutral)
-        self.decoder = ttk.Button(tools, text="FFmpeg …", command=self.choose_decoder)
+        self.decoder = ttk.Button(tools, text="FFmpeg für AAC …", command=self.choose_decoder)
         for btn in (self.profile, self.neutral, self.decoder):
             btn.pack(side="left", padx=2)
         self.mode = tk.StringVar()
@@ -118,13 +118,13 @@ class RadioTab:
             self.model.status = "FFmpeg nicht lesbar."
             return
         if messagebox.askyesno(
-            "FFmpeg für Radio verwenden?",
+            "FFmpeg für AAC-Radio mit Filter verwenden?",
             f"{identity['path']}\nSHA-256 {identity['sha256']}\n\n"
-            "Nur eine vertrauenswürdige Datei wählen. Bei Radio mit Filter wird sie gestartet.",
+            "Nur eine vertrauenswürdige Datei wählen. Nur für AAC mit Filter.",
             parent=self.win.root, default="no",
         ):
             self.c.remember(decoder=identity)
-            self.model.status = "FFmpeg vorgemerkt. Die Prüfung erfolgt beim Senderstart."
+            self.model.status = "FFmpeg vorgemerkt. Prüfung bei AAC mit Filter."
         self.refresh()
 
     def toggle(self):

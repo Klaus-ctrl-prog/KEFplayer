@@ -1,6 +1,6 @@
-### ⬇️ [RoomEQ-Player 0.7.0 für Windows herunterladen (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.7.0/RoomEQ-Player-0.7.0-windows-portable.zip)
+### ⬇️ [RoomEQ-Player 0.8.0 für Windows herunterladen (ZIP)](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.8.0/RoomEQ-Player-0.8.0-windows-portable.zip)
 
-# RoomEQ-Player 0.7.0
+# RoomEQ-Player 0.8.0
 
 **Vorabversion · früher KEFplayer** · [English](README.en.md) · [Handbuch](HANDBUCH.md)
 
@@ -10,7 +10,7 @@ und Equalizer lassen sich für links und rechts getrennt einstellen.
 
 Unabhängiges Projekt, gehört nicht zu Room EQ Wizard (REW) oder KEF.
 
-**Neu in 0.7.0** · [Hinweise zur Vorabversion](CHANGELOG.md). Gefiltertes Radio braucht einmalig die Auswahl eines vertrauenswürdigen FFmpeg. Neutral geht ohne FFmpeg. Der optionale Explorer-Eintrag legt lokale FLAC-Dateien ins offene Fenster. Erst „Abspielen“ startet Musik. Die Prüfung mit echter KEF, echtem Sender und echtem FFmpeg sowie der Empfang mit 176,4 und 192 kHz stehen aus.
+**Neu in 0.8.0** · [Hinweise zur Vorabversion](CHANGELOG.md). Im Radiofenster läuft das gewählte Profil bei MP3 und FLAC automatisch. Nur bei AAC mit Filter ist einmalig ein vertrauenswürdiges FFmpeg auszuwählen. Der optionale Explorer-Eintrag legt lokale FLAC-Dateien ins offene Fenster. Erst „Abspielen“ startet Musik. Die Prüfung mit echter KEF, echtem Sender und echtem FFmpeg sowie der Empfang mit 176,4 und 192 kHz stehen aus.
 
 ## Grenzen
 
@@ -37,7 +37,7 @@ FLAC-Datei an den Simulator. Ein Klanggewinn ist offen.
 
 ## Fenster
 
-**Radio** übernimmt eine lokale DPL-, M3U- oder PLS-Liste. Nach der stillen Prüfung genügt ein Klick auf den Sender zum Starten oder Wechseln. **Stopp** fordert das Ende der Wiedergabe an. Falls „Stopp nicht bestätigt“ erscheint, stoppe direkt am Gerät und prüfe die Ausgabe. Die Warteschlange oder der Senderwechsel bleibt dann stehen. Das gewählte Profil gilt auch für Radio. Dafür einmal ein vertrauenswürdiges FFmpeg auswählen. Neutral bleibt ohne Decoder möglich. [Sender und Formate](HANDBUCH.md#radio-im-fenster)
+**Radio** übernimmt eine lokale DPL-, M3U- oder PLS-Liste. Nach der stillen Prüfung genügt ein Klick auf den Sender zum Starten oder Wechseln. **Stopp** fordert das Ende der Wiedergabe an. Falls „Stopp nicht bestätigt“ erscheint, stoppe direkt am Gerät und prüfe die Ausgabe. Die Warteschlange oder der Senderwechsel bleibt dann stehen. Das gewählte Profil gilt auch für Radio. MP3 und FLAC nutzen den eingebauten Decoder. Nur für AAC mit Filter wähle einmal **FFmpeg für AAC …**. Neutral leitet der Player den geprüften Sender direkt weiter. [Sender und Formate](HANDBUCH.md#radio-im-fenster)
 
 Im Bereich **Vorher / Nachher** wählt der Player einen Ausschnitt und prüft beide Fassungen nach dem Speichern. Du startest jede Wiedergabe mit einem Klick. Der offene Vergleich und der Blindvergleich dauern je Ausschnitt bis zu 20 Sekunden. Der Hörtest gleicht höchstens zehn Sekunden neu ab. Höre A und B einmal und dann je Runde X. Wiederholen ist jederzeit möglich. Der Abgleich gilt für die Dateien. Am Hörplatz kann das Ergebnis abweichen. [So funktioniert der Vergleich](HANDBUCH.md#vorher-und-nachher-im-fenster).
 

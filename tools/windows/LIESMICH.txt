@@ -1,8 +1,10 @@
-RoomEQ-Player 0.7.0 für Windows 10 und 11 (64 Bit)
+RoomEQ-Player 0.8.0 für Windows 10 und 11 (64 Bit)
 
-Neu in 0.7.0 · Dasselbe Profil gilt für Dateien und Radio. Für Radio mit
-Filter einmal ein vertrauenswürdiges FFmpeg auswählen. Neutral geht ohne.
+Neu in 0.8.0 · Radio mit Profil spielt MP3 und FLAC im Fenster direkt mit
+dem eingebauten Decoder. Nur bei AAC mit Filter einmal ein vertrauenswürdiges
+FFmpeg auswählen. Neutral geht ohne.
 Explorer legt lokale FLAC-Titel ins offene Fenster. Erst Abspielen startet Musik.
+Windows kann die unsignierte EXE blockieren. Lass den Schutz eingeschaltet.
 Offen bleiben echte KEF, echter Sender, echtes FFmpeg, 176,4 und 192 kHz.
 
 Der Player beachtet Stopp auch beim Laden eines Titels.
@@ -69,11 +71,13 @@ https://github.com/Klaus-ctrl-prog/RoomEQ-Player/blob/main/docs/TESTEN.md
 Die Projektlizenz und weitere Lizenztexte liegen unter _internal\Lizenzen.
 Weitere Bibliotheken enthalten Lizenztexte in ihren Paketordnern.
 
-English · RoomEQ-Player 0.7.0 preview, formerly KEFplayer
+English · RoomEQ-Player 0.8.0 preview, formerly KEFplayer
 
-New in 0.7.0 · One profile for files and radio. Select a trusted FFmpeg once
-for filtered radio. Neutral mode works without it. Explorer queues local FLAC
-files in the open window. Press Play to start. Real KEF, live radio, FFmpeg,
+New in 0.8.0 · The Radio tab handles filtered MP3 and FLAC internally.
+Select a trusted FFmpeg once for filtered AAC. Neutral mode works without it.
+Windows may block the unsigned executable. Keep protection enabled.
+Explorer queues local FLAC files in the open window.
+Press Play to start. A real KEF speaker, live radio, real FFmpeg,
 176.4 and 192 kHz remain unverified.
 
 The player checks for stop requests while loading a track.

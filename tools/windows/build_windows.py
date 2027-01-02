@@ -15,7 +15,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 EPOCH = 1797893923  # Fixed archive timestamp for reproducible builds, independent of checkout date.
 PINS = HERE / "requirements-build.txt"
-LICENSES = {"cffi", "pycparser", "setuptools", "packaging", "typing_extensions", "pyinstaller"}
+LICENSES = {"cffi", "pycparser", "setuptools", "packaging", "typing_extensions",
+            "pyinstaller", "miniaudio"}
 SKIP_METADATA = {"REQUESTED", "INSTALLER", "RECORD", "DELVEWHEEL", "WHEEL"}
 EXCLUDE = {".venv", ".git", "__pycache__", "_lokale-kopien", "entwicklung", "profiles", "logs"}
 PRIVATE = {".log", ".json", ".jsonl", ".ini", ".wav", ".flac", ".mdat", ".pyc", ".key", ".pem"}
@@ -66,7 +67,8 @@ def package(dist: Path, target: Path, packages: dict[str, Path]) -> Path:
             continue
         assets[rel.as_posix()] = file
     required = {"RoomEQ Player.exe", "_internal/python312.dll", "_internal/_tkinter.pyd",
-                "_internal/tk86t.dll", "_internal/_soundfile_data/libsndfile_x64.dll"}
+                "_internal/tk86t.dll", "_internal/_miniaudio.pyd",
+                 "_internal/_soundfile_data/libsndfile_x64.dll"}
     if required - assets.keys():
         raise ValueError(f"Missing runtime files {required - assets.keys()}")
     readme = (HERE / "LIESMICH.txt").read_text(encoding="utf-8")

@@ -5,6 +5,11 @@ import sys
 
 
 def main(args: list[str]) -> int:
+    if args[:1] == ["--roomeq-decode"]:
+        from kefplayer.mini_worker import main as decode
+
+        return decode(args[1:])
+
     if not args or args[0] in {"gui", "--selftest", "--no-dpi", "--queue"}:
         from kefplayer.gui.__main__ import main as gui_main
 

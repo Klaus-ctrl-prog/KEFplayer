@@ -10,6 +10,7 @@ datas = []
 datas += copy_metadata('scipy')
 datas += copy_metadata('soundfile')
 datas += copy_metadata('numpy')
+datas += copy_metadata('miniaudio')
 
 
 a = Analysis(
