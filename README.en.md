@@ -34,7 +34,7 @@ The Python window opened and sent a silent FLAC to a local simulator. Windows bl
 
 ## Window
 
-In the **Radio** tab, use **Senderliste laden** to import a trusted local DPL, M3U or PLS file. The app contacts the listed stations for a silent format check. Click a row to start or switch stations. **Stopp** requests the end of playback. If you see “Stop not confirmed”, stop at the device and check the output. The queue or station switch will not proceed. The desktop tab relays MP3 at 192 kbit/s or higher, AAC in ADTS frames and native FLAC without room EQ. Favourites are stored locally with the full station URLs. Keep that file private. If your receiver requests a new connection after an initial probe, the player checks the stream again. Codec and sample rate must match.
+In the **Radio** tab, use **Senderliste laden** to import a trusted local DPL, M3U or PLS file. The app contacts the listed stations for a silent format check. Click a row to start or switch stations. **Stopp** requests the end of playback. If you see “Stop not confirmed”, stop at the device and check the output. The queue or station switch will not proceed. Version 0.6.1 relays MP3 at 192 kbit/s or higher, AAC in ADTS frames and native FLAC without room EQ. The development build also supports the file profile for radio. Select a trusted FFmpeg executable once for filtered playback. A missing filter stops playback. The optional Windows Explorer action queues a FLAC file and waits for Play. Favourites are stored locally with the full station URLs. Keep that file private. If your receiver requests a new connection after an initial probe, the player checks the stream again. Codec and sample rate must match.
 
 ![Dark theme with empty queue and neutral profile](docs/en-dark.png)
 

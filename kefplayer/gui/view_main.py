@@ -8,6 +8,7 @@ ohne Benutzer laufen.
 from __future__ import annotations
 
 import os
+import sys
 import tkinter as tk
 import tkinter.font as tkfont
 from datetime import datetime
@@ -254,6 +255,13 @@ class MainWindow:
 
         self.radio = RadioTab(self, nav, r, (q, p, self.comparison.box, w, *dev.grid_slaves(row=1)))
 
+        if sys.platform == "win32" and getattr(sys, "frozen", False):
+            from . import explorer
+            button = ttk.Button(nav, text="Explorer …",
+                                command=lambda: explorer.configure(self.root))
+            button.pack(side="right", padx=4)
+            self.queue_buttons.append(button)
+
         # Statuszeile
         sf = ttk.Frame(r)
         sf.grid(row=5, column=0, sticky="ew", padx=8, pady=(0, 6))
@@ -313,10 +321,13 @@ class MainWindow:
         self.profile_detail_var.set(
             f"Preamp: {preamp_text} | Filter: {n_f} | Kanäle mit eigenen Werten: "
             f"{', '.join(info['channels']) or 'keine'}"
+            + (" | FIR" if info.get("fir_active") else "")
         )
         lines = ["Hinweis (Import): " + n for n in info["notes"]] + [
             "Warnung: " + w for w in info["warnings"]
         ]
+        if info.get("bass_hint"):
+            lines.insert(0, info["bass_hint"])
         w = self.warn_text
         w.configure(state="normal")
         w.delete("1.0", "end")

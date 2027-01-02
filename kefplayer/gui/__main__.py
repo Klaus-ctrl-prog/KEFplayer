@@ -38,6 +38,9 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--selftest", action="store_true", help="Fenster unsichtbar prüfen, Daten ausgeben, beenden"
     )
+    from .explorer import argument
+    ap.add_argument("--queue", type=argument, metavar="FLAC",
+                    help="Eine FLAC-Datei laden, ohne Wiedergabe")
     args = ap.parse_args(argv)
     try:
         import tkinter as tk
@@ -60,6 +63,8 @@ def main(argv=None) -> int:
         hide_test_window(root)
     folder = None if args.selftest else preference().parent / "discovery"
     win = MainWindow(root, Controller(auto_folder=folder))
+    if args.queue is not None and not args.selftest:
+        win.c.add_paths([args.queue])
     root.deiconify()
     if not args.selftest:
         root.after_idle(win.on_search)

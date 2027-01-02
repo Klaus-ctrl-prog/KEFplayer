@@ -18,7 +18,7 @@ from typing import Protocol
 import numpy as np
 
 from .dsp import MONO_NOTICE, Profile, lin_to_db
-from .true_peak import PeakMeter
+from .true_peak import PeakMeter, RESERVE_DB, estimate
 from .ringbuffer import ByteRing
 from .streaming_dsp import StreamingProfile
 from .wavstream import pack_s24le, wav_header_24
@@ -69,6 +69,33 @@ class PipelineStats:
     true_peak_estimate_dbtp: float | None = None
 
 
+class StreamGuard:
+    """Linked attenuation only. Include the previous block and a possible stop at this boundary."""
+
+    def __init__(self, channels):
+        self.history = np.zeros((11, channels))
+        self.gain = 1.0
+        self.target = 10 ** (-RESERVE_DB / 20)
+
+    def apply(self, data):
+        def peak(gain):
+            return estimate(np.concatenate((self.history, data * gain)))
+
+        if peak(self.gain) > self.target:
+            # The prior tail alone was already verified against silence.
+            lo, hi = 0.0, self.gain
+            for _ in range(20):
+                mid = (lo + hi) / 2
+                if peak(mid) <= self.target:
+                    lo = mid
+                else:
+                    hi = mid
+            self.gain = lo
+        out = data * self.gain
+        self.history = np.concatenate((self.history, out))[-11:].copy()
+        return out
+
+
 class RadioPipeline:
     def __init__(
         self,
@@ -80,6 +107,7 @@ class RadioPipeline:
         buffer_seconds: float = 2.0,
         block_frames: int = BLOCK_FRAMES,
         supervised: bool = False,
+        guard_peaks: bool = False,
     ):
         self.decoder = decoder
         self.supervised = supervised
@@ -93,6 +121,7 @@ class RadioPipeline:
         self.block_frames = block_frames
         self.channels = profile.output_channels(channels)
         self.dsp = StreamingProfile(profile, rate, self.channels)
+        self.guard = StreamGuard(self.channels) if guard_peaks else None
         self.ring = ByteRing(
             max(1, int(buffer_seconds * rate * self.channels * 3)), frame_bytes=self.channels * 3
         )  # F-03: ganze PCM-Frames
@@ -179,6 +208,10 @@ class RadioPipeline:
             if self.channels != self.input_channels:
                 block = np.broadcast_to(block, (n_frames, self.channels))
             out = self.dsp.process(block.astype(np.float64))
+            if self.guard is not None:
+                if bad_in or not np.isfinite(out).all():
+                    raise ValueError("Ungültige Samples im gefilterten Radio.")
+                out = self.guard.apply(out)
             raw, clipped, bad = pack_s24le(out)
             self.ring.put(raw)
             # Dieselben ungültigen Werte wie beim Packen nur für die Anzeige ausblenden.
