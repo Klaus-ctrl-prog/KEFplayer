@@ -45,13 +45,21 @@ def main(argv=None) -> int:
                     help="Eine lokale FLAC-Datei laden, ohne Wiedergabe")
     args = ap.parse_args(argv)
     inbox = None
+    args.handoff_note = ''
     try:
         if sys.platform == "win32" and not args.selftest:
-            inbox = Inbox(preference().parent / "Explorer")
-            if not inbox.primary:
+            try:
+                inbox = Inbox(preference().parent / "Explorer")
+            except (OSError, ValueError):
+                args.handoff_note = "Explorer-Übergabe aus. Lokaler Ordner nicht verfügbar."
+            if inbox is not None and not inbox.primary:
                 if args.queue is not None:
                     inbox.send(args.queue)
                     print("Datei an das offene Fenster übergeben.")
+                else:
+                    from tkinter import messagebox
+
+                    messagebox.showinfo("RoomEQ-Player", "RoomEQ-Player ist schon offen.")
                 return 0
         return _window(args, inbox)
     except (OSError, ValueError) as exc:
@@ -84,6 +92,8 @@ def _window(args, inbox):
         hide_test_window(root)
     folder = None if args.selftest else preference().parent / "discovery"
     win = MainWindow(root, Controller(auto_folder=folder))
+    if args.handoff_note:
+        win._log(args.handoff_note)
     if args.queue is not None:
         if args.selftest:
             from .offline_test import queue_check

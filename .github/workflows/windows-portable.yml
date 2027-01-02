@@ -51,6 +51,7 @@ jobs:
           python -I -B -m pip --isolated --disable-pip-version-check --python "$out/umgebung/Scripts/python.exe" install --no-index --no-compile --no-deps --no-cache-dir --only-binary=:all: --require-hashes --find-links "$wheels" -r tools/windows/requirements-smoke.txt
           if ($LASTEXITCODE) { throw "Test dependency installation failed" }
       - name: Verify ZIP, extract, open the window and play silence on loopback
+        id: smoke
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -66,3 +67,20 @@ jobs:
           $exe = Join-Path $dir "RoomEQ Player/RoomEQ Player.exe"
           & "$out/umgebung/Scripts/python.exe" -I -B tools/windows/smoke.py --exe $exe
           if ($LASTEXITCODE) { throw "Portable test failed" }
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $sha) {
+              throw "ZIP changed during smoke test"
+          }
+          if (((Get-Content -LiteralPath "$zip.sha256") -split ' ')[0] -ne $sha) {
+              throw "Checksum changed during smoke test"
+          }
+          "archive=$zip" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Upload tested Windows ZIP and SHA-256
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: RoomEQ-Player-${{ steps.smoke.outputs.version }}-windows-portable
+          path: |
+            ${{ steps.smoke.outputs.archive }}
+            ${{ steps.smoke.outputs.archive }}.sha256
+          if-no-files-found: error
+          compression-level: 0

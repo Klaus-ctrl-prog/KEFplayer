@@ -78,6 +78,10 @@ def check_ffmpeg(
             "decoder_unavailable",
             "ffmpeg-Pruefsumme weicht vom angegebenen Pin ab: nicht gestartet.",
         )
+    flags: dict[str, int] = {}
+    if sys.platform == "win32":
+        if runner is subprocess.run:
+            flags["creationflags"] = subprocess.CREATE_NO_WINDOW
     try:
         out = runner(
             [str(p), "-hide_banner", "-version"],
@@ -86,8 +90,7 @@ def check_ffmpeg(
             timeout=timeout_s,
             check=False,
             stdin=subprocess.DEVNULL,
-            **({"creationflags": subprocess.CREATE_NO_WINDOW}
-               if sys.platform == "win32" and runner is subprocess.run else {}),
+            **flags,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
         raise RadioError(
