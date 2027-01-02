@@ -10,12 +10,12 @@ import numpy as np
 import pytest
 from scipy import signal
 
-from kefplayer import decoder, dsp, radio, radio_pipeline, tuner
+from kefplayer import decoder, dsp, radio_pipeline, tuner
 from kefplayer.gui import filtered, radio_control, stations
 from kefplayer.gui.choices import station_id
 from kefplayer.gui.controller import Controller
 from test_bass_rates import make_profile, bass
-from test_gui_controller import env  # noqa: F401
+from test_gui_controller import env as receiver_setup  # noqa: F401
 
 
 URL = "https://station.invalid/private"
@@ -237,11 +237,11 @@ def test_saved_profile_not_silently_lost(tmp_path):
     assert not Controller(auto_folder=f).profile_missing
 
 
-def test_simulated_dlna_switch(env, tmp_path, monkeypatch):
+def test_simulated_dlna_switch(tmp_path, monkeypatch, request):
     from test_gui_controller import connect, wait_for, ctl
     from test_tuner import live_receiver
 
-    mock, c, col = env()
+    mock, c, col = request.getfixturevalue('receiver_setup')()
     connect(c, col, mock)
     live_receiver(mock, monkeypatch)
     c.profile = stereo(True, tmp_path)

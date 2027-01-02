@@ -1,3 +1,3 @@
 """kefplayer: Dateien filtern (optional) und per UPnP/DLNA an einen Renderer streamen."""
 
-__version__ = "0.6.1"
+__version__ = "0.7.0"

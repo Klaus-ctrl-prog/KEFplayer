@@ -107,7 +107,9 @@ class RadioTab:
     def choose_decoder(self):
         from tkinter import filedialog, messagebox
 
-        path = filedialog.askopenfilename(parent=self.win.root, title="Vertrauenswürdiges FFmpeg wählen")
+        path = filedialog.askopenfilename(
+            parent=self.win.root, title="Vertrauenswürdiges FFmpeg wählen"
+        )
         if not path:
             return
         try:

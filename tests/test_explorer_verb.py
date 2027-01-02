@@ -2,6 +2,10 @@
 from contextlib import nullcontext
 
 import pytest
+import numpy as np
+import soundfile as sf
+
+from kefplayer.gui.inbox import song as argument
 
 from kefplayer.gui import explorer as x
 
@@ -84,11 +88,11 @@ def test_failed_write_rollback():
 
 def test_queue_only(tmp_path):
     song = tmp_path / "Musik & Ruhe.FLAC"
-    song.touch()
-    assert x.argument(str(song)) == song
+    sf.write(song, np.zeros((32, 2)), 48000)
+    assert argument(str(song)) == song
     for value in (tmp_path, tmp_path / "nicht.flac", "http://station.invalid"):
         with pytest.raises(ValueError):
-            x.argument(value)
+            argument(str(value))
     for bad in ("player.exe", r"\\host\server\a.exe", r"C:\%1.exe"):
         with pytest.raises(ValueError):
             x.command(bad)

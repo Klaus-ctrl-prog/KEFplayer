@@ -105,7 +105,7 @@ class Controller:
         if saved:
             self.profile_missing = not self.load_profile(saved["path"], expected=saved)
         if self.profile_missing:
-            self._emit("error", text="Profil prüfen. Bitte erneut laden oder bewusst neutral wählen.")
+            self._emit("error", text="Profil erneut laden oder bewusst neutral wählen.")
 
     def remember(self, **values):
         if not self.choices.remember(**values):

@@ -1,19 +1,12 @@
 """Optional current-user FLAC action for the portable Windows build."""
 from __future__ import annotations
 
-from pathlib import Path, PureWindowsPath
+from pathlib import PureWindowsPath
 import sys
 
 KEY = r"Software\Classes\SystemFileAssociations\.flac\shell\RoomEQPlayer.Queue"
 COMMAND = KEY + r"\command"
 TITLE = "Mit RoomEQ Player öffnen"
-
-
-def argument(value):
-    path = Path(value)
-    if not path.is_absolute() or path.suffix.lower() != ".flac" or not path.is_file():
-        raise ValueError("Bitte eine einzelne FLAC-Datei wählen.")
-    return path
 
 
 def command(exe):

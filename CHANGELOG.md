@@ -1,5 +1,21 @@
 # Changelog
 
+## RoomEQ-Player 0.7.0 · Vorabversion / Preview
+
+[Windows ZIP herunterladen · Download for Windows](https://github.com/Klaus-ctrl-prog/RoomEQ-Player/releases/download/v0.7.0/RoomEQ-Player-0.7.0-windows-portable.zip)
+
+- Dateien und Radio im Fenster verwenden dasselbe Profil. Für gefiltertes Radio einmal ein vertrauenswürdiges FFmpeg auswählen. FFmpeg ist separat erhältlich. Neutral funktioniert ohne FFmpeg. Pegel, Verzögerung und EQ je Seite bleiben mit dem Raumfilter kombiniert. Ein gemeinsamer Spitzenschutz erhält das Verhältnis beider Seiten.
+- Passende Stereo-FIR-Dateien haben Vorrang. Aus geeigneten 48-kHz-Bassfiltern berechnet der Player bei Bedarf geprüfte Varianten für 44,1, 88,2 und 96 kHz. Der Hinweis zur Sub-Summe beruht auf einem Mono-Modell bei 76 Hz.
+- Der optionale Explorer-Eintrag für lokale FLAC-Dateien fügt Titel dem offenen Fenster des Windows-Kontos hinzu. Erst „Abspielen“ startet die Wiedergabe. Die letzte Senderauswahl allein startet keinen Ton.
+- Geprüft mit Simulation. Echte KEF, echter Sender, echtes FFmpeg und Empfang mit 176,4 oder 192 kHz sind offen. Der Explorer-Eintrag wurde in einer Nachbildung geprüft.
+
+**English**
+
+- Files and desktop radio share a profile. Select a trusted, separately installed FFmpeg once for filtered radio. Neutral mode needs no FFmpeg. Independent left and right levels, delays and EQ work alongside the room filter with linked peak protection.
+- The player can derive and check 44.1, 88.2 and 96 kHz versions of suitable 48 kHz bass FIR filters. An optional warning estimates mono bass summation at 76 Hz.
+- The optional Explorer action queues local FLAC tracks in the existing window for the current Windows account. Press Play to start.
+- Simulated tests only. A physical KEF, live stations, actual FFmpeg, 176.4 and 192 kHz reception and Explorer registration on a real system remain unverified.
+
 ## RoomEQ-Player 0.6.1 · Vorabversion / Preview
 
 - Der Player prüft vor dem Laden und vor dem Abspielen, ob du Stopp oder Überspringen gewählt hast. Scheitert der Stoppbefehl, erscheint „Stopp nicht bestätigt“. Die Titelfolge endet, ein Senderwechsel unterbleibt und ein laufender Vergleich ist ungültig. Stoppe direkt am Gerät.

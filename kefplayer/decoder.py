@@ -3,7 +3,8 @@
 Regeln (docs/radio-e1b-design.md, Abschnitt 4):
 - ffmpeg kommt nur vom Nutzer: ABSOLUTER Pfad, keine PATH-Suche, kein Download.
 - Beim Start werden Version und SHA-256 der Datei ermittelt; optional Pin (Abweichung = Abbruch).
-- ``shell=False``, Argumentliste, ``-nostdin``, Protokoll-Whitelist. Im Fenster nur geprüfte Bytes über eine Pipe.
+- ``shell=False``, Argumentliste, ``-nostdin``, Protokoll-Whitelist.
+- Im Fenster nur geprüfte Bytes über eine Pipe.
 - Kein ``-reconnect*``: Wiederverbinden macht der Supervisor (geprueft und gezaehlt).
 - stderr wird dauernd geleert (kein Pipe-Stau) und vor dem Speichern von URLs bereinigt.
 - Windows Application Control wird nicht umgangen: Startfehler -> ``decoder_unavailable``.
@@ -85,7 +86,8 @@ def check_ffmpeg(
             timeout=timeout_s,
             check=False,
             stdin=subprocess.DEVNULL,
-            **({"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" and runner is subprocess.run else {}),
+            **({"creationflags": subprocess.CREATE_NO_WINDOW}
+               if sys.platform == "win32" and runner is subprocess.run else {}),
         )
     except (OSError, subprocess.TimeoutExpired) as e:
         raise RadioError(

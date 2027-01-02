@@ -26,13 +26,17 @@ def verify(exe: Path | None) -> None:
             )
             return result.stdout.decode("utf-8", errors="replace")
 
-        version = "RoomEQ-Player 0.6.1" if exe else "kefplayer 0.6.1"
+        version = "RoomEQ-Player 0.7.0" if exe else "kefplayer 0.7.0"
         if run("--version").strip() != version:
             raise RuntimeError("Unexpected version")
-        if "RoomEQ-Player" not in run("--help") or "Tk " not in run("--selftest"):
-            raise RuntimeError("Window or CLI check failed")
+        if "RoomEQ-Player" not in run("--help"):
+            raise RuntimeError("CLI check failed")
         track = Path(folder) / "silence.flac"
         sf.write(track, np.zeros((96000, 2)), 48000)
+        probe = run("--selftest", "--queue", str(track))
+        if any(s not in probe for s in ("Tk ", "Radio DSP OK", "FLAC queue OK, no playback")):
+            raise RuntimeError("Window, queue or radio simulation failed")
+        print("Hidden window, FLAC queue without playback and simulated radio passed.")
         with MockRenderer(ssdp=False, speedup=1.0) as sim:
             run("play", str(track), "--renderer", sim.location,
                 "--bind", "127.0.0.1", "--host-ip", "127.0.0.1",

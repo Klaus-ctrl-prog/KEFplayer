@@ -69,8 +69,8 @@ def _bass_rate(base: Kernel, rate: int, limit_db: float) -> Kernel:
     freq = np.linspace(20., 200., 3601)
     phase = np.exp(2j * np.pi * shift * freq / rate)
     for ch in range(2):
-        def band(k):
-            return signal.zoom_fft(k.taps[:, ch], [20., 200.], m=len(freq),
+        def band(k, channel=ch):
+            return signal.zoom_fft(k.taps[:, channel], [20., 200.], m=len(freq),
                                    fs=k.rate, endpoint=True)
         ref = band(base)
         if np.min(abs(ref)) < 1e-8:
